@@ -30,6 +30,7 @@
     <script src="../../js/medical_catalog.js"></script>
     <script src="../../js/enterprise_systems.js"></script>
     <script src="../../js/sheets_sync.js"></script>
+    <script src="../../js/catalog_manager.js"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
@@ -95,6 +96,9 @@
                 <button type="button" onclick="ClinicAdminApp.openAdminSheetBookingModal()" class="btn-press px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
                     <span>➕</span> <span>حجز حالة/إجراء للشيت</span>
                 </button>
+                <button type="button" onclick="ClinicAdminApp.openPricingCatalogManagerModal('sheet_procs')" class="btn-press px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black shadow-md transition flex items-center gap-1.5">
+                    <span>💰</span> <span>إدارة الأسعار والإجراءات والفحوصات</span>
+                </button>
                 <button type="button" onclick="SheetsSync.openSyncModal()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition flex items-center gap-1.5">
                     <span>📊</span> <span>ربط ومزامنة شيت جوجل</span>
                 </button>
@@ -122,6 +126,10 @@
                 <span class="text-[11px] font-bold text-emerald-600 live-clinic-meta">📍 الإسكندرية، سموحة</span>
             </div>
             <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-center">
+                <button type="button" onclick="ClinicAdminApp.openPricingCatalogManagerModal('sheet_procs')" class="btn-press p-3 rounded-2xl bg-violet-50 dark:bg-violet-950/40 hover:bg-violet-100 border-2 border-violet-300 dark:border-violet-700 transition flex flex-col items-center gap-1 shadow-sm">
+                    <span class="text-2xl">💰</span>
+                    <span class="text-[11px] font-black text-violet-900 dark:text-violet-200">الأسعار والإجراءات والفحوصات</span>
+                </button>
                 <button type="button" onclick="ClinicAdminApp.openAdminSheetBookingModal()" class="btn-press p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 border border-teal-200 dark:border-teal-800 transition flex flex-col items-center gap-1">
                     <span class="text-2xl">📝</span>
                     <span class="text-[11px] font-black text-teal-900 dark:text-teal-200">حجز حالة وإجراء</span>
@@ -4892,6 +4900,86 @@
                     <button type="submit" class="btn-press px-5 py-2 text-xs font-black rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md">💾 حفظ وتسميع المصروف</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Modal: Unified Pricing, Procedures & Exams Manager (إضافة / تعديل / حذف / حفظ) -->
+    <div id="admin-pricing-catalog-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-6xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[92vh]">
+            <!-- Header -->
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3.5 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center text-xl shadow-md">💰</span>
+                    <div>
+                        <h4 class="font-black text-slate-900 dark:text-white text-sm sm:text-base">مركز إدارة الأسعار والإجراءات والفحوصات (إضافة • تعديل • حذف • حفظ)</h4>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">كل تعديل أو إضافة تحفظها هنا تنعكس فوراً في شاشات مدير العيادة والريسبشن والطبيب</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="ClinicAdminApp.saveAllVisiblePricingRows()" class="btn-press px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md flex items-center gap-1.5">
+                        <span>💾</span> <span>حفظ كافة التعديلات</span>
+                    </button>
+                    <button type="button" onclick="document.getElementById('admin-pricing-catalog-modal').classList.add('hidden')" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center font-bold">✕</button>
+                </div>
+            </div>
+
+            <!-- 4 Category Tabs -->
+            <div class="flex flex-wrap items-center gap-2 py-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+                <button type="button" id="pcm-tab-sheet_procs" onclick="ClinicAdminApp.switchPricingCatalogTab('sheet_procs')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm">
+                    🩺 إجراءات العيادة والريسبشن (<span id="pcm-count-sheet_procs">0</span>)
+                </button>
+                <button type="button" id="pcm-tab-clinic_procs" onclick="ClinicAdminApp.switchPricingCatalogTab('clinic_procs')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200">
+                    🏥 إجراءات العيادات التخصصية (<span id="pcm-count-clinic_procs">0</span>)
+                </button>
+                <button type="button" id="pcm-tab-lab_tests" onclick="ClinicAdminApp.switchPricingCatalogTab('lab_tests')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200">
+                    🔬 فحوصات التحاليل الطبية (<span id="pcm-count-lab_tests">0</span>)
+                </button>
+                <button type="button" id="pcm-tab-rad_exams" onclick="ClinicAdminApp.switchPricingCatalogTab('rad_exams')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200">
+                    🩻 فحوصات الأشعة (<span id="pcm-count-rad_exams">0</span>)
+                </button>
+            </div>
+
+            <!-- Add New Item Form + Search Bar -->
+            <div class="py-3 space-y-3 shrink-0">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                    <input type="text" id="pcm-search-input" oninput="ClinicAdminApp.renderPricingCatalogTable()" placeholder="ابحث باسم الإجراء أو الفحص أو الكود..." class="flex-1 px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white">
+                    <button type="button" onclick="ClinicAdminApp.togglePricingAddForm()" class="btn-press px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm flex items-center justify-center gap-1.5">
+                        <span>➕</span> <span id="pcm-add-btn-label">إضافة إجراء / فحص جديد</span>
+                    </button>
+                </div>
+
+                <!-- Dynamic Add/Edit Form Container -->
+                <form id="pcm-add-form" onsubmit="ClinicAdminApp.submitPricingCatalogForm(event)" class="hidden p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h5 id="pcm-form-title" class="text-xs font-black text-indigo-900 dark:text-indigo-200">➕ إضافة بند جديد</h5>
+                        <button type="button" onclick="ClinicAdminApp.cancelPricingForm()" class="text-xs text-slate-500 hover:text-rose-600 font-bold">✕ إغلاق النموذج</button>
+                    </div>
+                    <input type="hidden" id="pcm-edit-id" value="">
+                    <div id="pcm-form-fields" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                        <!-- Dynamically rendered per active tab -->
+                    </div>
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                        <button type="button" onclick="ClinicAdminApp.cancelPricingForm()" class="px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">إلغاء</button>
+                        <button type="submit" class="btn-press px-5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md">💾 حفظ في النظام</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Scrollable Editable Table -->
+            <div class="flex-1 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                <table class="w-full text-right text-xs">
+                    <thead id="pcm-table-head" class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700">
+                    </thead>
+                    <tbody id="pcm-table-body" class="divide-y divide-slate-100 dark:divide-slate-800">
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Footer Bar -->
+            <div class="pt-3 mt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 shrink-0">
+                <span id="pcm-status-hint">💡 يمكنك تعديل الاسم أو السعر مباشرة داخل الجدول ثم الضغط على «💾 حفظ» بجانب السطر أو «💾 حفظ كافة التعديلات» بالأعلى.</span>
+                <button type="button" onclick="ClinicAdminApp.resetCurrentPricingTabDefaults()" class="text-rose-600 hover:underline font-bold">↺ استعادة الأسعار الافتراضية لهذا القسم</button>
+            </div>
         </div>
     </div>
 
