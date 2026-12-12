@@ -41,9 +41,12 @@ function doGet(e) {
     var rows = [];
 
     if (lastRow >= DATA_START_ROW) {
-      var values = sheet.getRange(DATA_START_ROW, 2, lastRow - DATA_START_ROW + 1, 14).getDisplayValues();
+      var range = sheet.getRange(DATA_START_ROW, 2, lastRow - DATA_START_ROW + 1, 14);
+      var values = range.getDisplayValues();
+      var rawValues = range.getValues();
       for (var i = 0; i < values.length; i++) {
         var r = values[i];
+        var rv = rawValues[i];
         var patientName = (r[2] || '').trim(); // Col D
         if (!patientName) continue;
         rows.push({
@@ -55,6 +58,7 @@ function doGet(e) {
           exam_doctor: r[4] || '',        // Col F: طبيب الكشف
           supervising_doctor: r[5] || '', // Col G: الطبيب المشرف
           session_datetime: r[6] || '',   // Col H: تاريخ وموعد الجلسة
+          amount_numeric: (typeof rv[7] === 'number' ? rv[7] : null), // القيمة الرقمية الصافية للسعر
           amount_display: r[7] || '0',    // Col I: قيمة الإجراء / سعر الجلسة
           payment_method: r[8] || 'كاش',  // Col J: طريقة الدفع
           procedure_notes: r[9] || '',    // Col K: ملاحظات الحالة / الجهاز / الإجراء
