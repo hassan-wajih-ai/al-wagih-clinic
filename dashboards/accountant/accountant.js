@@ -6,43 +6,86 @@
 const AccountantApp = {
     currentAccountant: null,
     financialRecords: [],
+    sheetBundle: null,
+    visibleLedgerLimit: 50,
     contracts: [],
     auditLogs: [],
 
     async init() {
-        // حماية الصفحة: مقتصرة فقط على المحاسب والمدير العام
-        const authData = await Auth.protectRoute(['accountant', 'superadmin']);
+        // حماية الصفحة: مقتصرة على مدير العيادة والمحاسب/المدير المالي
+        const authData = await Auth.protectRoute(['accountant', 'admin', 'superadmin']);
         if (!authData) return;
 
         this.currentAccountant = authData.profile;
         if (this.currentAccountant) {
-            document.getElementById('user-display-name').textContent = this.currentAccountant.full_name || 'المحاسب المالي';
+            document.getElementById('user-display-name').textContent = this.currentAccountant.full_name || 'المدير المالي';
         }
 
-        await this.loadFinancialData();
+        await this.loadFinancialData(false);
         this.bindEvents();
     },
 
-    async loadFinancialData() {
-        this.financialRecords = this.getMockFinancialRecords();
+    async loadFinancialData(showToast = false) {
+        const statusEl = document.getElementById('acc-sheet-sync-status');
+        if (statusEl) statusEl.textContent = '🔄 جاري قراءة كافة الإيرادات والمصروفات الحية من شيت جوجل...';
 
-        // دمج أي كشوفات تم حجزها أو تأكيدها مؤخراً من الاستقبال أو المريض
+        this.contracts = this.getMockContracts();
+        this.auditLogs = this.getMockAuditLogs();
+
+        // 1. سحب كل البيانات الحية من شيت جوجل (الحالات + المصروفات + الإيرادات اليومية + اسم العيادة)
+        if (typeof SheetsSync !== 'undefined') {
+            try {
+                const bundle = await SheetsSync.fetchAllClinicData();
+                this.sheetBundle = bundle;
+
+                if (bundle && bundle.cases && bundle.cases.length > 0) {
+                    this.financialRecords = bundle.cases.map(a => ({
+                        id: a.booking_code || a.id || ('rec_' + Date.now()),
+                        patient_name: a.patient_name || 'مريض كشف',
+                        doctor_name: a.exam_doctor || a.doctor_name || 'د. مؤمن البحيري',
+                        procedure_name: a.procedure_name || a.procedure_notes || 'جلسة',
+                        date: a.date || new Date().toISOString().split('T')[0],
+                        payment_type: a.payment_type || 'cash',
+                        contract_name: a.contract_name || '',
+                        gross_amount: Number(a.amount || 0),
+                        discount_amount: Number(a.discount_amount || 0),
+                        patient_paid: Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.payment_type === 'corporate' ? 0 : a.amount || 0)),
+                        company_claim: Number(a.company_claim_amount || 0),
+                        status: a.status || 'confirmed'
+                    }));
+
+                    if (statusEl) {
+                        statusEl.textContent = `✅ متصل حي بشيت جوجل — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم مالي`;
+                    }
+                    this.renderDailyBreakdownTable();
+                    this.renderExpensesTable();
+                    if (showToast && typeof Utils !== 'undefined') {
+                        Utils.showToast(`✅ تم تحديث كافة الإيرادات (${bundle.kpis.totalRevenue.toLocaleString()} ج.م) والمصروفات (${bundle.kpis.totalExpenses.toLocaleString()} ج.م) من الشيت!`, 'success');
+                    }
+                }
+            } catch (e) {
+                console.warn('Accountant sheet sync error:', e);
+            }
+        }
+
         const storedAppts = localStorage.getItem('alwagih_appointments');
         if (storedAppts) {
             try {
                 const appts = JSON.parse(storedAppts);
-                appts.forEach(a => {
-                    if (!this.financialRecords.some(r => r.id === a.id)) {
+                appts.filter(a => !a.from_google_sheet && !String(a.id).startsWith('10')).forEach(a => {
+                    const code = a.booking_code || a.id;
+                    if (!this.financialRecords.some(r => r.id === code)) {
                         this.financialRecords.unshift({
-                            id: a.id || 'rec_' + Date.now(),
+                            id: code,
                             patient_name: a.patient_name || (a.patient ? a.patient.full_name : 'مريض كشف'),
-                            doctor_name: a.doctor_name || 'د. المناوب',
+                            doctor_name: a.exam_doctor || a.doctor_name || 'د. مؤمن البحيري',
+                            procedure_name: a.procedure_name || 'جلسة',
                             date: a.date || new Date().toISOString().split('T')[0],
                             payment_type: a.payment_type || 'cash',
                             contract_name: a.contract_name || '',
-                            gross_amount: Number(a.amount || 200),
+                            gross_amount: Number(a.amount || 0),
                             discount_amount: Number(a.discount_amount || 0),
-                            patient_paid: Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.payment_type === 'corporate' ? 0 : a.amount || 200)),
+                            patient_paid: Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0),
                             company_claim: Number(a.company_claim_amount || 0),
                             status: a.status || 'confirmed'
                         });
@@ -51,8 +94,9 @@ const AccountantApp = {
             } catch (e) {}
         }
 
-        this.contracts = this.getMockContracts();
-        this.auditLogs = this.getMockAuditLogs();
+        if (this.financialRecords.length === 0) {
+            this.financialRecords = this.getMockFinancialRecords();
+        }
 
         this.renderFinancialTable();
         this.renderContractsSelect();
@@ -60,11 +104,121 @@ const AccountantApp = {
         this.updateFinancialKPIs();
     },
 
+    renderDailyBreakdownTable() {
+        const tbody = document.getElementById('acc-daily-breakdown-tbody');
+        if (!tbody || !this.sheetBundle) return;
+        const rows = this.sheetBundle.dailyBreakdown || [];
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">لا توجد بيانات يومية</td></tr>`;
+            return;
+        }
+        const totRev = rows.reduce((s, r) => s + r.revenue, 0);
+        const totExp = rows.reduce((s, r) => s + r.expenses, 0);
+        tbody.innerHTML = `
+            <tr class="bg-slate-100 font-black">
+                <td class="py-2 px-3">الإجمالي (${rows.length} يوم)</td>
+                <td class="py-2 px-3 font-mono text-emerald-700">${totRev.toLocaleString()} ج.م</td>
+                <td class="py-2 px-3 font-mono text-rose-600">${totExp.toLocaleString()} ج.م</td>
+                <td class="py-2 px-3 font-mono text-sky-700">${(totRev - totExp).toLocaleString()} ج.م</td>
+            </tr>
+        ` + rows.map(d => `
+            <tr class="hover:bg-slate-50">
+                <td class="py-2 px-3 font-mono font-bold text-slate-800">${d.date}</td>
+                <td class="py-2 px-3 font-mono font-bold text-emerald-700">+${d.revenue.toLocaleString()} ج.م</td>
+                <td class="py-2 px-3 font-mono text-rose-600">-${d.expenses.toLocaleString()} ج.م</td>
+                <td class="py-2 px-3 font-mono font-black ${d.net >= 0 ? 'text-sky-700' : 'text-rose-600'}">${d.net.toLocaleString()} ج.م</td>
+            </tr>
+        `).join('');
+    },
+
+    renderExpensesTable() {
+        const tbody = document.getElementById('acc-expenses-tbody');
+        if (!tbody || !this.sheetBundle) return;
+        const list = this.sheetBundle.expenses || [];
+        if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">لا توجد مصروفات</td></tr>`;
+            return;
+        }
+        const total = list.reduce((s, e) => s + Number(e.amount || 0), 0);
+        tbody.innerHTML = `
+            <tr class="bg-rose-50 font-black">
+                <td class="py-2 px-3">إجمالي (${list.length})</td>
+                <td class="py-2 px-3">مجموع بنود المصروفات</td>
+                <td class="py-2 px-3 font-mono text-rose-700">${total.toLocaleString()} ج.م</td>
+                <td class="py-2 px-3">—</td>
+            </tr>
+        ` + list.map(e => `
+            <tr class="hover:bg-slate-50">
+                <td class="py-2 px-3 font-mono text-[11px] text-slate-500">${e.date || '—'}</td>
+                <td class="py-2 px-3 font-bold text-slate-900">${e.description}</td>
+                <td class="py-2 px-3 font-mono font-black text-rose-600">${Number(e.amount || 0).toLocaleString()} ج.م</td>
+                <td class="py-2 px-3 text-[11px] text-slate-500">${e.notes || 'شيت جوجل ✓'}</td>
+            </tr>
+        `).join('');
+    },
+
+    openAddExpenseModal() {
+        const modal = document.getElementById('acc-add-expense-modal');
+        const dateEl = document.getElementById('acc-exp-date');
+        if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().split('T')[0];
+        if (modal) modal.classList.remove('hidden');
+    },
+
+    async submitExpense(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        const date = document.getElementById('acc-exp-date')?.value || new Date().toISOString().split('T')[0];
+        const desc = (document.getElementById('acc-exp-desc')?.value || '').trim();
+        const amount = parseFloat(document.getElementById('acc-exp-amount')?.value || '0') || 0;
+        const notes = (document.getElementById('acc-exp-notes')?.value || '').trim();
+        if (!desc || amount <= 0) return;
+
+        if (typeof SheetsSync !== 'undefined') {
+            const res = await SheetsSync.syncExpenseToSheet({ date, description: desc, amount, notes });
+            Utils.showToast(res.synced ? `✅ تم تسميع المصروف (${desc}) مباشرة في شيت جوجل!` : `✅ تم حفظ المصروف (${desc}) في قائمة المزامنة`, 'success');
+        }
+        document.getElementById('acc-add-expense-form')?.reset();
+        document.getElementById('acc-add-expense-modal')?.classList.add('hidden');
+        this.loadFinancialData(false);
+    },
+
+    printFullFinancialReport() {
+        const kpis = (this.sheetBundle && this.sheetBundle.kpis) || { totalRevenue: 0, totalExpenses: 0, netProfit: 0, treasuryBalance: 0 };
+        const daily = (this.sheetBundle && this.sheetBundle.dailyBreakdown) || [];
+        const expenses = (this.sheetBundle && this.sheetBundle.expenses) || [];
+        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مركز فيزيو إكسبيرت' };
+        const win = window.open('', '_blank');
+        if (!win) return;
+        win.document.write(`
+            <html dir="rtl" lang="ar"><head><title>التقرير المالي الشامل — الإيرادات والمصروفات</title>
+            <style>body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin:12px 0 24px;font-size:11px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:right}th{background:#0f172a;color:white}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}.card{border:1px solid #cbd5e1;border-radius:10px;padding:10px;background:#f8fafc}</style></head><body>
+            <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0f766e;padding-bottom:12px;">
+                <img src="../../assets/logo-mark.svg" style="width:52px;height:52px;border-radius:12px;">
+                <div><h2 style="margin:0;color:#0f766e;">${clinic.name}</h2><div style="font-size:12px;color:#64748b;">التقرير المالي الشامل (الإيرادات + المصروفات + صافي الخزنة) • ${new Date().toLocaleDateString('ar-EG')}</div></div>
+            </div>
+            <div class="grid">
+                <div class="card"><div style="font-size:10px;color:#64748b;">إجمالي الإيرادات</div><strong style="font-size:15px;color:#047857;">${(kpis.totalRevenue||0).toLocaleString()} ج.م</strong></div>
+                <div class="card"><div style="font-size:10px;color:#64748b;">إجمالي المصروفات</div><strong style="font-size:15px;color:#be123c;">${(kpis.totalExpenses||0).toLocaleString()} ج.م</strong></div>
+                <div class="card"><div style="font-size:10px;color:#64748b;">صافي الربح</div><strong style="font-size:15px;color:#0369a1;">${(kpis.netProfit||0).toLocaleString()} ج.م</strong></div>
+                <div class="card"><div style="font-size:10px;color:#64748b;">رصيد الخزنة الحالي</div><strong style="font-size:15px;color:#b45309;">${(kpis.treasuryBalance||0).toLocaleString()} ج.م</strong></div>
+            </div>
+            <h3>1. الإيرادات والمصروفات اليومية (${daily.length} يوم)</h3>
+            <table><thead><tr><th>التاريخ</th><th>الإيراد اليومي</th><th>المصروف اليومي</th><th>صافي اليوم</th></tr></thead><tbody>
+                ${daily.map(d => `<tr><td style="font-family:monospace;">${d.date}</td><td style="font-family:monospace;color:#047857;">${d.revenue.toLocaleString()} ج.م</td><td style="font-family:monospace;color:#be123c;">${d.expenses.toLocaleString()} ج.م</td><td style="font-family:monospace;font-weight:bold;">${d.net.toLocaleString()} ج.م</td></tr>`).join('')}
+            </tbody></table>
+            <h3>2. سجل المصروفات التفصيلية (${expenses.length} بند)</h3>
+            <table><thead><tr><th>التاريخ</th><th>بيان المصروف</th><th>المبلغ</th><th>ملاحظات</th></tr></thead><tbody>
+                ${expenses.map(e => `<tr><td style="font-family:monospace;">${e.date}</td><td><strong>${e.description}</strong></td><td style="font-family:monospace;color:#be123c;">${e.amount.toLocaleString()} ج.م</td><td>${e.notes||''}</td></tr>`).join('')}
+            </tbody></table><script>window.onload=function(){window.print();}</script></body></html>
+        `);
+        win.document.close();
+    },
+
     renderFinancialTable() {
         const tbody = document.getElementById('financial-table-body');
         if (!tbody) return;
 
-        tbody.innerHTML = this.financialRecords.map(rec => {
+        const showing = this.visibleLedgerLimit > 0 ? this.financialRecords.slice(0, this.visibleLedgerLimit) : this.financialRecords;
+        const rowsHtml = showing.map(rec => {
             const isVoided = rec.status === 'voided' || rec.status === 'cancelled';
             const payTypeBadge = rec.payment_type === 'corporate'
                 ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">🏢 تعاقد: ${rec.contract_name}</span>`
@@ -101,6 +255,11 @@ const AccountantApp = {
                 </tr>
             `;
         }).join('');
+
+        const moreHtml = showing.length < this.financialRecords.length
+            ? `<tr><td colspan="11" class="py-3 text-center bg-slate-50"><button type="button" onclick="AccountantApp.visibleLedgerLimit=0;AccountantApp.renderFinancialTable();" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">عرض كافة الحركات (${this.financialRecords.length} حركة من الشيت)</button></td></tr>`
+            : '';
+        tbody.innerHTML = rowsHtml + moreHtml;
     },
 
     renderContractsSelect() {
@@ -128,22 +287,32 @@ const AccountantApp = {
     },
 
     updateFinancialKPIs() {
-        const totalCash = this.financialRecords
-            .filter(r => r.status !== 'voided')
-            .reduce((sum, r) => sum + Number(r.patient_paid || 0), 0);
+        const kpis = this.sheetBundle && this.sheetBundle.kpis ? this.sheetBundle.kpis : null;
+        const totalCash = kpis && kpis.totalRevenue > 0
+            ? kpis.totalRevenue
+            : this.financialRecords.filter(r => r.status !== 'voided' && r.status !== 'cancelled').reduce((sum, r) => sum + Number(r.patient_paid || 0), 0);
+
+        const totalExpenses = kpis ? kpis.totalExpenses : 0;
+        const netProfit = kpis && kpis.totalRevenue > 0 ? kpis.netProfit : (totalCash - totalExpenses);
+        const treasury = kpis ? kpis.treasuryBalance : netProfit;
 
         const totalCorporateClaims = this.financialRecords
-            .filter(r => r.status !== 'voided')
+            .filter(r => r.status !== 'voided' && r.status !== 'cancelled')
             .reduce((sum, r) => sum + Number(r.company_claim || 0), 0);
 
         const totalDiscounts = this.financialRecords
-            .filter(r => r.status !== 'voided')
+            .filter(r => r.status !== 'voided' && r.status !== 'cancelled')
             .reduce((sum, r) => sum + Number(r.discount_amount || 0), 0);
 
-        document.getElementById('kpi-acc-cash').textContent = Utils.formatCurrency(totalCash);
-        document.getElementById('kpi-acc-corp').textContent = Utils.formatCurrency(totalCorporateClaims);
-        document.getElementById('kpi-acc-discount').textContent = Utils.formatCurrency(totalDiscounts);
-        document.getElementById('kpi-acc-overrides').textContent = `${this.auditLogs.length} حركات مصرحة`;
+        const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        setEl('kpi-acc-cash', Utils.formatCurrency(totalCash));
+        setEl('kpi-acc-expenses', Utils.formatCurrency(totalExpenses));
+        setEl('kpi-acc-net', Utils.formatCurrency(netProfit));
+        setEl('kpi-acc-treasury', Utils.formatCurrency(treasury));
+        setEl('kpi-acc-corp', Utils.formatCurrency(totalCorporateClaims));
+        setEl('kpi-acc-cases', `${kpis ? kpis.totalBookings : this.financialRecords.length} / ${kpis ? kpis.avgSessionPrice : 0} ج.م`);
+        setEl('kpi-acc-discount', Utils.formatCurrency(totalDiscounts));
+        setEl('kpi-acc-overrides', `${this.auditLogs.length} حركات مصرحة`);
     },
 
     // فتح نافذة الإلغاء المصرح
