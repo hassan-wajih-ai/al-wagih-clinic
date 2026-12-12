@@ -9,7 +9,7 @@
  */
 
 const Auth = {
-    USERS_STORAGE_KEY: 'alwagih_active_users_v1',
+    USERS_STORAGE_KEY: 'alwagih_active_users_v2',
 
     ROLE_ROUTES: {
         admin: 'dashboards/admin/index.html',
@@ -28,6 +28,7 @@ const Auth = {
             email: 'manager@alwagih.com',
             aliases: ['manager', 'admin', 'admin@clinic.com', 'admin@alwagih.com', 'superadmin@clinic.com'],
             password: 'Manager@2026',
+            requirePassword: true,
             full_name: 'مدير العيادة (كافة الصلاحيات)',
             role: 'admin',
             role_label: 'مدير العيادة',
@@ -56,7 +57,8 @@ const Auth = {
             username: 'reception',
             email: 'reception@alwagih.com',
             aliases: ['reception', 'receptionist', 'receptionist@clinic.com', 'rec@alwagih.com'],
-            password: 'Rec@2026',
+            password: '',
+            requirePassword: false,
             full_name: 'مسؤول الاستقبال والريسبشن',
             role: 'receptionist',
             role_label: 'الاستقبال (الريسبشن)',
@@ -87,6 +89,7 @@ const Auth = {
             email: 'doctor@alwagih.com',
             aliases: ['doctor', 'doc', 'doctor@clinic.com', 'doc@alwagih.com'],
             password: 'Doc@2026',
+            requirePassword: true,
             full_name: 'د. طبيب العيادة المعالج',
             role: 'doctor',
             role_label: 'الطبيب',
@@ -174,13 +177,12 @@ const Auth = {
             if (typeof Utils !== 'undefined') Utils.showToast('يرجى إدخال البريد الإلكتروني أو اسم المستخدم', 'warning');
             return null;
         }
-        if (!pass) {
-            if (typeof Utils !== 'undefined') Utils.showToast('يرجى إدخال كلمة المرور', 'warning');
-            return null;
-        }
 
-        // 1. المحاولة عبر Supabase إذا كانت مهيأة فعلياً
-        if (typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
+        // 1. البحث عن الحساب ضمن المستخدمين الثلاثة المفعلين أولاً
+        const matchedUser = this.findUserByLogin(normalized);
+
+        // المحاولة عبر Supabase إذا كانت مهيأة فعلياً وكان الحساب يحتاج كلمة مرور
+        if (pass && typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
             try {
                 const loginPromise = window.db.auth.signInWithPassword({
                     email: normalized,
@@ -203,7 +205,6 @@ const Auth = {
         }
 
         // 2. التحقق الصارم من حسابات المستخدمين الثلاثة المفعلين
-        const matchedUser = this.findUserByLogin(normalized);
         if (!matchedUser) {
             if (typeof Utils !== 'undefined') Utils.showToast('❌ الحساب غير موجود! استخدم أحد الحسابات الثلاثة المفعّلة (مدير العيادة، الريسبشن، الطبيب)', 'error');
             return null;
@@ -214,9 +215,16 @@ const Auth = {
             return null;
         }
 
-        if (matchedUser.password !== pass) {
-            if (typeof Utils !== 'undefined') Utils.showToast('❌ كلمة المرور غير صحيحة! يرجى التأكد وإعادة المحاولة.', 'error');
-            return null;
+        const needsPassword = Boolean(matchedUser.requirePassword !== false && matchedUser.password && matchedUser.password.length > 0);
+        if (needsPassword) {
+            if (!pass) {
+                if (typeof Utils !== 'undefined') Utils.showToast('يرجى إدخال كلمة المرور لهذا الحساب', 'warning');
+                return null;
+            }
+            if (matchedUser.password !== pass) {
+                if (typeof Utils !== 'undefined') Utils.showToast('❌ كلمة المرور غير صحيحة! يرجى التأكد وإعادة المحاولة.', 'error');
+                return null;
+            }
         }
 
         const safeProfile = { ...matchedUser };
@@ -234,10 +242,21 @@ const Auth = {
     },
 
     quickLogin(role) {
-        // ملء بيانات الحساب في صفحة تسجيل الدخول أو الدخول للمدير فقط عند التبديل
         const users = this.getUsers();
         const target = users.find(u => u.role === role);
         if (!target) return;
+
+        if (!target.active) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ هذا الحساب موقوف حالياً من قِبل مدير العيادة', 'error');
+            return;
+        }
+
+        // إذا كان الحساب بدون كلمة مرور (مثل الريسبشن) → دخول فوري ومباشر بضغطة زر!
+        const needsPassword = Boolean(target.requirePassword !== false && target.password && target.password.length > 0);
+        if (!needsPassword) {
+            this.login(target.email, '');
+            return;
+        }
 
         const emailInput = document.getElementById('email');
         const passInput = document.getElementById('password');
