@@ -1,75 +1,164 @@
 /**
- * نظام إدارة المصادقة وتوجيه الأدوار (Universal Auth & Role Routing)
- * يدعم العمل السحابي عبر Supabase والتشغيل الفوري التجريبي (Offline & Demo Mode) لجميع الأدوار
+ * نظام إدارة المصادقة والصلاحيات الصارمة — 3 مستخدمين مفعّلين للعمل الفعلي
+ * نظام الوجيه لإدارة العيادات والمراكز الطبية (Al Wagih Clinic ERP)
+ *
+ * المستخدمون المفعلون:
+ * 1. مدير العيادة (admin)      — كافة الصلاحيات، رؤية الأسعار، طباعة كل شيء، الكتابة على شيت جوجل
+ * 2. الاستقبال/الريسبشن (receptionist) — الحجز، عمل العيادة، حساب المرضى، الكتابة على شيت جوجل
+ * 3. الطبيب (doctor)           — رؤية الحجوزات، كتابة وطباعة العلاج والتحاليل والأشعة والتقارير الطبية
  */
 
 const Auth = {
+    USERS_STORAGE_KEY: 'alwagih_active_users_v1',
+
     ROLE_ROUTES: {
-        superadmin: 'dashboards/superadmin/index.html',
         admin: 'dashboards/admin/index.html',
-        accountant: 'dashboards/accountant/index.html',
+        superadmin: 'dashboards/admin/index.html',
         receptionist: 'dashboards/receptionist/index.html',
         doctor: 'dashboards/doctor/index.html',
+        accountant: 'dashboards/accountant/index.html',
         patient: 'dashboards/patient/index.html',
         pharmacist: 'dashboards/pharmacy/index.html'
     },
 
-    DEMO_PROFILES: {
-        superadmin: {
-            id: 'demo_superadmin',
-            email: 'superadmin@clinic.com',
-            full_name: 'د. حسام الوجيه (المدير العام)',
-            role: 'superadmin',
-            clinics: { name: 'مجموعة عيادات الشفاء التخصصية' },
-            branches: { name: 'الإدارة العامة' }
-        },
-        admin: {
-            id: 'demo_admin',
-            email: 'admin@clinic.com',
-            full_name: 'أ. طارق عبد المنعم (مدير العيادة)',
+    DEFAULT_ACTIVE_USERS: [
+        {
+            id: 'usr_clinic_manager',
+            username: 'manager',
+            email: 'manager@alwagih.com',
+            aliases: ['manager', 'admin', 'admin@clinic.com', 'admin@alwagih.com', 'superadmin@clinic.com'],
+            password: 'Manager@2026',
+            full_name: 'مدير العيادة (كافة الصلاحيات)',
             role: 'admin',
-            clinics: { name: 'عيادات الشفاء التخصصية' },
-            branches: { name: 'فرع المعادي الرئيسي' }
+            role_label: 'مدير العيادة',
+            active: true,
+            clinics: { name: 'مركز الوجيه / فيزيو إكسبيرت التخصصي' },
+            branches: { name: 'الفرع الرئيسي — سموحة' },
+            permissions: {
+                fullAccess: true,
+                canViewPrices: true,
+                canPrintAll: true,
+                canWriteSheet: true,
+                canReadSheet: true,
+                canManageUsers: true,
+                canBook: true,
+                canManageClinicOps: true,
+                canBillPatients: true,
+                canPrescribe: true,
+                canOrderLab: true,
+                canOrderRad: true,
+                canWriteMedicalReport: true
+            },
+            permissionsSummary: 'كافة الصلاحيات • رؤية الأسعار • طباعة كل شيء • الكتابة على شيت جوجل • إدارة المستخدمين'
         },
-        accountant: {
-            id: 'demo_accountant',
-            email: 'accountant@clinic.com',
-            full_name: 'أ. محمود فؤاد (المحاسب المالي)',
-            role: 'accountant',
-            clinics: { name: 'عيادات الشفاء التخصصية' },
-            branches: { name: 'فرع المعادي الرئيسي' }
-        },
-        receptionist: {
-            id: 'demo_receptionist',
-            email: 'receptionist@clinic.com',
-            full_name: 'ريم مصطفى (مشرف الاستقبال)',
+        {
+            id: 'usr_receptionist',
+            username: 'reception',
+            email: 'reception@alwagih.com',
+            aliases: ['reception', 'receptionist', 'receptionist@clinic.com', 'rec@alwagih.com'],
+            password: 'Rec@2026',
+            full_name: 'مسؤول الاستقبال والريسبشن',
             role: 'receptionist',
-            clinics: { name: 'عيادات الشفاء التخصصية' },
-            branches: { name: 'فرع المعادي الرئيسي' }
+            role_label: 'الاستقبال (الريسبشن)',
+            active: true,
+            clinics: { name: 'مركز الوجيه / فيزيو إكسبيرت التخصصي' },
+            branches: { name: 'مكتب الاستقبال والحجوزات' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: true,
+                canPrintAll: false,
+                canPrintReceipts: true,
+                canWriteSheet: true,
+                canReadSheet: true,
+                canManageUsers: false,
+                canBook: true,
+                canManageClinicOps: true,
+                canBillPatients: true,
+                canPrescribe: false,
+                canOrderLab: false,
+                canOrderRad: false,
+                canWriteMedicalReport: false
+            },
+            permissionsSummary: 'الحجز وتسجيل الإجراءات • عمل العيادة • حساب المرضى والإيصالات • الكتابة على شيت جوجل'
         },
-        doctor: {
-            id: 'demo_doctor',
-            email: 'doctor@clinic.com',
-            full_name: 'د. أحمد الشناوي (استشاري باطنة)',
+        {
+            id: 'usr_doctor',
+            username: 'doctor',
+            email: 'doctor@alwagih.com',
+            aliases: ['doctor', 'doc', 'doctor@clinic.com', 'doc@alwagih.com'],
+            password: 'Doc@2026',
+            full_name: 'د. طبيب العيادة المعالج',
             role: 'doctor',
-            clinics: { name: 'عيادات الشفاء التخصصية' },
-            branches: { name: 'فرع المعادي الرئيسي' }
-        },
-        patient: {
-            id: 'demo_patient',
-            email: 'patient@clinic.com',
-            full_name: 'طارق حسام مصطفى (مريض)',
-            role: 'patient',
-            phone: '01011223344'
-        },
-        pharmacist: {
-            id: 'demo_pharmacist',
-            email: 'pharmacist@clinic.com',
-            full_name: 'د. سارة عثمان (مسؤول الصيدلية المركزية)',
-            role: 'pharmacist',
-            clinics: { name: 'صيدلية مجمع الوجيه التخصصي' },
-            branches: { name: 'الصيدلية الداخلية والعيادات الخارجية' }
+            role_label: 'الطبيب',
+            active: true,
+            clinics: { name: 'مركز الوجيه / فيزيو إكسبيرت التخصصي' },
+            branches: { name: 'عيادة الكشف الطبي' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: false,
+                canPrintAll: false,
+                canPrintClinical: true,
+                canWriteSheet: false,
+                canReadSheet: true,
+                canManageUsers: false,
+                canBook: false,
+                canManageClinicOps: false,
+                canBillPatients: false,
+                canPrescribe: true,
+                canOrderLab: true,
+                canOrderRad: true,
+                canWriteMedicalReport: true
+            },
+            permissionsSummary: 'رؤية الحجوزات • كتابة وطباعة العلاج والتحاليل والأشعة • كتابة وطباعة التقارير الطبية'
         }
+    ],
+
+    getUsers() {
+        try {
+            const stored = localStorage.getItem(this.USERS_STORAGE_KEY);
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                if (Array.isArray(parsed) && parsed.length >= 3) {
+                    return parsed;
+                }
+            }
+        } catch (e) {}
+        this.saveUsers(this.DEFAULT_ACTIVE_USERS);
+        return JSON.parse(JSON.stringify(this.DEFAULT_ACTIVE_USERS));
+    },
+
+    saveUsers(users) {
+        try {
+            localStorage.setItem(this.USERS_STORAGE_KEY, JSON.stringify(users));
+        } catch (e) {}
+    },
+
+    updateUser(userId, updates) {
+        const users = this.getUsers();
+        const idx = users.findIndex(u => u.id === userId);
+        if (idx === -1) return null;
+        users[idx] = { ...users[idx], ...updates };
+        this.saveUsers(users);
+
+        // تحديث الجلسة الحالية إذا كان هو نفس المستخدم
+        const current = this.getCurrentProfile();
+        if (current && current.id === userId) {
+            const safeProfile = { ...users[idx] };
+            delete safeProfile.password;
+            localStorage.setItem('alwagih_profile', JSON.stringify(safeProfile));
+        }
+        return users[idx];
+    },
+
+    findUserByLogin(identifier) {
+        const key = (identifier || '').toLowerCase().trim();
+        if (!key) return null;
+        const users = this.getUsers();
+        return users.find(u =>
+            u.email.toLowerCase() === key ||
+            (u.username && u.username.toLowerCase() === key) ||
+            (Array.isArray(u.aliases) && u.aliases.some(a => a.toLowerCase() === key))
+        ) || null;
     },
 
     getRelativePath(targetPath) {
@@ -78,20 +167,24 @@ const Auth = {
     },
 
     async login(email, password) {
-        if (!email) {
-            Utils.showToast('يرجى إدخال البريد الإلكتروني', 'warning');
+        const normalized = (email || '').toLowerCase().trim();
+        const pass = (password || '').trim();
+
+        if (!normalized) {
+            if (typeof Utils !== 'undefined') Utils.showToast('يرجى إدخال البريد الإلكتروني أو اسم المستخدم', 'warning');
+            return null;
+        }
+        if (!pass) {
+            if (typeof Utils !== 'undefined') Utils.showToast('يرجى إدخال كلمة المرور', 'warning');
             return null;
         }
 
-        const normalizedEmail = email.toLowerCase().trim();
-
-        // 1. المحاولة الأولى: عبر Supabase إذا كانت مفاتيح الاتصال مهيأة فعلياً
+        // 1. المحاولة عبر Supabase إذا كانت مهيأة فعلياً
         if (typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
             try {
-                // مهلة زمنية 3 ثوانٍ لمنع تعليق واجهة المستخدم عند بطء الاتصال
                 const loginPromise = window.db.auth.signInWithPassword({
-                    email: normalizedEmail,
-                    password
+                    email: normalized,
+                    password: pass
                 });
                 const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Auth Timeout')), 3000));
                 const { data, error } = await Promise.race([loginPromise, timeoutPromise]);
@@ -99,40 +192,64 @@ const Auth = {
                 if (!error && data && data.user) {
                     const profile = await this.getUserProfile(data.user.id);
                     if (profile) {
-                        Utils.showToast(`أهلاً بك يا ${profile.full_name || 'مستخدمنا الكريم'}`, 'success');
+                        if (typeof Utils !== 'undefined') Utils.showToast(`أهلاً بك يا ${profile.full_name}`, 'success');
                         this.redirectByRole(profile.role);
                         return { user: data.user, profile };
                     }
                 }
             } catch (err) {
-                console.warn('Supabase auth unavailable, switching to smart demo login:', err);
+                console.warn('Supabase auth skipped, using active local accounts:', err);
             }
         }
 
-        // 2. المحاولة الثانية: الدخول الذكي الفوري (Demo Fallback Login)
-        let detectedRole = 'admin';
-        if (normalizedEmail.includes('super')) detectedRole = 'superadmin';
-        else if (normalizedEmail.includes('acc')) detectedRole = 'accountant';
-        else if (normalizedEmail.includes('rec')) detectedRole = 'receptionist';
-        else if (normalizedEmail.includes('doc')) detectedRole = 'doctor';
-        else if (normalizedEmail.includes('patient')) detectedRole = 'patient';
-        else if (normalizedEmail.includes('pharm') || normalizedEmail.includes('drug')) detectedRole = 'pharmacist';
+        // 2. التحقق الصارم من حسابات المستخدمين الثلاثة المفعلين
+        const matchedUser = this.findUserByLogin(normalized);
+        if (!matchedUser) {
+            if (typeof Utils !== 'undefined') Utils.showToast('❌ الحساب غير موجود! استخدم أحد الحسابات الثلاثة المفعّلة (مدير العيادة، الريسبشن، الطبيب)', 'error');
+            return null;
+        }
 
-        const profile = this.DEMO_PROFILES[detectedRole] || this.DEMO_PROFILES.admin;
-        profile.email = normalizedEmail;
-        localStorage.setItem('alwagih_profile', JSON.stringify(profile));
-        localStorage.setItem('alwagih_demo_auth', 'true');
+        if (!matchedUser.active) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ هذا الحساب موقوف حالياً. يرجى مراجعة مدير العيادة لتفعيله.', 'error');
+            return null;
+        }
 
-        Utils.showToast(`تم تسجيل الدخول بنجاح كـ (${profile.full_name})`, 'success');
-        this.redirectByRole(profile.role);
-        return { user: { id: profile.id, email: profile.email }, profile };
+        if (matchedUser.password !== pass) {
+            if (typeof Utils !== 'undefined') Utils.showToast('❌ كلمة المرور غير صحيحة! يرجى التأكد وإعادة المحاولة.', 'error');
+            return null;
+        }
+
+        const safeProfile = { ...matchedUser };
+        delete safeProfile.password;
+        safeProfile.logged_in_at = new Date().toISOString();
+
+        localStorage.setItem('alwagih_profile', JSON.stringify(safeProfile));
+        localStorage.setItem('alwagih_auth_session', 'active');
+
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast(`✅ أهلاً بك يا ${safeProfile.full_name} — جاري فتح لوحة ${safeProfile.role_label}...`, 'success');
+        }
+        this.redirectByRole(safeProfile.role);
+        return { user: { id: safeProfile.id, email: safeProfile.email }, profile: safeProfile };
     },
 
     quickLogin(role) {
-        const profile = this.DEMO_PROFILES[role] || this.DEMO_PROFILES.admin;
-        localStorage.setItem('alwagih_profile', JSON.stringify(profile));
-        localStorage.setItem('alwagih_demo_auth', 'true');
-        this.redirectByRole(profile.role);
+        // ملء بيانات الحساب في صفحة تسجيل الدخول أو الدخول للمدير فقط عند التبديل
+        const users = this.getUsers();
+        const target = users.find(u => u.role === role);
+        if (!target) return;
+
+        const emailInput = document.getElementById('email');
+        const passInput = document.getElementById('password');
+        if (emailInput && passInput) {
+            emailInput.value = target.email;
+            passInput.value = '';
+            passInput.focus();
+            if (typeof Utils !== 'undefined') {
+                Utils.showToast(`تم اختيار حساب (${target.role_label}) — أدخل كلمة المرور للدخول`, 'info');
+            }
+            return;
+        }
     },
 
     async getUserProfile(userId) {
@@ -156,10 +273,44 @@ const Auth = {
     getCurrentProfile() {
         try {
             const stored = localStorage.getItem('alwagih_profile');
-            return stored ? JSON.parse(stored) : null;
+            if (!stored) return null;
+            const parsed = JSON.parse(stored);
+            // التحقق من حالة التفعيل والصلاحيات المحدثة
+            const users = this.getUsers();
+            const liveUser = users.find(u => u.id === parsed.id || u.role === parsed.role);
+            if (liveUser) {
+                return {
+                    ...parsed,
+                    active: liveUser.active,
+                    full_name: liveUser.full_name,
+                    role_label: liveUser.role_label,
+                    permissions: liveUser.permissions
+                };
+            }
+            return parsed;
         } catch (e) {
             return null;
         }
+    },
+
+    hasPermission(permName) {
+        const profile = this.getCurrentProfile();
+        if (!profile) return false;
+        if (profile.role === 'admin' || profile.role === 'superadmin') return true;
+        return Boolean(profile.permissions && profile.permissions[permName]);
+    },
+
+    canWriteSheet() {
+        const profile = this.getCurrentProfile();
+        if (!profile) return false;
+        return profile.role === 'admin' || profile.role === 'superadmin' || profile.role === 'receptionist';
+    },
+
+    canViewPrices() {
+        const profile = this.getCurrentProfile();
+        if (!profile) return false;
+        if (profile.role === 'doctor') return false;
+        return profile.role === 'admin' || profile.role === 'superadmin' || profile.role === 'receptionist' || profile.role === 'accountant';
     },
 
     redirectByRole(role) {
@@ -167,36 +318,57 @@ const Auth = {
         const targetUrl = this.getRelativePath(route);
         setTimeout(() => {
             window.location.href = targetUrl;
-        }, 200);
+        }, 250);
     },
 
     async protectRoute(allowedRoles = []) {
         if (!window.db && typeof initSupabase === 'function') initSupabase();
 
-        // 1. فحص جلسة Supabase الحية إن كانت مهيأة فعلياً
+        // 1. فحص جلسة Supabase الحية إن كانت مهيأة
         if (typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
             try {
                 const { data: { session } } = await window.db.auth.getSession();
                 if (session && session.user) {
                     const profile = this.getCurrentProfile() || await this.getUserProfile(session.user.id);
-                    if (profile && (allowedRoles.length === 0 || allowedRoles.includes(profile.role))) {
+                    if (profile && (allowedRoles.length === 0 || allowedRoles.includes(profile.role) || profile.role === 'admin')) {
                         return { user: session.user, profile };
                     }
                 }
             } catch (e) {}
         }
 
-        // 2. فحص الحساب المسجل محلياً (localStorage)
-        let profile = this.getCurrentProfile();
+        // 2. فحص الجلسة المفعلة محلياً
+        const profile = this.getCurrentProfile();
+        const isSessionActive = localStorage.getItem('alwagih_auth_session') === 'active';
 
-        // 3. إذا لم يوجد أي حساب مسجل أو كان الدور غير مصرح به للشاشة الحالية، نهيئ حساباً تجريبياً يطابق الشاشة فوراً
-        if (!profile || (allowedRoles.length > 0 && !allowedRoles.includes(profile.role))) {
-            const defaultRole = allowedRoles[0] || 'admin';
-            profile = this.DEMO_PROFILES[defaultRole] || this.DEMO_PROFILES.admin;
-            localStorage.setItem('alwagih_profile', JSON.stringify(profile));
+        // إذا لم يسجل الدخول أو الحساب موقوف → توجيه إجباري لبوابة تسجيل الدخول
+        if (!profile || !isSessionActive || profile.active === false) {
+            if (typeof Utils !== 'undefined') {
+                Utils.showToast('🔒 يرجى تسجيل الدخول أولاً بأحد الحسابات المفعّلة', 'warning');
+            }
+            if (typeof window !== 'undefined' && window.location && !window.location.pathname.endsWith('index.html')) {
+                setTimeout(() => {
+                    window.location.href = this.getRelativePath('index.html');
+                }, 400);
+            }
+            return null;
         }
 
-        return { user: { id: profile.id, email: profile.email || 'user@clinic.com' }, profile };
+        // 3. مدير العيادة له كافة الصلاحيات على كل الشاشات
+        if (profile.role === 'admin' || profile.role === 'superadmin') {
+            return { user: { id: profile.id, email: profile.email }, profile };
+        }
+
+        // 4. منع أي دور من فتح شاشة غير مصرح له بها
+        if (allowedRoles.length > 0 && !allowedRoles.includes(profile.role)) {
+            if (typeof Utils !== 'undefined') {
+                Utils.showToast(`⛔ غير مصرح لحساب (${profile.role_label || profile.role}) بالدخول لهذه الشاشة — جاري إعادتك للوحتك`, 'error');
+            }
+            this.redirectByRole(profile.role);
+            return null;
+        }
+
+        return { user: { id: profile.id, email: profile.email }, profile };
     },
 
     async logout() {
@@ -206,6 +378,7 @@ const Auth = {
             } catch (e) {}
         }
         localStorage.removeItem('alwagih_profile');
+        localStorage.removeItem('alwagih_auth_session');
         localStorage.removeItem('alwagih_demo_auth');
         window.location.href = this.getRelativePath('index.html');
     }
