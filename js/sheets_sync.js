@@ -1,12 +1,12 @@
 /**
- * محرك الربط والمزامنة المباشرة مع شيت جوجل الحجوزات (Google Sheets Live Sync Engine v2.0)
- * الشيت المربوط: phyiso vist (مركز فيزيو إكسبيرت / الوجيه)
- * Spreadsheet ID: 1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0
- * الورقة: الورقة1 (النطاق الدقيق B12:O2000) + بيانات_الحسابات (A1:C10)
+ * محرك الربط والمزامنة الشامل مع شيت جوجل (Google Sheets Full Clinic Sync Engine v3.0)
+ * مصدر البيانات الموحد للنظام بالكامل:
+ * - اسم العيادة والعنوان والهاتف والطاقة الاستيعابية: الورقة1 (B1:F6)
+ * - سجل الحالات والحجوزات والإجراءات: الورقة1 (B12:O2000)
+ * - سجل المصروفات التفصيلية: الورقة1 (R12:U1000)
+ * - الإيرادات والمصروفات اليومية + المؤشرات + إحصائيات الأطباء + أكبر المصروفات: بيانات_الحسابات (A1:P60)
  *
- * قواعد الصلاحية:
- * - القراءة (Read): مدير العيادة + الريسبشن + الطبيب
- * - الكتابة والتعديل (Write): مدير العيادة + الريسبشن فقط (الطبيب ممنوع من الكتابة على الشيت)
+ * Spreadsheet ID: 1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0
  */
 
 const SheetsSync = {
@@ -17,9 +17,16 @@ const SheetsSync = {
     WEBAPP_STORAGE_KEY: 'alwagih_gsheet_webapp_url',
     SYNC_LOG_STORAGE_KEY: 'alwagih_gsheet_sync_log',
     PENDING_QUEUE_KEY: 'alwagih_gsheet_pending_queue',
-    KPI_CACHE_KEY: 'alwagih_gsheet_live_kpis',
+    BUNDLE_CACHE_KEY: 'alwagih_gsheet_full_bundle_v3',
 
-    // قائمة الأطباء الحقيقية المستخرجة من شيت الحجوزات (الورقة1)
+    DEFAULT_CLINIC_INFO: {
+        name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي',
+        name_en: 'Physio Expert Center',
+        address: 'الإسكندرية، سموحة',
+        phone: '01000402463 - 034299727',
+        capacity: '18 سرير (18 غرفة منفردة) + صالة جيم وتأهيل رياضي متكاملة'
+    },
+
     CLINIC_EXAM_DOCTORS: [
         'د. مؤمن البحيري',
         'د. محمد جمال',
@@ -39,25 +46,21 @@ const SheetsSync = {
         'د. سلمى الشعراوي'
     ],
 
-    // الإجراءات والجلسات القياسية لتسميعها مباشرة في عمود (ملاحظات الحالة / الجهاز)
+    // الإجراءات الأساسية المطابقة لعمود K في الشيت + إجراءات المركز التخصصية
     STANDARD_PROCEDURES: [
-        { label: 'جلسة علاج طبيعي كاملة', defaultPrice: 400 },
-        { label: 'كشف طبيب استشاري وتقييم حالة', defaultPrice: 600 },
-        { label: 'جلسة علاج طبيعي + ليزر بارد (Laser)', defaultPrice: 450 },
-        { label: 'جلسة موجات تصادمية (Shockwave)', defaultPrice: 500 },
-        { label: 'جلسة تأهيل رياضي وجيم (Rehab Gym)', defaultPrice: 350 },
-        { label: 'جلسة تنبيه كهربائي وألتراساوند (TENS + US)', defaultPrice: 300 },
-        { label: 'جلسة شد فقرات وعلاج يدوي (Manual Therapy)', defaultPrice: 450 },
-        { label: 'جلسة إبر جافة وحجامة طبية (Dry Needling)', defaultPrice: 400 },
-        { label: 'استشارة ومتابعة دورية', defaultPrice: 200 },
-        { label: 'إجراء عيادة تخصصي آخر', defaultPrice: 300 }
+        { label: 'جلسة', defaultPrice: 400, fromSheet: true },
+        { label: 'كشف وجلسة', defaultPrice: 600, fromSheet: true },
+        { label: 'كشف', defaultPrice: 300, fromSheet: true },
+        { label: 'متابعة وجلسة', defaultPrice: 400, fromSheet: true },
+        { label: 'متابعة', defaultPrice: 200, fromSheet: true },
+        { label: 'جلسة ليزر بارد (Laser)', defaultPrice: 450, fromSheet: false },
+        { label: 'جلسة موجات تصادمية (Shockwave)', defaultPrice: 500, fromSheet: false },
+        { label: 'جلسة تأهيل رياضي وجيم (Rehab Gym)', defaultPrice: 350, fromSheet: false },
+        { label: 'جلسة تنبيه كهربائي وألتراساوند (TENS + US)', defaultPrice: 300, fromSheet: false },
+        { label: 'جلسة شد فقرات وعلاج يدوي (Manual Therapy)', defaultPrice: 450, fromSheet: false },
+        { label: 'جلسة إبر جافة وحجامة طبية (Dry Needling)', defaultPrice: 400, fromSheet: false }
     ],
 
-    /**
-     * تحليل الأرقام العربية والإنجليزية بدقة 100%
-     * يعالج الفاصلة العشرية العربية (٫ U+066B) وفاصلة الآلاف العربية (٬ U+066C) والأرقام الهندية (٠-٩)
-     * مثال: "450٫00 ج.م." => 450  |  "236٬900 ج.م." => 236900
-     */
     parseArabicNumber(val) {
         if (typeof val === 'number' && !isNaN(val)) return val;
         if (val === null || val === undefined) return 0;
@@ -65,80 +68,51 @@ const SheetsSync = {
         let str = String(val).trim();
         if (!str) return 0;
 
-        // تحويل الأرقام العربية الهندية إلى إنجليزية
         const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
         str = str.replace(/[٠-٩]/g, d => String(arabicDigits.indexOf(d)));
-
-        // إزالة فاصلة الآلاف العربية (٬) والإنجليزية (,) وعلامات الاتجاه والنصوص
-        str = str.replace(/\u066C/g, ''); // Arabic thousands separator ٬
+        str = str.replace(/\u066C/g, ''); // ٬
         str = str.replace(/,/g, '');
-        // تحويل الفاصلة العشرية العربية (٫) إلى نقطة عشرية (.)
-        str = str.replace(/\u066B/g, '.'); // Arabic decimal separator ٫
+        str = str.replace(/\u066B/g, '.'); // ٫
 
-        // استخراج أول رقم عشري صحيح من النص (يتجنب النقطة في "ج.م.")
         const match = str.match(/-?\d+(?:\.\d+)?/);
         return match ? parseFloat(match[0]) : 0;
     },
 
-    /**
-     * توحيد تنسيق التواريخ القادمة من شيت جوجل (Date(y,m,d) أو DD-MM-YYYY أو YYYY-MM-DD)
-     */
     normalizeSheetDate(rawVal, formattedVal) {
-        // 1. إذا كان GViz Date string مثل "Date(2026,11,10)" أو "Date(2026,11,10,0,0,0)"
         if (typeof rawVal === 'string' && rawVal.startsWith('Date(')) {
             const nums = rawVal.match(/\d+/g);
             if (nums && nums.length >= 3) {
                 const y = nums[0];
-                const m = String(parseInt(nums[1], 10) + 1).padStart(2, '0'); // شهور GViz تبدأ من 0
+                const m = String(parseInt(nums[1], 10) + 1).padStart(2, '0');
                 const d = String(parseInt(nums[2], 10)).padStart(2, '0');
                 return `${y}-${m}-${d}`;
             }
         }
-
         const str = String(formattedVal || rawVal || '').trim();
         if (!str) return '';
-
-        // 2. تنسيق YYYY-MM-DD
         const isoMatch = str.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
-        if (isoMatch) {
-            return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
-        }
-
-        // 3. تنسيق DD-MM-YYYY أو DD/MM/YYYY
+        if (isoMatch) return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
         const dmyMatch = str.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-        if (dmyMatch) {
-            return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`;
-        }
-
+        if (dmyMatch) return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`;
         return str;
     },
 
     normalizeEgyptPhone(rawPhone) {
         let s = String(rawPhone || '').trim().replace(/[^\d+]/g, '');
         if (!s) return '—';
-        // شيت جوجل أحياناً يحذف الصفر من بداية الرقم المصري (10 أرقام تبدأ بـ 10/11/12/15)
-        if (s.length === 10 && /^(10|11|12|15)/.test(s)) {
-            s = '0' + s;
-        }
+        if (s.length === 10 && /^(10|11|12|15)/.test(s)) s = '0' + s;
         return s;
     },
 
     getWebAppUrl() {
-        try {
-            return (localStorage.getItem(this.WEBAPP_STORAGE_KEY) || '').trim();
-        } catch (e) {
-            return '';
-        }
+        try { return (localStorage.getItem(this.WEBAPP_STORAGE_KEY) || '').trim(); } catch (e) { return ''; }
     },
 
     setWebAppUrl(url) {
         const clean = (url || '').trim();
         try {
-            if (clean) {
-                localStorage.setItem(this.WEBAPP_STORAGE_KEY, clean);
-            } else {
-                localStorage.removeItem(this.WEBAPP_STORAGE_KEY);
-            }
+            if (clean) localStorage.setItem(this.WEBAPP_STORAGE_KEY, clean);
+            else localStorage.removeItem(this.WEBAPP_STORAGE_KEY);
         } catch (e) {}
         return clean;
     },
@@ -149,20 +123,11 @@ const SheetsSync = {
     },
 
     canCurrentUserWrite() {
-        if (typeof Auth !== 'undefined' && typeof Auth.canWriteSheet === 'function') {
-            return Auth.canWriteSheet();
-        }
-        return false;
+        return typeof Auth !== 'undefined' && typeof Auth.canWriteSheet === 'function' ? Auth.canWriteSheet() : false;
     },
 
     statusToArabic(status) {
-        const map = {
-            pending: 'قيد الانتظار',
-            confirmed: 'مؤكد',
-            in_progress: 'بالكشف الآن',
-            completed: 'مكتمل',
-            cancelled: 'ملغي'
-        };
+        const map = { pending: 'قيد الانتظار', confirmed: 'مؤكد', in_progress: 'بالكشف الآن', completed: 'مكتمل', cancelled: 'ملغي' };
         return map[status] || status || 'مؤكد';
     },
 
@@ -175,14 +140,10 @@ const SheetsSync = {
         return 'confirmed';
     },
 
-    /**
-     * استعلام GViz مباشر مع دعم Fetch (CORS) و JSONP Fallback (يعمل على GitHub Pages والمحلي file://)
-     */
     async _gvizQuery(sheetName, range, headers = 1) {
         const base = `https://docs.google.com/spreadsheets/d/${this.SPREADSHEET_ID}/gviz/tq`;
         const params = `sheet=${encodeURIComponent(sheetName)}&range=${encodeURIComponent(range)}&headers=${headers}`;
 
-        // 1. المحاولة الأولى عبر fetch المباشر (الأسرع والأدق على HTTPS / GitHub Pages / localhost)
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
             try {
                 const res = await fetch(`${base}?${params}&tqx=out:json&_ts=${Date.now()}`);
@@ -194,48 +155,66 @@ const SheetsSync = {
                         if (parsed && parsed.table) return parsed.table;
                     }
                 }
-            } catch (fetchErr) {
-                console.warn('GViz fetch fallback to JSONP:', fetchErr);
+            } catch (err) {
+                console.warn('GViz fetch fallback to JSONP:', err);
             }
         }
 
-        // 2. المحاولة الثانية عبر JSONP (تعمل حتى لو الملف مفتوح محلياً file://)
         return new Promise((resolve) => {
-            if (typeof document === 'undefined') {
-                resolve(null);
-                return;
-            }
+            if (typeof document === 'undefined') { resolve(null); return; }
             const cbName = 'alwagihGvizCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-            const timeout = setTimeout(() => {
-                delete window[cbName];
-                resolve(null);
-            }, 10000);
-
+            const timeout = setTimeout(() => { delete window[cbName]; resolve(null); }, 10000);
             window[cbName] = (response) => {
                 clearTimeout(timeout);
                 delete window[cbName];
                 resolve(response && response.table ? response.table : null);
             };
-
             const script = document.createElement('script');
             script.src = `${base}?${params}&tqx=responseHandler:${cbName}&_ts=${Date.now()}`;
-            script.onerror = () => {
-                clearTimeout(timeout);
-                delete window[cbName];
-                resolve(null);
-            };
+            script.onerror = () => { clearTimeout(timeout); delete window[cbName]; resolve(null); };
             document.head.appendChild(script);
-            setTimeout(() => {
-                if (script.parentNode) script.parentNode.removeChild(script);
-            }, 11000);
+            setTimeout(() => { if (script.parentNode) script.parentNode.removeChild(script); }, 11000);
         });
     },
 
     /**
-     * القراءة المباشرة الدقيقة لكل الحالات من الورقة1 (النطاق B12:O2000)
+     * 1. قراءة هوية واسم العيادة والعنوان والهاتف مباشرة من الورقة1 (B1:F6)
+     */
+    async fetchClinicInfoFromSheet() {
+        const info = { ...this.DEFAULT_CLINIC_INFO };
+        try {
+            const table = await this._gvizQuery(this.SHEET_NAME, 'B1:F6', 0);
+            if (table && Array.isArray(table.rows) && table.rows.length >= 2) {
+                const getCell = (rIdx, cIdx) => {
+                    const row = table.rows[rIdx];
+                    if (!row || !row.c || !row.c[cIdx]) return '';
+                    return String(row.c[cIdx].f || row.c[cIdx].v || '').trim();
+                };
+                const row1 = getCell(0, 0);
+                if (row1) {
+                    const parts = row1.split('|');
+                    info.name = parts[0].trim();
+                    if (parts[1]) info.name_en = parts[1].trim();
+                }
+                const row2 = getCell(1, 0);
+                if (row2) {
+                    const addrMatch = row2.match(/📍\s*([^|]+)/);
+                    const phoneMatch = row2.match(/📞\s*(?:هاتف\s*\/\s*واتساب:)?\s*([^|]+)/);
+                    if (addrMatch) info.address = addrMatch[1].trim();
+                    if (phoneMatch) info.phone = phoneMatch[1].trim();
+                }
+                const cap1 = getCell(4, 0);
+                const cap2 = getCell(4, 2);
+                if (cap1 || cap2) info.capacity = [cap1, cap2].filter(Boolean).join(' + ');
+            }
+        } catch (e) {}
+        return info;
+    },
+
+    /**
+     * 2. قراءة كافة الحالات والحجوزات من الورقة1 (B12:O2000)
      */
     async fetchCasesFromSheet(limit = 1000) {
-        // 1. المحاولة عبر Apps Script إذا كان رابط الكتابة/القراءة مهيئاً
         const webAppUrl = this.getWebAppUrl();
         if (this.isWriteEndpointConfigured()) {
             try {
@@ -246,12 +225,9 @@ const SheetsSync = {
                         return data.cases.map((c, idx) => this._mapSheetRowToAppointment(c, idx));
                     }
                 }
-            } catch (e) {
-                console.warn('Apps Script GET fallback to GViz:', e);
-            }
+            } catch (e) {}
         }
 
-        // 2. القراءة الدقيقة المباشرة من شيت جوجل (النطاق B12:O2000 — الصف 12 عناوين والصف 13+ بيانات)
         try {
             const table = await this._gvizQuery(this.SHEET_NAME, 'B12:O2000', 1);
             if (!table || !Array.isArray(table.rows)) return [];
@@ -262,104 +238,290 @@ const SheetsSync = {
                 const cellRaw = (i) => (cells[i] && cells[i].v !== undefined && cells[i].v !== null) ? cells[i].v : '';
                 const cellFmt = (i) => (cells[i] && cells[i].f !== undefined && cells[i].f !== null) ? String(cells[i].f) : String(cellRaw(i) || '');
 
-                // الأعمدة الدقيقة في النطاق B12:O2000:
-                // 0:B كود الحجز | 1:C تاريخ التسجيل | 2:D اسم المريض | 3:E الهاتف
-                // 4:F طبيب الكشف | 5:G الطبيب المشرف | 6:H تاريخ وموعد الجلسة | 7:I السعر
-                // 8:J طريقة الدفع | 9:K ملاحظات الحالة/الإجراء | 10:L حالة الحجز | 11:M واتساب | 12:N آخر تعديل | 13:O ملاحظات الأدمن
                 const patientName = String(cellFmt(2) || '').trim();
                 if (!patientName || patientName === 'اسم المريض') return;
 
-                const bookingCode = String(cellFmt(0) || '').trim();
-                const createdDate = this.normalizeSheetDate(cellRaw(1), cellFmt(1));
-                const rawPhone = cellFmt(3);
-                const examDoctor = String(cellFmt(4) || '').trim();
-                const supDoctor = String(cellFmt(5) || '').trim();
-                const sessionDt = String(cellFmt(6) || '').trim();
-                const amountNum = typeof cellRaw(7) === 'number'
-                    ? cellRaw(7)
-                    : this.parseArabicNumber(cellFmt(7));
-                const payMethod = String(cellFmt(8) || 'كاش').trim();
-                const procNotes = String(cellFmt(9) || '').trim();
-                const statusAr = String(cellFmt(10) || 'مؤكد').trim();
-                const lastUpdated = this.normalizeSheetDate(cellRaw(12), cellFmt(12));
-                const adminNotes = String(cellFmt(13) || '').trim();
+                const amountNum = typeof cellRaw(7) === 'number' ? cellRaw(7) : this.parseArabicNumber(cellFmt(7));
 
                 cases.push(this._mapSheetRowToAppointment({
-                    booking_code: bookingCode,
-                    created_date: createdDate,
+                    booking_code: String(cellFmt(0) || '').trim(),
+                    created_date: this.normalizeSheetDate(cellRaw(1), cellFmt(1)),
                     patient_name: patientName,
-                    patient_phone: rawPhone,
-                    exam_doctor: examDoctor,
-                    supervising_doctor: supDoctor,
-                    session_datetime: sessionDt,
+                    patient_phone: cellFmt(3),
+                    exam_doctor: String(cellFmt(4) || '').trim(),
+                    supervising_doctor: String(cellFmt(5) || '').trim(),
+                    session_datetime: String(cellFmt(6) || '').trim(),
                     amount_numeric: amountNum,
                     amount_display: cellFmt(7),
-                    payment_method: payMethod,
-                    procedure_notes: procNotes,
-                    status_ar: statusAr,
-                    last_updated: lastUpdated,
-                    admin_notes: adminNotes
+                    payment_method: String(cellFmt(8) || 'كاش').trim(),
+                    procedure_notes: String(cellFmt(9) || '').trim(),
+                    status_ar: String(cellFmt(10) || 'مؤكد').trim(),
+                    last_updated: this.normalizeSheetDate(cellRaw(12), cellFmt(12)),
+                    admin_notes: String(cellFmt(13) || '').trim()
                 }, idx));
             });
 
-            // ترتيب أحدث الحالات أولاً (من PE-2026-630 تنازلياً إلى PE-2026-001)
             cases.reverse();
             return limit > 0 ? cases.slice(0, limit) : cases;
         } catch (err) {
-            console.warn('Error fetching Google Sheet cases:', err);
             return [];
         }
     },
 
     /**
-     * قراءة مؤشرات الأداء المالية الحية مباشرة من ورقة (بيانات_الحسابات)
+     * 3. قراءة كافة المصروفات التفصيلية من الورقة1 (النطاق الدقيق R12:U1000)
      */
-    async fetchLiveKPIsFromSheet() {
+    async fetchExpensesFromSheet() {
         try {
-            const table = await this._gvizQuery(this.KPI_SHEET_NAME, 'A1:C10', 1);
-            if (!table || !Array.isArray(table.rows)) return this.getCachedKPIs();
+            const table = await this._gvizQuery(this.SHEET_NAME, 'R12:U1000', 1);
+            if (!table || !Array.isArray(table.rows)) return [];
 
-            const kpis = {
+            const expenses = [];
+            table.rows.forEach((row, idx) => {
+                const cells = row.c || [];
+                const cellRaw = (i) => (cells[i] && cells[i].v !== undefined && cells[i].v !== null) ? cells[i].v : '';
+                const cellFmt = (i) => (cells[i] && cells[i].f !== undefined && cells[i].f !== null) ? String(cells[i].f) : String(cellRaw(i) || '');
+
+                const desc = String(cellFmt(1) || '').trim();
+                const amt = typeof cellRaw(2) === 'number' ? cellRaw(2) : this.parseArabicNumber(cellFmt(2));
+                if (!desc || amt <= 0) return;
+
+                expenses.push({
+                    id: 'exp_gs_' + (idx + 1),
+                    date: this.normalizeSheetDate(cellRaw(0), cellFmt(0)) || 'بدون تاريخ',
+                    description: desc,
+                    amount: Math.round(amt),
+                    notes: String(cellFmt(3) || '').trim(),
+                    from_google_sheet: true
+                });
+            });
+
+            expenses.reverse();
+            return expenses;
+        } catch (err) {
+            return [];
+        }
+    },
+
+    /**
+     * 4. قراءة ورقة (بيانات_الحسابات) بالكامل: المؤشرات + الإيرادات والمصروفات اليومية + إحصائيات الأطباء + أكبر المصروفات
+     */
+    async fetchAccountingAnalyticsFromSheet() {
+        const result = {
+            kpis: {
                 totalRevenue: 0,
                 totalExpenses: 0,
                 netProfit: 0,
                 totalBookings: 0,
                 confirmedBookings: 0,
                 avgSessionPrice: 0,
-                treasuryBalance: 0,
-                updatedAt: new Date().toLocaleTimeString('ar-EG')
-            };
+                treasuryBalance: 0
+            },
+            dailyBreakdown: [],
+            supervisingDoctors: [],
+            examDoctors: [],
+            topExpenses: []
+        };
+
+        try {
+            const table = await this._gvizQuery(this.KPI_SHEET_NAME, 'A1:P60', 1);
+            if (!table || !Array.isArray(table.rows)) return result;
 
             table.rows.forEach(row => {
                 const cells = row.c || [];
-                const label = String((cells[0] && (cells[0].f || cells[0].v)) || '').trim();
-                const rawVal = cells[1] ? (typeof cells[1].v === 'number' ? cells[1].v : this.parseArabicNumber(cells[1].f || cells[1].v)) : 0;
+                const txt = (i) => String((cells[i] && (cells[i].f || cells[i].v)) || '').trim();
+                const num = (i) => cells[i] ? (typeof cells[i].v === 'number' ? cells[i].v : this.parseArabicNumber(cells[i].f || cells[i].v)) : 0;
 
-                if (label.includes('إجمالي الإيرادات')) kpis.totalRevenue = Math.round(rawVal);
-                else if (label.includes('إجمالي المصروفات')) kpis.totalExpenses = Math.round(rawVal);
-                else if (label.includes('صافي الربح')) kpis.netProfit = Math.round(rawVal);
-                else if (label.includes('إجمالي الحجوزات')) kpis.totalBookings = Math.round(rawVal);
-                else if (label.includes('الحجوزات المؤكدة')) kpis.confirmedBookings = Math.round(rawVal);
-                else if (label.includes('متوسط قيمة الجلسة')) kpis.avgSessionPrice = Math.round(rawVal);
-                else if (label.includes('رصيد الخزنة')) kpis.treasuryBalance = Math.round(rawVal);
+                // A:B المؤشرات الرئيسية
+                const kpiLabel = txt(0);
+                if (kpiLabel) {
+                    const v = Math.round(num(1));
+                    if (kpiLabel.includes('إجمالي الإيرادات')) result.kpis.totalRevenue = v;
+                    else if (kpiLabel.includes('إجمالي المصروفات')) result.kpis.totalExpenses = v;
+                    else if (kpiLabel.includes('صافي الربح')) result.kpis.netProfit = v;
+                    else if (kpiLabel.includes('إجمالي الحجوزات')) result.kpis.totalBookings = v;
+                    else if (kpiLabel.includes('الحجوزات المؤكدة')) result.kpis.confirmedBookings = v;
+                    else if (kpiLabel.includes('متوسط قيمة الجلسة')) result.kpis.avgSessionPrice = v;
+                    else if (kpiLabel.includes('رصيد الخزنة')) result.kpis.treasuryBalance = v;
+                }
+
+                // E:G الإيرادات والمصروفات اليومية (index 4=E التاريخ, 5=F الإيراد, 6=G المصروف)
+                const rawDay = cells[4] ? cells[4].v : null;
+                const fmtDay = txt(4);
+                if (fmtDay) {
+                    const dayStr = this.normalizeSheetDate(rawDay, fmtDay);
+                    if (dayStr && /^\d{4}-\d{2}-\d{2}$/.test(dayStr)) {
+                        const rev = Math.round(num(5));
+                        const exp = Math.round(num(6));
+                        result.dailyBreakdown.push({
+                            date: dayStr,
+                            revenue: rev,
+                            expenses: exp,
+                            net: rev - exp
+                        });
+                    }
+                }
+
+                // I:J الطبيب المشرف وعدد الجلسات (index 8=I, 9=J)
+                const supDoc = txt(8);
+                if (supDoc && num(9) > 0) {
+                    result.supervisingDoctors.push({ name: supDoc, sessions: Math.round(num(9)) });
+                }
+
+                // L:M طبيب الكشف وعدد الحالات (index 11=L, 12=M)
+                const exDoc = txt(11);
+                if (exDoc && num(12) > 0) {
+                    result.examDoctors.push({ name: exDoc, cases: Math.round(num(12)) });
+                }
+
+                // O:P أكبر بنود المصروفات (index 14=O, 15=P)
+                const expName = txt(14);
+                if (expName && num(15) > 0) {
+                    result.topExpenses.push({ item: expName, amount: Math.round(num(15)) });
+                }
             });
 
-            try {
-                localStorage.setItem(this.KPI_CACHE_KEY, JSON.stringify(kpis));
-            } catch (e) {}
-            return kpis;
+            // ترتيب الأيام من الأحدث إلى الأقدم
+            result.dailyBreakdown.sort((a, b) => b.date.localeCompare(a.date));
         } catch (err) {
-            return this.getCachedKPIs();
+            console.warn('Error loading accounting analytics from sheet:', err);
         }
+
+        return result;
     },
 
-    getCachedKPIs() {
+    /**
+     * استخراج أنواع الإجراءات الحقيقية ومتوسط أسعارها وعددها مباشرة من الحالات في الشيت
+     */
+    extractProceduresFromCases(cases) {
+        const statsMap = {};
+        (cases || []).forEach(c => {
+            const rawProc = String(c.procedure_name || c.procedure_notes || '').split('|')[0].trim();
+            if (!rawProc) return;
+            // توحيد الكتابة البسيطة مثل "جلسه" -> "جلسة" و "kشف وجلسة" -> "كشف وجلسة"
+            let clean = rawProc.replace(/^kشف/, 'كشف').replace(/^جلسه$/, 'جلسة').replace(/وجلسه$/, 'وجلسة').trim();
+            if (!statsMap[clean]) {
+                statsMap[clean] = { label: clean, count: 0, totalRev: 0, paidCount: 0, fromSheet: true };
+            }
+            statsMap[clean].count++;
+            if (Number(c.amount || 0) > 0) {
+                statsMap[clean].totalRev += Number(c.amount);
+                statsMap[clean].paidCount++;
+            }
+        });
+
+        const extracted = Object.values(statsMap)
+            .sort((a, b) => b.count - a.count)
+            .map(p => ({
+                label: p.label,
+                count: p.count,
+                totalRevenue: Math.round(p.totalRev),
+                defaultPrice: p.paidCount > 0 ? Math.round(p.totalRev / p.paidCount / 10) * 10 : 400,
+                fromSheet: true
+            }));
+
+        // دمج إجراءات المركز التخصصية الإضافية غير الموجودة بالاسم الحرفي
+        const existingLabels = new Set(extracted.map(e => e.label));
+        this.STANDARD_PROCEDURES.forEach(sp => {
+            if (!existingLabels.has(sp.label)) {
+                extracted.push({ ...sp, count: 0, totalRevenue: 0 });
+            }
+        });
+
+        return extracted;
+    },
+
+    /**
+     * الدالة الموحدة الشاملة: تسحب كل بيانات العيادة بالكامل من شيت جوجل في نداء متوازٍ واحد
+     */
+    async fetchAllClinicData() {
+        const [clinicInfo, cases, expenses, analytics] = await Promise.all([
+            this.fetchClinicInfoFromSheet(),
+            this.fetchCasesFromSheet(1000),
+            this.fetchExpensesFromSheet(),
+            this.fetchAccountingAnalyticsFromSheet()
+        ]);
+
+        const procedures = this.extractProceduresFromCases(cases);
+
+        // دمج المصروفات المحلية غير المزامنة مع مصروفات الشيت
+        let localExpenses = [];
         try {
-            const raw = localStorage.getItem(this.KPI_CACHE_KEY);
-            return raw ? JSON.parse(raw) : null;
-        } catch (e) {
-            return null;
-        }
+            const rawExp = localStorage.getItem('alwagih_local_expenses');
+            if (rawExp) localExpenses = JSON.parse(rawExp);
+        } catch (e) {}
+        const allExpenses = [...localExpenses.filter(e => !e.from_google_sheet), ...expenses];
+
+        // حساب ملخص اليوم الأخير في الشيت + اليوم الحالي
+        const todayStr = new Date().toISOString().split('T')[0];
+        const todayRow = analytics.dailyBreakdown.find(d => d.date === todayStr)
+            || analytics.dailyBreakdown[0]
+            || { date: todayStr, revenue: 0, expenses: 0, net: 0 };
+
+        // دمج الأطباء من الشيت تلقائياً
+        const examSet = new Set(this.CLINIC_EXAM_DOCTORS);
+        const supSet = new Set(this.CLINIC_SUPERVISING_DOCTORS);
+        cases.forEach(c => {
+            if (c.exam_doctor) examSet.add(c.exam_doctor);
+            if (c.supervising_doctor) supSet.add(c.supervising_doctor);
+        });
+
+        const bundle = {
+            clinicInfo,
+            cases,
+            expenses: allExpenses,
+            procedures,
+            kpis: analytics.kpis,
+            dailyBreakdown: analytics.dailyBreakdown,
+            latestDaySummary: todayRow,
+            supervisingDoctors: analytics.supervisingDoctors,
+            examDoctors: analytics.examDoctors,
+            topExpenses: analytics.topExpenses,
+            examDoctorNames: Array.from(examSet),
+            supervisingDoctorNames: Array.from(supSet),
+            fetchedAt: new Date().toISOString()
+        };
+
+        try {
+            localStorage.setItem(this.BUNDLE_CACHE_KEY, JSON.stringify({
+                clinicInfo,
+                kpis: analytics.kpis,
+                procedures,
+                dailyBreakdown: analytics.dailyBreakdown.slice(0, 40),
+                latestDaySummary: todayRow,
+                fetchedAt: bundle.fetchedAt
+            }));
+        } catch (e) {}
+
+        // تطبيق اسم العيادة تلقائياً على العناصر المميزة بالصفحة
+        this.applyClinicBrandingToDOM(clinicInfo);
+        return bundle;
+    },
+
+    getCachedClinicInfo() {
+        try {
+            const raw = localStorage.getItem(this.BUNDLE_CACHE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.clinicInfo) return parsed.clinicInfo;
+            }
+        } catch (e) {}
+        return this.DEFAULT_CLINIC_INFO;
+    },
+
+    applyClinicBrandingToDOM(info) {
+        if (typeof document === 'undefined' || !info) return;
+        document.querySelectorAll('.live-clinic-name').forEach(el => {
+            el.textContent = info.name;
+        });
+        document.querySelectorAll('.live-clinic-meta').forEach(el => {
+            el.textContent = `📍 ${info.address} • 📞 ${info.phone}`;
+        });
+    },
+
+    async fetchLiveKPIsFromSheet() {
+        const analytics = await this.fetchAccountingAnalyticsFromSheet();
+        return analytics.kpis;
     },
 
     _mapSheetRowToAppointment(c, idx) {
@@ -406,9 +568,6 @@ const SheetsSync = {
         };
     },
 
-    /**
-     * بناء سجل متوافق 100% مع أعمدة الورقة1 (B إلى O)
-     */
     buildSheetRecord(apt) {
         const todayStr = new Date().toISOString().split('T')[0];
         const patientName = apt.patient ? apt.patient.full_name : (apt.patient_name || '');
@@ -442,22 +601,16 @@ const SheetsSync = {
             session_datetime: `${apt.date || todayStr} ${apt.time_slot || '12:00'}`,
             amount: Number(apt.amount || 0),
             payment_method: payMethod,
-            procedure_notes: procParts.length > 0 ? procParts.join(' | ') : 'جلسة / كشف',
+            procedure_notes: procParts.length > 0 ? procParts.join(' | ') : 'جلسة',
             status_ar: this.statusToArabic(apt.status),
             last_updated: todayStr,
             admin_notes: apt.admin_notes || `بواسطة: ${actorName}`
         };
     },
 
-    /**
-     * كتابة / تسميع بيانات الحالة والإجراء مباشرة في شيت جوجل
-     * مسموح فقط لـ مدير العيادة والريسبشن
-     */
     async syncCaseToSheet(apt, action = 'upsert_booking') {
         if (!this.canCurrentUserWrite()) {
-            if (typeof Utils !== 'undefined') {
-                Utils.showToast('⛔ الكتابة على شيت الحجز مسموحة فقط لمدير العيادة والريسبشن', 'error');
-            }
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ الكتابة على شيت الحجز مسموحة فقط لمدير العيادة والريسبشن', 'error');
             return { ok: false, forbidden: true };
         }
 
@@ -470,26 +623,68 @@ const SheetsSync = {
             spreadsheetId: this.SPREADSHEET_ID,
             sheetName: this.SHEET_NAME,
             actorRole: profile ? profile.role : 'receptionist',
-            actorName: profile ? profile.full_name : 'موظف الاستقبال',
+            actorName: profile ? profile.full_name : 'الاستقبال',
             timestamp: new Date().toISOString(),
             record
         };
 
-        const webAppUrl = this.getWebAppUrl();
+        return this._postPayloadToSheet(payload, apt, record.booking_code, record.patient_name, record.procedure_notes, record.amount);
+    },
 
+    /**
+     * تسجيل مصروف جديد وتسميعه مباشرة في شيت جوجل (أعمدة R:U) — لمدير العيادة والمدير المالي
+     */
+    async syncExpenseToSheet(expense) {
+        const profile = typeof Auth !== 'undefined' ? Auth.getCurrentProfile() : null;
+        if (!profile || (profile.role !== 'admin' && profile.role !== 'superadmin' && profile.role !== 'accountant')) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ تسجيل المصروفات على الشيت مسموح فقط لمدير العيادة والمدير المالي', 'error');
+            return { ok: false, forbidden: true };
+        }
+
+        const todayStr = new Date().toISOString().split('T')[0];
+        const rec = {
+            date: expense.date || todayStr,
+            description: expense.description || 'مصروف عيادة',
+            amount: Number(expense.amount || 0),
+            notes: expense.notes || `بواسطة: ${profile.full_name}`
+        };
+
+        // حفظ محلي فوري
+        try {
+            const raw = localStorage.getItem('alwagih_local_expenses');
+            const list = raw ? JSON.parse(raw) : [];
+            list.unshift({ id: 'exp_loc_' + Date.now(), ...rec, from_google_sheet: false });
+            localStorage.setItem('alwagih_local_expenses', JSON.stringify(list));
+        } catch (e) {}
+
+        const payload = {
+            action: 'add_expense',
+            spreadsheetId: this.SPREADSHEET_ID,
+            sheetName: this.SHEET_NAME,
+            actorRole: profile.role,
+            actorName: profile.full_name,
+            timestamp: new Date().toISOString(),
+            record: rec
+        };
+
+        return this._postPayloadToSheet(payload, expense, 'EXP', rec.description, 'مصروف يومي (R:U)', rec.amount);
+    },
+
+    async _postPayloadToSheet(payload, targetObj, code, title, desc, amount) {
+        const webAppUrl = this.getWebAppUrl();
         if (!this.isWriteEndpointConfigured()) {
             this.enqueuePendingSync(payload);
             this.appendSyncLog({
                 status: 'queued',
-                code: record.booking_code,
-                patient: record.patient_name,
-                procedure: record.procedure_notes,
-                amount: record.amount,
+                code,
+                patient: title,
+                procedure: desc,
+                amount,
                 actor: payload.actorName,
                 time: new Date().toLocaleTimeString('ar-EG'),
-                note: 'محفوظ في قائمة المزامنة — الصق رابط Apps Script لتسميعه تلقائياً في الشيت'
+                note: 'محفوظ في قائمة المزامنة — الصق رابط Apps Script للتسميع التلقائي بالشيت'
             });
-            return { ok: false, queued: true, booking_code: record.booking_code };
+            return { ok: false, queued: true, booking_code: code };
         }
 
         try {
@@ -499,30 +694,29 @@ const SheetsSync = {
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify(payload)
             });
-
-            apt.sheet_synced = true;
-            apt.sheet_synced_at = new Date().toISOString();
-
+            if (targetObj) {
+                targetObj.sheet_synced = true;
+                targetObj.sheet_synced_at = new Date().toISOString();
+            }
             this.appendSyncLog({
                 status: 'synced',
-                code: record.booking_code,
-                patient: record.patient_name,
-                procedure: record.procedure_notes,
-                amount: record.amount,
+                code,
+                patient: title,
+                procedure: desc,
+                amount,
                 actor: payload.actorName,
                 time: new Date().toLocaleTimeString('ar-EG'),
                 note: '✅ تم التسميع المباشر في الورقة1 بشيت جوجل'
             });
-
-            return { ok: true, synced: true, booking_code: record.booking_code };
+            return { ok: true, synced: true, booking_code: code };
         } catch (err) {
             this.enqueuePendingSync(payload);
             this.appendSyncLog({
                 status: 'error',
-                code: record.booking_code,
-                patient: record.patient_name,
-                procedure: record.procedure_notes,
-                amount: record.amount,
+                code,
+                patient: title,
+                procedure: desc,
+                amount,
                 actor: payload.actorName,
                 time: new Date().toLocaleTimeString('ar-EG'),
                 note: 'تعذر الاتصال — محفوظ لإعادة المزامنة: ' + err.message
@@ -543,7 +737,7 @@ const SheetsSync = {
 
         const queue = this.getPendingQueue();
         if (queue.length === 0) {
-            if (typeof Utils !== 'undefined') Utils.showToast('✅ كافة الحالات متزامنة بالفعل مع شيت جوجل', 'success');
+            if (typeof Utils !== 'undefined') Utils.showToast('✅ كافة الحالات والمصروفات متزامنة بالفعل مع شيت جوجل', 'success');
             return { sent: 0 };
         }
 
@@ -562,13 +756,13 @@ const SheetsSync = {
                 sentCount++;
                 this.appendSyncLog({
                     status: 'synced',
-                    code: item.record.booking_code,
-                    patient: item.record.patient_name,
-                    procedure: item.record.procedure_notes,
-                    amount: item.record.amount,
+                    code: item.record.booking_code || 'EXP',
+                    patient: item.record.patient_name || item.record.description || 'سجل',
+                    procedure: item.record.procedure_notes || 'مصروف',
+                    amount: item.record.amount || 0,
                     actor: item.actorName,
                     time: new Date().toLocaleTimeString('ar-EG'),
-                    note: '✅ تم دفع الحالة المعلقة للشيت بنجاح'
+                    note: '✅ تم دفع السجل المعلق للشيت بنجاح'
                 });
             } catch (e) {
                 remaining.push(item);
@@ -576,58 +770,40 @@ const SheetsSync = {
         }
 
         this.savePendingQueue(remaining);
-        if (typeof Utils !== 'undefined') {
-            Utils.showToast(`✅ تمت مزامنة ${sentCount} حالة مع شيت جوجل بنجاح!`, 'success');
-        }
+        if (typeof Utils !== 'undefined') Utils.showToast(`✅ تمت مزامنة ${sentCount} سجل مع شيت جوجل بنجاح!`, 'success');
         return { sent: sentCount, remaining: remaining.length };
     },
 
     enqueuePendingSync(payload) {
         const queue = this.getPendingQueue();
-        const existingIdx = queue.findIndex(q => q.record && q.record.booking_code === payload.record.booking_code);
-        if (existingIdx !== -1) {
-            queue[existingIdx] = payload;
-        } else {
-            queue.unshift(payload);
-        }
+        const key = payload.record && (payload.record.booking_code || payload.record.description);
+        const existingIdx = key ? queue.findIndex(q => q.record && (q.record.booking_code === key)) : -1;
+        if (existingIdx !== -1) queue[existingIdx] = payload;
+        else queue.unshift(payload);
         this.savePendingQueue(queue);
     },
 
     getPendingQueue() {
-        try {
-            const raw = localStorage.getItem(this.PENDING_QUEUE_KEY);
-            return raw ? JSON.parse(raw) : [];
-        } catch (e) {
-            return [];
-        }
+        try { const raw = localStorage.getItem(this.PENDING_QUEUE_KEY); return raw ? JSON.parse(raw) : []; } catch (e) { return []; }
     },
 
     savePendingQueue(queue) {
-        try {
-            localStorage.setItem(this.PENDING_QUEUE_KEY, JSON.stringify(queue));
-        } catch (e) {}
+        try { localStorage.setItem(this.PENDING_QUEUE_KEY, JSON.stringify(queue)); } catch (e) {}
     },
 
     getSyncLog() {
-        try {
-            const raw = localStorage.getItem(this.SYNC_LOG_STORAGE_KEY);
-            return raw ? JSON.parse(raw) : [];
-        } catch (e) {
-            return [];
-        }
+        try { const raw = localStorage.getItem(this.SYNC_LOG_STORAGE_KEY); return raw ? JSON.parse(raw) : []; } catch (e) { return []; }
     },
 
     appendSyncLog(entry) {
         const log = this.getSyncLog();
         log.unshift(entry);
-        try {
-            localStorage.setItem(this.SYNC_LOG_STORAGE_KEY, JSON.stringify(log.slice(0, 50)));
-        } catch (e) {}
+        try { localStorage.setItem(this.SYNC_LOG_STORAGE_KEY, JSON.stringify(log.slice(0, 50))); } catch (e) {}
     },
 
     getAppsScriptTemplate() {
         return `// =========================================================================
-// كود الربط المباشر بين نظام الوجيه الطبي وشيت الحجوزات (phyiso vist)
+// كود الربط الشامل بين نظام الوجيه الطبي وشيت الحجوزات (phyiso vist)
 // الصقه في: الإضافات (Extensions) -> Apps Script ثم Deploy -> Web App (Anyone)
 // =========================================================================
 var SPREADSHEET_ID = '${this.SPREADSHEET_ID}';
@@ -658,9 +834,8 @@ function doGet(e) {
           patient_name: r[2], patient_phone: r[3], exam_doctor: r[4],
           supervising_doctor: r[5], session_datetime: r[6],
           amount_numeric: (typeof rv[7] === 'number' ? rv[7] : null),
-          amount_display: r[7],
-          payment_method: r[8], procedure_notes: r[9], status_ar: r[10],
-          last_updated: r[12], admin_notes: r[13]
+          amount_display: r[7], payment_method: r[8], procedure_notes: r[9],
+          status_ar: r[10], last_updated: r[12], admin_notes: r[13]
         });
       }
     }
@@ -677,13 +852,34 @@ function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents || '{}');
     var actorRole = (payload.actorRole || '').toLowerCase();
-    if (actorRole !== 'admin' && actorRole !== 'superadmin' && actorRole !== 'receptionist') {
-      return jsonResponse({ ok: false, error: 'الكتابة مسموحة فقط لمدير العيادة والريسبشن' });
-    }
+    var action = payload.action || 'upsert_booking';
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     var sheet = ss.getSheetByName(SHEET_NAME);
     var rec = payload.record || {};
     var todayStr = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+
+    if (action === 'add_expense') {
+      if (actorRole !== 'admin' && actorRole !== 'superadmin' && actorRole !== 'accountant') {
+        return jsonResponse({ ok: false, error: 'تسجيل المصروفات مسموح لمدير العيادة والمدير المالي فقط' });
+      }
+      var maxRows = Math.max(sheet.getLastRow(), DATA_START_ROW);
+      var colS = sheet.getRange(DATA_START_ROW, 19, maxRows - DATA_START_ROW + 1, 1).getDisplayValues();
+      var expRow = -1;
+      for (var k = 0; k < colS.length; k++) {
+        if (!(colS[k][0] || '').trim()) { expRow = DATA_START_ROW + k; break; }
+      }
+      if (expRow === -1) expRow = maxRows + 1;
+      // الأعمدة R(18)=التاريخ، S(19)=بيان المصروف، T(20)=المبلغ، U(21)=ملاحظات
+      sheet.getRange(expRow, 18, 1, 4).setValues([[
+        rec.date || todayStr, rec.description || '', Number(rec.amount || 0), rec.notes || ''
+      ]]);
+      return jsonResponse({ ok: true, rowNumber: expRow });
+    }
+
+    if (actorRole !== 'admin' && actorRole !== 'superadmin' && actorRole !== 'receptionist') {
+      return jsonResponse({ ok: false, error: 'الكتابة مسموحة فقط لمدير العيادة والريسبشن' });
+    }
+
     var lastRow = Math.max(sheet.getLastRow(), DATA_START_ROW);
     var colB = sheet.getRange(DATA_START_ROW, 2, lastRow - DATA_START_ROW + 1, 1).getDisplayValues();
     var colD = sheet.getRange(DATA_START_ROW, 4, lastRow - DATA_START_ROW + 1, 1).getDisplayValues();
@@ -745,6 +941,7 @@ function doPost(e) {
         const isConfigured = this.isWriteEndpointConfigured();
         const pending = this.getPendingQueue();
         const logs = this.getSyncLog().slice(0, 8);
+        const clinic = this.getCachedClinicInfo();
 
         modal.innerHTML = `
             <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto text-slate-800 dark:text-slate-100">
@@ -752,8 +949,8 @@ function doPost(e) {
                     <div class="flex items-center gap-2.5">
                         <span class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-lg font-black shadow-md">📊</span>
                         <div>
-                            <h3 class="font-black text-slate-900 dark:text-white text-sm sm:text-base">ربط ومزامنة شيت جوجل الحجوزات المباشر (Google Sheet Sync)</h3>
-                            <p class="text-[11px] text-slate-500">الشيت المربوط: <strong>phyiso vist</strong> — الورقة: <strong>${this.SHEET_NAME}</strong> (النطاق B12:O2000)</p>
+                            <h3 class="font-black text-slate-900 dark:text-white text-sm sm:text-base">ربط ومزامنة شيت جوجل الشامل (${clinic.name})</h3>
+                            <p class="text-[11px] text-slate-500">الحالات (B12:O2000) • المصروفات (R12:U1000) • الإيرادات اليومية (بيانات_الحسابات)</p>
                         </div>
                     </div>
                     <button type="button" onclick="document.getElementById('alwagih-gsheet-sync-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
@@ -762,10 +959,10 @@ function doPost(e) {
                 <div class="p-3.5 rounded-2xl ${isConfigured ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800' : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800'} border flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div class="space-y-0.5">
                         <div class="font-black ${isConfigured ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}">
-                            ${isConfigured ? '✅ الربط المباشر (قراءة + كتابة فورية) مفعّل ويعمل!' : '⚡ القراءة الحية لـ 628 حالة تعمل بدقة الآن — لتفعيل الكتابة التلقائية الصق رابط Web App أدناه'}
+                            ${isConfigured ? '✅ الربط المباشر (قراءة + كتابة فورية للحالات والمصروفات) مفعّل!' : '⚡ القراءة الحية لكل بيانات العيادة (628 حالة + مصروفات + إيرادات يومية) تعمل الآن'}
                         </div>
                         <div class="text-[11px] text-slate-600 dark:text-slate-400">
-                            الصلاحية: مسموح بالكتابة لـ <strong>مدير العيادة</strong> و <strong>الريسبشن</strong> فقط • حالات بانتظار الدفع: <strong class="font-mono">${pending.length}</strong>
+                            الكتابة متاحة لـ <strong>مدير العيادة</strong> و <strong>الريسبشن</strong> فقط • سجلات بالطابور: <strong class="font-mono">${pending.length}</strong>
                         </div>
                     </div>
                     <a href="${this.SPREADSHEET_URL}" target="_blank" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
@@ -777,49 +974,31 @@ function doPost(e) {
                     <label class="block text-xs font-black text-slate-800 dark:text-slate-200">رابط النشر للكتابة المباشرة على الشيت (Google Apps Script Web App URL):</label>
                     <div class="flex flex-col sm:flex-row gap-2">
                         <input type="url" id="gsheet-webapp-url-input" value="${currentUrl}" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white" dir="ltr">
-                        <button type="button" onclick="SheetsSync._saveUrlFromModal()" class="btn-press px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">
-                            💾 حفظ وتفعيل الرابط
-                        </button>
+                        <button type="button" onclick="SheetsSync._saveUrlFromModal()" class="btn-press px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">💾 حفظ وتفعيل</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 pt-1">
-                        <button type="button" onclick="SheetsSync._copyAppsScript()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold transition">
-                            📋 نسخ كود Apps Script الجاهز للصقه في الشيت
-                        </button>
-                        <button type="button" onclick="SheetsSync._flushFromModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
-                            📤 مزامنة الحالات المعلقة الآن (${pending.length})
-                        </button>
-                        <button type="button" onclick="SheetsSync._pullFromModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">
-                            🔄 سحب كل الحالات الحية من الشيت
-                        </button>
+                        <button type="button" onclick="SheetsSync._copyAppsScript()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold transition">📋 نسخ كود Apps Script المحدث</button>
+                        <button type="button" onclick="SheetsSync._flushFromModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">📤 مزامنة الطابور الآن (${pending.length})</button>
+                        <button type="button" onclick="SheetsSync._pullFromModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">🔄 تحديث شامل لكل البيانات من الشيت</button>
                     </div>
-                    <details class="pt-2 text-[11px] text-slate-600 dark:text-slate-400">
-                        <summary class="cursor-pointer font-bold text-sky-700 dark:text-sky-400">📖 خطوات تفعيل الكتابة المباشرة على شيت جوجل (مرة واحدة فقط - 30 ثانية)</summary>
-                        <ol class="list-decimal list-inside space-y-1 mt-2 pr-2 leading-relaxed">
-                            <li>افتح شيت جوجل بالضغط على زر <strong>«فتح شيت جوجل»</strong> أعلاه.</li>
-                            <li>اضغط من القائمة العلوية على: <strong>الإضافات (Extensions) ← Apps Script</strong>.</li>
-                            <li>اضغط هنا على زر <strong>«نسخ كود Apps Script الجاهز»</strong> والصقه بدلاً من أي كود موجود ثم احفظ (Ctrl+S).</li>
-                            <li>اضغط <strong>نشر (Deploy) ← نشر جديد (New deployment) ← تطبيق ويب (Web app)</strong>.</li>
-                            <li>اجعل <strong>Execute as: Me</strong> و <strong>Who has access: Anyone</strong> ثم اضغط Deploy وانسخ الرابط والصقه في الخانة أعلاه!</li>
-                        </ol>
-                    </details>
                 </div>
 
                 <div class="space-y-2">
-                    <h4 class="text-xs font-black text-slate-800 dark:text-slate-200">آخر عمليات التسميع والمزامنة مع الشيت:</h4>
-                    <div class="max-h-44 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
+                    <h4 class="text-xs font-black text-slate-800 dark:text-slate-200">سجل عمليات التسميع مع الشيت:</h4>
+                    <div class="max-h-40 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
                         ${logs.length > 0 ? logs.map(l => `
                             <div class="p-2.5 flex items-center justify-between gap-2 bg-white dark:bg-slate-900">
                                 <div>
                                     <span class="font-mono font-bold text-sky-600">${l.code}</span> —
                                     <strong class="text-slate-900 dark:text-white">${l.patient}</strong>
                                     <span class="text-slate-500">(${l.procedure})</span>
-                                    <div class="text-[10px] text-slate-400">${l.note} • بواسطة ${l.actor}</div>
+                                    <div class="text-[10px] text-slate-400">${l.note} • ${l.actor}</div>
                                 </div>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${l.status === 'synced' ? 'bg-emerald-100 text-emerald-700' : (l.status === 'queued' ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700')}">
-                                    ${l.status === 'synced' ? 'متزامن ✓' : (l.status === 'queued' ? 'بالطابور' : 'خطأ')}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${l.status === 'synced' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                    ${l.status === 'synced' ? 'متزامن ✓' : 'بالطابور'}
                                 </span>
                             </div>
-                        `).join('') : '<div class="p-4 text-center text-slate-400">لا توجد عمليات مسجلة بعد — أي حجز أو إجراء جديد سيظهر هنا فوراً</div>'}
+                        `).join('') : '<div class="p-4 text-center text-slate-400">لا توجد عمليات مسجلة بعد</div>'}
                     </div>
                 </div>
             </div>
@@ -837,7 +1016,7 @@ function doPost(e) {
             return;
         }
         this.setWebAppUrl(val);
-        if (typeof Utils !== 'undefined') Utils.showToast('✅ تم حفظ رابط الربط المباشر مع شيت جوجل بنجاح!', 'success');
+        if (typeof Utils !== 'undefined') Utils.showToast('✅ تم حفظ رابط الكتابة المباشرة على شيت جوجل!', 'success');
         this.openSyncModal(this._modalCallback);
     },
 
@@ -845,16 +1024,8 @@ function doPost(e) {
         const code = this.getAppsScriptTemplate();
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(code).then(() => {
-                if (typeof Utils !== 'undefined') Utils.showToast('📋 تم نسخ كود Apps Script! الصقه في Extensions → Apps Script بشيت جوجل', 'success');
+                if (typeof Utils !== 'undefined') Utils.showToast('📋 تم نسخ كود Apps Script الشامل (حالات + مصروفات)!', 'success');
             });
-        } else {
-            const ta = document.createElement('textarea');
-            ta.value = code;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            if (typeof Utils !== 'undefined') Utils.showToast('📋 تم نسخ كود Apps Script بنجاح!', 'success');
         }
     },
 
@@ -865,25 +1036,16 @@ function doPost(e) {
     },
 
     async _pullFromModal() {
-        if (typeof Utils !== 'undefined') Utils.showToast('🔄 جاري سحب كافة الحالات الحقيقية من شيت جوجل (الورقة1)...', 'info');
-        const [cases, kpis] = await Promise.all([
-            this.fetchCasesFromSheet(1000),
-            this.fetchLiveKPIsFromSheet()
-        ]);
-        if (cases.length > 0) {
+        if (typeof Utils !== 'undefined') Utils.showToast('🔄 جاري التحديث الشامل من شيت جوجل...', 'info');
+        const bundle = await this.fetchAllClinicData();
+        if (bundle && bundle.cases.length > 0) {
             let local = [];
-            try {
-                const raw = localStorage.getItem('alwagih_appointments');
-                if (raw) local = JSON.parse(raw);
-            } catch (e) {}
-
+            try { const raw = localStorage.getItem('alwagih_appointments'); if (raw) local = JSON.parse(raw); } catch (e) {}
             const localUnsynced = local.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-            const merged = [...localUnsynced, ...cases];
+            const merged = [...localUnsynced, ...bundle.cases];
             localStorage.setItem('alwagih_appointments', JSON.stringify(merged));
-            if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم سحب ${cases.length} حالة حقيقية من شيت جوجل بنجاح!`, 'success');
-            if (typeof this._modalCallback === 'function') this._modalCallback(merged, kpis);
-        } else {
-            if (typeof Utils !== 'undefined') Utils.showToast('تعذر سحب الحالات حالياً — تأكد من الاتصال بالإنترنت', 'warning');
+            if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم سحب ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف و ${bundle.dailyBreakdown.length} يوم مالي!`, 'success');
+            if (typeof this._modalCallback === 'function') this._modalCallback(merged, bundle);
         }
         this.openSyncModal(this._modalCallback);
     }
