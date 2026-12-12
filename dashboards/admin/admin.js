@@ -6366,11 +6366,14 @@ const ClinicAdminApp = {
         const examSel = document.getElementById('adm-sh-exam-doc');
         const supSel = document.getElementById('adm-sh-sup-doc');
         const procSel = document.getElementById('adm-sh-proc');
-        if (typeof SheetsSync !== 'undefined') {
-            if (examSel) examSel.innerHTML = SheetsSync.CLINIC_EXAM_DOCTORS.map(d => `<option value="${d}">${d}</option>`).join('');
-            if (supSel) supSel.innerHTML = SheetsSync.CLINIC_SUPERVISING_DOCTORS.map(d => `<option value="${d}">${d}</option>`).join('');
-            if (procSel) procSel.innerHTML = SheetsSync.STANDARD_PROCEDURES.map(p => `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)</option>`).join('');
-        }
+        const examDocs = (this.adminSheetBundle && this.adminSheetBundle.examDoctorNames) || (typeof SheetsSync !== 'undefined' ? SheetsSync.CLINIC_EXAM_DOCTORS : []);
+        const supDocs = (this.adminSheetBundle && this.adminSheetBundle.supervisingDoctorNames) || (typeof SheetsSync !== 'undefined' ? SheetsSync.CLINIC_SUPERVISING_DOCTORS : []);
+        const procs = (this.adminSheetBundle && this.adminSheetBundle.procedures) || (typeof SheetsSync !== 'undefined' ? SheetsSync.STANDARD_PROCEDURES : []);
+
+        if (examSel) examSel.innerHTML = examDocs.map(d => `<option value="${d}">${d}</option>`).join('');
+        if (supSel) supSel.innerHTML = supDocs.map(d => `<option value="${d}">${d}</option>`).join('');
+        if (procSel) procSel.innerHTML = procs.map(p => `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)${p.fromSheet ? ' ★' : ''}</option>`).join('');
+        this.onAdminSheetProcChange();
         modal.classList.remove('hidden');
     },
 
@@ -6442,46 +6445,69 @@ const ClinicAdminApp = {
         this.renderAdminSheetCasesTable();
     },
 
+    adminSheetBundle: null,
     adminSheetCases: [],
     adminSheetLimit: 30,
+
+    switchSheetSubTab(sub) {
+        ['cases', 'daily', 'expenses', 'doctors_procs'].forEach(k => {
+            const btn = document.getElementById(`adm-gs-subbtn-${k}`);
+            const view = document.getElementById(`adm-gs-subview-${k}`);
+            const active = k === sub;
+            if (view) view.classList.toggle('hidden', !active);
+            if (btn) {
+                btn.className = active
+                    ? 'btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-sm'
+                    : 'btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200';
+            }
+        });
+        const panel = document.getElementById('admin-live-gsheet-panel');
+        if (panel && typeof panel.scrollIntoView === 'function') {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    },
 
     async loadLiveGoogleSheetPanel(showToast = false) {
         if (typeof SheetsSync === 'undefined') return;
         const statusEl = document.getElementById('adm-gs-sync-status');
-        if (statusEl) statusEl.textContent = '🔄 جاري القراءة من شيت جوجل...';
+        if (statusEl) statusEl.textContent = '🔄 جاري القراءة الشاملة من شيت جوجل...';
 
         try {
-            const [cases, kpis] = await Promise.all([
-                SheetsSync.fetchCasesFromSheet(1000),
-                SheetsSync.fetchLiveKPIsFromSheet()
-            ]);
+            const bundle = await SheetsSync.fetchAllClinicData();
+            this.adminSheetBundle = bundle;
 
-            if (kpis) {
+            if (bundle && bundle.kpis) {
+                const kpis = bundle.kpis;
                 const setKpi = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
                 setKpi('adm-gs-kpi-rev', `${(kpis.totalRevenue || 0).toLocaleString()} ج.م`);
                 setKpi('adm-gs-kpi-exp', `${(kpis.totalExpenses || 0).toLocaleString()} ج.م`);
                 setKpi('adm-gs-kpi-net', `${(kpis.netProfit || 0).toLocaleString()} ج.م`);
-                setKpi('adm-gs-kpi-count', `${(kpis.totalBookings || cases.length || 0).toLocaleString()} حالة`);
+                setKpi('adm-gs-kpi-count', `${(kpis.totalBookings || bundle.cases.length || 0).toLocaleString()} حالة`);
                 setKpi('adm-gs-kpi-avg', `${(kpis.avgSessionPrice || 0).toLocaleString()} ج.م`);
                 setKpi('adm-gs-kpi-treasury', `${(kpis.treasuryBalance || 0).toLocaleString()} ج.م`);
             }
 
-            if (cases && cases.length > 0) {
+            if (bundle && bundle.cases && bundle.cases.length > 0) {
                 let local = [];
                 try {
                     const raw = localStorage.getItem('alwagih_appointments');
                     if (raw) local = JSON.parse(raw);
                 } catch (e) {}
                 const localUnsynced = local.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-                this.adminSheetCases = [...localUnsynced, ...cases];
+                this.adminSheetCases = [...localUnsynced, ...bundle.cases];
                 localStorage.setItem('alwagih_appointments', JSON.stringify(this.adminSheetCases));
 
                 if (statusEl) {
-                    statusEl.textContent = `✅ متصل حي — ${cases.length} حالة مقروءة من الورقة1`;
+                    statusEl.textContent = `✅ متصل حي — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم`;
                 }
+
                 this.renderAdminSheetCasesTable();
+                this.renderAdminDailyFinancialTable();
+                this.renderAdminExpensesTable();
+                this.renderAdminDoctorsAndProcs();
+
                 if (showToast && typeof Utils !== 'undefined') {
-                    Utils.showToast(`✅ تم تحديث ${cases.length} حالة ومؤشرات الأداء مباشرة من شيت جوجل!`, 'success');
+                    Utils.showToast(`✅ تم تحديث ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف والإيرادات اليومية مباشرة من شيت جوجل!`, 'success');
                 }
             } else {
                 if (statusEl) statusEl.textContent = '⚠️ تعذر القراءة حالياً — جرب التحديث';
@@ -6489,6 +6515,149 @@ const ClinicAdminApp = {
         } catch (err) {
             if (statusEl) statusEl.textContent = '⚠️ خطأ في الاتصال بالشيت';
         }
+    },
+
+    renderAdminDailyFinancialTable() {
+        const tbody = document.getElementById('adm-gs-daily-tbody');
+        if (!tbody || !this.adminSheetBundle) return;
+        const rows = this.adminSheetBundle.dailyBreakdown || [];
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">لا توجد بيانات يومية متاحة بعد</td></tr>`;
+            return;
+        }
+        const totRev = rows.reduce((s, r) => s + r.revenue, 0);
+        const totExp = rows.reduce((s, r) => s + r.expenses, 0);
+        const totNet = totRev - totExp;
+
+        tbody.innerHTML = `
+            <tr class="bg-slate-100 dark:bg-slate-800 font-black">
+                <td class="py-2.5 px-4">الإجمالي الكلي (${rows.length} يوم عمل)</td>
+                <td class="py-2.5 px-4 font-mono text-emerald-700 dark:text-emerald-400">${totRev.toLocaleString()} ج.م</td>
+                <td class="py-2.5 px-4 font-mono text-rose-600 dark:text-rose-400">${totExp.toLocaleString()} ج.م</td>
+                <td class="py-2.5 px-4 font-mono ${totNet >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-700'}">${totNet.toLocaleString()} ج.م</td>
+            </tr>
+        ` + rows.map(d => `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="py-2.5 px-4 font-mono font-bold text-slate-800 dark:text-slate-200">${d.date}</td>
+                <td class="py-2.5 px-4 font-mono font-black text-emerald-700 dark:text-emerald-400">+${d.revenue.toLocaleString()} ج.م</td>
+                <td class="py-2.5 px-4 font-mono font-bold text-rose-600 dark:text-rose-400">-${d.expenses.toLocaleString()} ج.م</td>
+                <td class="py-2.5 px-4 font-mono font-black ${d.net >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-600'}">${d.net.toLocaleString()} ج.م</td>
+            </tr>
+        `).join('');
+    },
+
+    renderAdminExpensesTable() {
+        const tbody = document.getElementById('adm-gs-expenses-tbody');
+        if (!tbody || !this.adminSheetBundle) return;
+        const list = this.adminSheetBundle.expenses || [];
+        if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">لا توجد مصروفات مسجلة بعد</td></tr>`;
+            return;
+        }
+        const total = list.reduce((s, e) => s + Number(e.amount || 0), 0);
+        tbody.innerHTML = `
+            <tr class="bg-rose-50 dark:bg-rose-950/40 font-black">
+                <td class="py-2.5 px-4">إجمالي البنود (${list.length} مصروف)</td>
+                <td class="py-2.5 px-4">مجموع المصروفات المسجلة بالجدول</td>
+                <td class="py-2.5 px-4 font-mono text-rose-700 dark:text-rose-300">${total.toLocaleString()} ج.م</td>
+                <td class="py-2.5 px-4">—</td>
+            </tr>
+        ` + list.map(e => `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="py-2.5 px-4 font-mono text-[11px] text-slate-500">${e.date || '—'}</td>
+                <td class="py-2.5 px-4 font-bold text-slate-900 dark:text-white">${e.description}</td>
+                <td class="py-2.5 px-4 font-mono font-black text-rose-600 dark:text-rose-400">${Number(e.amount || 0).toLocaleString()} ج.م</td>
+                <td class="py-2.5 px-4 text-[11px] text-slate-500">${e.notes || (e.from_google_sheet ? 'من شيت جوجل ✓' : 'جديد محلي')}</td>
+            </tr>
+        `).join('');
+    },
+
+    renderAdminDoctorsAndProcs() {
+        const procsBox = document.getElementById('adm-gs-procs-list');
+        const docsBox = document.getElementById('adm-gs-doctors-list');
+        if (!this.adminSheetBundle) return;
+
+        if (procsBox) {
+            const procs = this.adminSheetBundle.procedures || [];
+            procsBox.innerHTML = procs.map(p => `
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <div>
+                        <strong class="text-slate-900 dark:text-white">${p.label}</strong>
+                        ${p.fromSheet ? '<span class="mr-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold">من الشيت</span>' : '<span class="mr-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[9px] font-bold">إجراء تخصصي</span>'}
+                        <div class="text-[10px] text-slate-500">عدد الحالات: <strong>${p.count || 0}</strong> • الإجمالي: <strong>${(p.totalRevenue || 0).toLocaleString()} ج.م</strong></div>
+                    </div>
+                    <span class="font-mono font-black text-indigo-700 dark:text-indigo-300">${p.defaultPrice} ج.م</span>
+                </div>
+            `).join('');
+        }
+
+        if (docsBox) {
+            const supDocs = this.adminSheetBundle.supervisingDoctors || [];
+            const exDocs = this.adminSheetBundle.examDoctors || [];
+            docsBox.innerHTML = `
+                <div class="text-[11px] font-bold text-slate-500 mb-1">أطباء الكشف:</div>
+                ${exDocs.map(d => `
+                    <div class="p-2 rounded-xl bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 flex items-center justify-between text-xs">
+                        <strong class="text-sky-900 dark:text-sky-200">🩺 ${d.name}</strong>
+                        <span class="font-mono font-black text-sky-700 dark:text-sky-300">${d.cases} حالة كشف</span>
+                    </div>
+                `).join('')}
+                <div class="text-[11px] font-bold text-slate-500 mt-2 mb-1">الأطباء المشرفون وعدد الجلسات:</div>
+                ${supDocs.map(d => `
+                    <div class="p-2 rounded-xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 flex items-center justify-between text-xs">
+                        <strong class="text-teal-900 dark:text-teal-200">👨‍⚕️ ${d.name}</strong>
+                        <span class="font-mono font-black text-teal-700 dark:text-teal-300">${d.sessions} جلسة</span>
+                    </div>
+                `).join('')}
+            `;
+        }
+    },
+
+    openAddExpenseModal() {
+        const modal = document.getElementById('admin-add-expense-modal');
+        const dateEl = document.getElementById('adm-exp-date');
+        if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().split('T')[0];
+        if (modal) modal.classList.remove('hidden');
+    },
+
+    async submitAdminExpense(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        const date = document.getElementById('adm-exp-date')?.value || new Date().toISOString().split('T')[0];
+        const desc = (document.getElementById('adm-exp-desc')?.value || '').trim();
+        const amount = parseFloat(document.getElementById('adm-exp-amount')?.value || '0') || 0;
+        const notes = (document.getElementById('adm-exp-notes')?.value || '').trim();
+        if (!desc || amount <= 0) return;
+
+        if (typeof SheetsSync !== 'undefined') {
+            const res = await SheetsSync.syncExpenseToSheet({ date, description: desc, amount, notes });
+            if (res.synced) Utils.showToast(`✅ تم تسجيل المصروف (${desc} — ${amount} ج.م) وتسميعه مباشرة في شيت جوجل!`, 'success');
+            else Utils.showToast(`✅ تم حفظ المصروف (${desc} — ${amount} ج.م) وإضافته لطابور مزامنة الشيت`, 'success');
+        }
+
+        document.getElementById('admin-add-expense-form')?.reset();
+        document.getElementById('admin-add-expense-modal')?.classList.add('hidden');
+        this.loadLiveGoogleSheetPanel(false);
+    },
+
+    printDailyFinancialReport() {
+        const rows = (this.adminSheetBundle && this.adminSheetBundle.dailyBreakdown) || [];
+        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مركز فيزيو إكسبيرت' };
+        const totRev = rows.reduce((s, r) => s + r.revenue, 0);
+        const totExp = rows.reduce((s, r) => s + r.expenses, 0);
+        const win = window.open('', '_blank');
+        if (!win) return;
+        win.document.write(`
+            <html dir="rtl" lang="ar"><head><title>كشف الإيرادات والمصروفات اليومية</title>
+            <style>body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;padding:28px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:right}th{background:#0369a1;color:white}</style></head><body>
+            <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0369a1;padding-bottom:12px;">
+                <img src="../../assets/logo-mark.svg" style="width:52px;height:52px;border-radius:12px;">
+                <div><h2 style="margin:0;color:#0369a1;">${clinic.name}</h2><div style="font-size:12px;color:#64748b;">كشف الإيرادات والمصروفات اليومية — الإجمالي: إيراد ${totRev.toLocaleString()} ج.م | مصروف ${totExp.toLocaleString()} ج.م | صافي ${(totRev - totExp).toLocaleString()} ج.م</div></div>
+            </div>
+            <table><thead><tr><th>التاريخ</th><th>الإيراد اليومي</th><th>المصروفات اليومية</th><th>صافي اليوم</th></tr></thead><tbody>
+                ${rows.map(d => `<tr><td style="font-family:monospace;">${d.date}</td><td style="font-family:monospace;color:#047857;font-weight:bold;">${d.revenue.toLocaleString()} ج.م</td><td style="font-family:monospace;color:#be123c;">${d.expenses.toLocaleString()} ج.م</td><td style="font-family:monospace;font-weight:bold;">${d.net.toLocaleString()} ج.م</td></tr>`).join('')}
+            </tbody></table><script>window.onload=function(){window.print();}</script></body></html>
+        `);
+        win.document.close();
     },
 
     renderAdminSheetCasesTable() {
