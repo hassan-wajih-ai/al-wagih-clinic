@@ -81,6 +81,22 @@ const DoctorApp = {
             const firstWaiting = this.appointments.find(a => a.status === 'waiting' || a.status === 'confirmed' || a.status === 'pending' || a.status === 'in_progress') || this.appointments[0];
             if (firstWaiting) this.selectPatient(firstWaiting.id);
         }
+
+        // تحديث صامت تلقائي لأحدث الحجوزات الحقيقية من شيت جوجل (قراءة فقط للطبيب)
+        if (typeof SheetsSync !== 'undefined') {
+            try {
+                const sheetCases = await SheetsSync.fetchCasesFromSheet(50);
+                if (sheetCases && sheetCases.length > 0) {
+                    const localNew = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
+                    this.appointments = [...localNew, ...sheetCases];
+                    this.saveStoredAppointments();
+                    this.renderWaitingList();
+                    if (this.appointments.length > 0) {
+                        this.selectPatient(this.appointments[0].id);
+                    }
+                }
+            } catch (e) {}
+        }
     },
 
     /**
