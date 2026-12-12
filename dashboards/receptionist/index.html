@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>لوحة موظف الاستقبال | نظام الوجيه</title>
+    <title>لوحة الاستقبال والريسبشن | نظام الوجيه</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -27,6 +27,16 @@
     <link rel="stylesheet" href="../../css/style.css">
     <script src="../../js/i18n.js"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+    <style>
+        @media print {
+            body * { visibility: hidden !important; }
+            #rec-print-area, #rec-print-area * { visibility: visible !important; }
+            #rec-print-area {
+                position: absolute !important; left: 0 !important; top: 0 !important;
+                width: 100% !important; background: white !important; color: black !important;
+            }
+        }
+    </style>
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
     <!-- Navbar -->
@@ -37,66 +47,103 @@
                     <img src="../../assets/logo-mark.svg" alt="شعار نظام الوجيه الطبي" class="w-10 h-10 rounded-2xl shadow-md shadow-teal-500/20 object-contain hover:scale-105 transition-transform duration-300">
                 </a>
                 <div>
-                    <h1 class="text-base font-bold text-slate-800 dark:text-white" data-i18n="role_receptionist">مكتب الاستقبال والحجوزات</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">إدارة المواعيد، التعاقدات والخصومات، وتأكيد الواتساب المباشر</p>
+                    <h1 class="text-base font-bold text-slate-800 dark:text-white" data-i18n="role_receptionist">مكتب الاستقبال والريسبشن والحجوزات</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">الحجز والإجراءات • عمل العيادة • حساب المرضى • الربط المباشر بشيت جوجل</p>
                 </div>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
-                <!-- Theme Toggle Button -->
+                <!-- زر العودة للوحة المدير يظهر فقط للمدير -->
+                <a id="rec-back-admin-btn" href="../admin/index.html" class="hidden btn-press px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition">
+                    👑 لوحة مدير العيادة
+                </a>
+
                 <button type="button" onclick="ThemeManager.toggleTheme()" class="theme-toggle-btn flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-sm btn-press" title="تبديل الثيم">
                     <span class="text-sm">🌙</span>
                 </button>
 
-                <!-- Language Switcher Button -->
                 <button type="button" onclick="I18n.toggleLanguage()" class="lang-toggle-btn flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-sm btn-press" title="Switch Language">
                     <span class="font-bold text-teal-600">EN</span>
                 </button>
 
-                <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <span class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span id="shift-timer-display">متبقي من الوردية: 08:00:00</span>
                 </span>
-                <span id="user-display-name" class="hidden sm:inline-block text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">موظف الاستقبال</span>
+                <span id="user-display-name" class="hidden sm:inline-block text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">مسؤول الاستقبال</span>
                 <button onclick="Auth.logout()" class="text-xs font-bold text-rose-600 dark:text-rose-400 hover:text-white hover:bg-rose-600 bg-rose-50 dark:bg-rose-950/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900 transition btn-press" data-i18n="logout">تسجيل الخروج</button>
             </div>
         </div>
     </header>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-fade-in">
-        
-        <!-- Shift Financial & Operational Summary Row -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="card-hover bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400" data-i18n="kpi_cash_revenue">نقدية الخزينة (Cash)</span>
-                    <span class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 text-sm">💵</span>
-                </div>
-                <div class="text-2xl font-black text-slate-900 dark:text-white mt-2" id="shift-revenue-display">0 ج.م</div>
-                <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">المدفوع نقداً بالدرج خلال الوردية</div>
-            </div>
 
-            <div class="card-hover bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400" data-i18n="kpi_corporate_claims">مطالبات تعاقدات الشركات</span>
-                    <span class="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 text-sm">🏢</span>
-                </div>
-                <div class="text-2xl font-black text-purple-900 dark:text-purple-300 mt-2" id="shift-corporate-display">0 ج.م</div>
-                <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">فواتير آجلة للتحصيل بعد الخصم</div>
-            </div>
-
-            <div class="card-hover bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400">الحالات المنفذة / الإجمالي</span>
-                    <span class="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 text-sm">🩺</span>
-                </div>
-                <div class="text-2xl font-black text-slate-900 dark:text-white mt-2" id="shift-count-display">0 / 0</div>
-                <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">مرضى تم التعامل معهم بالوردية</div>
-            </div>
-
-            <div class="card-hover bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+        <!-- Google Sheet Direct Sync Status Bar -->
+        <div class="bg-gradient-to-l from-emerald-900 via-teal-900 to-slate-900 text-white p-4 rounded-3xl border border-emerald-500/30 shadow-lg flex flex-col md:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-xl">📊</span>
                 <div>
-                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400">تقفيل وتسليم الوردية</span>
-                    <div class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">مطابقة النقدية والشركات وتصدير Excel</div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 class="text-sm font-black text-emerald-100">الربط المباشر بشيت الحجوزات (Google Sheet — phyiso vist)</h2>
+                        <span id="rec-sheet-status-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40">متصل بالقراءة الحية</span>
+                    </div>
+                    <p class="text-[11px] text-teal-200/80">أي حجز حالة أو إجراء أو تحديث حساب مريض تقومين به هنا يتم تسميعه في <strong>الورقة1</strong> بشيت جوجل (صلاحية الريسبشن ومدير العيادة فقط).</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="ReceptionistApp.pullFromGoogleSheet()" class="btn-press px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 transition flex items-center gap-1.5">
+                    <span>🔄</span> <span>سحب الحالات من الشيت</span>
+                </button>
+                <button type="button" onclick="ReceptionistApp.openGoogleSheetSettings()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
+                    <span>⚙️</span> <span>مزامنة وإعداد الكتابة على الشيت</span>
+                </button>
+                <a href="https://docs.google.com/spreadsheets/d/1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0/edit?usp=sharing" target="_blank" class="btn-press px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold border border-slate-700 transition">
+                    🔗 فتح الشيت ↗
+                </a>
+            </div>
+        </div>
+
+        <!-- Shift Financial & Patient Accounts Summary Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="card-hover bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400">المحصل نقداً (الخزينة)</span>
+                    <span class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 text-sm">💵</span>
+                </div>
+                <div class="text-xl font-black text-slate-900 dark:text-white mt-2 font-mono" id="shift-revenue-display">0 ج.م</div>
+                <div class="text-[11px] text-slate-500 mt-1">المدفوع الفعلي من المرضى</div>
+            </div>
+
+            <div class="card-hover bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400">متبقي على المرضى</span>
+                    <span class="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 text-sm">💳</span>
+                </div>
+                <div class="text-xl font-black text-rose-600 dark:text-rose-400 mt-2 font-mono" id="shift-remaining-display">0 ج.م</div>
+                <div class="text-[11px] text-slate-500 mt-1">أرصدة آجلة بحساب المرضى</div>
+            </div>
+
+            <div class="card-hover bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400">مطالبات التعاقدات</span>
+                    <span class="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 text-sm">🏢</span>
+                </div>
+                <div class="text-xl font-black text-purple-900 dark:text-purple-300 mt-2 font-mono" id="shift-corporate-display">0 ج.م</div>
+                <div class="text-[11px] text-slate-500 mt-1">فواتير الشركات والتأمين</div>
+            </div>
+
+            <div class="card-hover bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400">عمل العيادة والحالات</span>
+                    <span class="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 text-sm">🩺</span>
+                </div>
+                <div class="text-xl font-black text-slate-900 dark:text-white mt-2 font-mono" id="shift-count-display">0 / 0</div>
+                <div class="text-[11px] text-slate-500 mt-1">حالات مؤكدة ومنفذة / الإجمالي</div>
+            </div>
+
+            <div class="card-hover bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div>
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400">تقفيل الوردية والطباعة</span>
+                    <div class="text-[11px] text-slate-500 mt-0.5">مطابقة الخزينة وحساب المرضى</div>
                 </div>
                 <button onclick="ReceptionistApp.openShiftCloseoutModal()" class="btn-press w-full mt-2 py-2 px-3 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
                     <span>📊 إغلاق الوردية (Excel)</span>
@@ -105,46 +152,51 @@
         </div>
 
         <!-- Action Bar -->
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="w-full sm:w-96">
-                <input type="text" id="search-input" onkeyup="Utils.showToast('تصفية فورية بالاسم أو الهاتف...', 'info')" placeholder="بحث باسم المريض أو رقم الهاتف..." class="w-full px-4 py-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4">
+            <div class="flex flex-col sm:flex-row items-center gap-2 w-full lg:w-auto flex-1">
+                <input type="text" id="search-input" oninput="ReceptionistApp.onSearchChanged()" placeholder="بحث فوري باسم المريض أو الهاتف أو كود الحجز أو الإجراء..." class="w-full sm:w-80 px-4 py-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <select id="rec-filter-select" onchange="ReceptionistApp.onSearchChanged()" class="w-full sm:w-44 px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
+                    <option value="all">عرض كافة الحالات</option>
+                    <option value="balance_due">💳 عليهم متبقي مالي</option>
+                    <option value="pending">⏳ قيد الانتظار</option>
+                    <option value="confirmed">✅ مؤكد / بالعيادة</option>
+                    <option value="completed">🏁 مكتمل</option>
+                </select>
             </div>
-            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                <button id="btn-open-booking-modal" class="btn-press flex-1 sm:flex-initial px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-md shadow-teal-600/20">
-                    <span>+</span> <span data-i18n="booking_new">حجز كشف (نقدي / تعاقد)</span>
+            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                <button id="btn-open-booking-modal" class="btn-press px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-black transition flex items-center justify-center gap-2 shadow-md shadow-teal-600/20">
+                    <span>+</span> <span>حجز حالة وإجراء جديد (يسمّع بالشيت)</span>
                 </button>
-                <a href="../admin/index.html" onclick="localStorage.setItem('alwagih_admin_target_tab', 'lab')" class="btn-press px-3.5 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-cyan-600/20">
-                    <span>🧪</span> <span>المعمل (LIS)</span>
-                </a>
-                <a href="../admin/index.html" onclick="localStorage.setItem('alwagih_admin_target_tab', 'radiology')" class="btn-press px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-indigo-600/20">
-                    <span>🩻</span> <span>الأشعة (RIS)</span>
-                </a>
-                <a href="../queue/index.html" target="_blank" class="btn-press px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20">
-                    <span>📺</span> <span>شاشة الانتظار (TV Queue)</span>
-                </a>
-                <a href="../admin/index.html" onclick="localStorage.setItem('alwagih_admin_target_tab', 'queue')" class="btn-press px-3.5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-sky-600/20">
-                    <span>🎫</span> <span>تذاكر الانتظار</span>
+                <button type="button" onclick="ReceptionistApp.printDailySchedule()" class="btn-press px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+                    <span>🖨️</span> <span>طباعة جدول اليوم</span>
+                </button>
+                <a href="../queue/index.html" target="_blank" class="btn-press px-3.5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-sky-600/20">
+                    <span>📺</span> <span>شاشة الانتظار</span>
                 </a>
             </div>
         </div>
 
-        <!-- Today's Appointments Table -->
-        <div class="card-hover bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-6">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-base font-bold text-slate-800 dark:text-white">جدول كشوفات وحجوزات اليوم</h3>
-                <span class="text-xs text-slate-400">تأكيد مباشر عبر الواتساب</span>
+        <!-- Appointments & Patient Accounts Table -->
+        <div class="card-hover bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h3 class="text-base font-black text-slate-800 dark:text-white">جدول الحجوزات والإجراءات وحسابات المرضى</h3>
+                    <p class="text-[11px] text-slate-500">متزامن مع شيت جوجل (phyiso vist — الورقة1) مع متابعة الدفع والمتبقي وتأكيد الواتساب اليدوي</p>
+                </div>
+                <span id="rec-visible-count-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">0 حالة</span>
             </div>
-            <div class="table-responsive-wrapper">
+            <div class="table-responsive-wrapper overflow-x-auto">
                 <table class="w-full text-right text-xs">
                     <thead>
                         <tr class="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                            <th class="py-3 px-4">رقم الكشف</th>
-                            <th class="py-3 px-4" data-i18n="patient_name">المريض</th>
-                            <th class="py-3 px-4" data-i18n="doctor">الطبيب</th>
-                            <th class="py-3 px-4" data-i18n="time">الوقت</th>
-                            <th class="py-3 px-4">المبلغ والتعاقد</th>
-                            <th class="py-3 px-4" data-i18n="status">الحالة</th>
-                            <th class="py-3 px-4 text-center" data-i18n="actions">الإجراءات والواتساب</th>
+                            <th class="py-3 px-3">كود الحجز والشيت</th>
+                            <th class="py-3 px-3">المريض والهاتف</th>
+                            <th class="py-3 px-3">الأطباء (الكشف / المشرف)</th>
+                            <th class="py-3 px-3">الإجراء / الجلسة</th>
+                            <th class="py-3 px-3">الموعد</th>
+                            <th class="py-3 px-3">حساب المريض والسداد</th>
+                            <th class="py-3 px-3">حالة العيادة</th>
+                            <th class="py-3 px-3 text-center">الإجراءات والواتساب والطباعة</th>
                         </tr>
                     </thead>
                     <tbody id="appointments-table-body" class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -155,73 +207,117 @@
         </div>
     </main>
 
-    <!-- Modal: New Appointment Registration -->
-    <div id="booking-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-scale-in text-slate-800 dark:text-slate-100">
+    <!-- Modal: New Appointment & Procedure Registration (Writes directly to Google Sheet) -->
+    <div id="booking-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto text-slate-800 dark:text-slate-100">
             <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-                <h3 class="font-bold text-slate-900 dark:text-white text-base">تسجيل حجز كشف جديد</h3>
+                <div>
+                    <h3 class="font-black text-slate-900 dark:text-white text-base">تسجيل حجز حالة وإجراء جديد (يسمّع تلقائياً في شيت جوجل)</h3>
+                    <p class="text-[11px] text-teal-600 dark:text-teal-400">سيتم كتابة بيانات المريض، الطبيب، الإجراء، والحساب مباشرة في الورقة1</p>
+                </div>
                 <button id="btn-close-booking-modal" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg">✕</button>
             </div>
             
             <form id="new-appointment-form" class="space-y-3.5">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="patient_name">اسم المريض الكامل</label>
-                    <input type="text" id="modal-patient-name" required placeholder="مثال: حسام الدين محمود" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المريض الكامل *</label>
+                        <input type="text" id="modal-patient-name" required placeholder="مثال: محمد قطب بلال" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">السن (اختياري)</label>
+                        <input type="number" id="modal-patient-age" placeholder="مثال: 45" min="1" max="120" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono">
+                    </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                            <span data-i18n="phone">رقم الهاتف</span>
-                            <span class="text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">💬 للواتساب</span>
-                        </label>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">رقم الهاتف / واتساب *</label>
                         <input type="tel" id="modal-patient-phone" required placeholder="01012345678" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500 font-mono">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="time">موعد الكشف</label>
-                        <input type="time" id="modal-time" value="14:00" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">تاريخ الجلسة / الكشف</label>
+                        <input type="date" id="modal-date" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">موعد الجلسة</label>
+                        <input type="time" id="modal-time" value="14:00" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono">
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="doctor">عيادة الطبيب</label>
-                    <select id="modal-doctor-select" required class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500">
-                        <!-- يُملأ آلياً -->
-                    </select>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">طبيب الكشف (عمود F بالشيت)</label>
+                        <select id="modal-doctor-select" required class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold focus:ring-2 focus:ring-teal-500">
+                            <!-- يُملأ آلياً بأطباء الشيت -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الطبيب المشرف / الجلسات (عمود G بالشيت)</label>
+                        <select id="modal-supervising-doctor-select" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold focus:ring-2 focus:ring-teal-500">
+                            <!-- يُملأ آلياً بأطباء الجلسات -->
+                        </select>
+                    </div>
                 </div>
 
-                <!-- Payment Type Switcher -->
+                <!-- Procedure & Clinical Case Notes (Column K in Google Sheet) -->
+                <div class="p-3.5 rounded-2xl bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-sky-900 dark:text-sky-300 mb-1">الإجراء الطبي / نوع الجلسة (عمود K بالشيت) *</label>
+                            <select id="modal-procedure-select" onchange="ReceptionistApp.onProcedureSelected()" class="w-full px-3 py-2 text-xs rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold">
+                                <!-- يُملأ من SheetsSync.STANDARD_PROCEDURES -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-sky-900 dark:text-sky-300 mb-1">تفاصيل الحالة / الجهاز / ملاحظات إضافية</label>
+                            <input type="text" id="modal-procedure-notes" placeholder="مثال: ليزر + شوك ويف / دفع 5 جلسات..." class="w-full px-3 py-2 text-xs rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Patient Account & Payment Box -->
                 <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="payment_method">نظام السداد والمحاسبة</label>
-                        <select id="modal-payment-type" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold focus:ring-2 focus:ring-teal-500">
-                            <option value="cash" selected>💵 سداد نقدي مباشر (Cash)</option>
-                            <option value="corporate">🏢 تعاقد شركة / تأمين طبي (Corporate Co-Pay)</option>
-                        </select>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">طريقة الدفع (عمود J بالشيت)</label>
+                            <select id="modal-payment-type" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold focus:ring-2 focus:ring-teal-500">
+                                <option value="cash" selected>💵 كاش (Cash)</option>
+                                <option value="vodafone">📱 فودافون كاش / إنستاباي</option>
+                                <option value="visa">💳 فيزا / بطاقة بنكية</option>
+                                <option value="corporate">🏢 تعاقد شركة / تأمين طبي</option>
+                            </select>
+                        </div>
+                        <div id="modal-corporate-container" class="hidden">
+                            <label class="block text-xs font-bold text-purple-900 dark:text-purple-300 mb-1">جهة التعاقد / شركة التأمين</label>
+                            <select id="modal-contract-select" class="w-full px-3 py-2 text-xs rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white">
+                                <!-- يُملأ آلياً -->
+                            </select>
+                        </div>
                     </div>
 
-                    <div id="modal-corporate-container" class="hidden space-y-2">
-                        <label class="block text-xs font-semibold text-purple-900 dark:text-purple-300 mb-1" data-i18n="contract_select">جهة التعاقد / شركة التأمين</label>
-                        <select id="modal-contract-select" class="w-full px-3.5 py-2 text-xs rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500">
-                            <!-- يُملأ آلياً بنسب الخصم -->
-                        </select>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">قيمة الإجراء (ج.م)</label>
+                            <input type="number" id="modal-amount" value="400" min="0" step="10" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-black font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1">المدفوع الآن (ج.م)</label>
+                            <input type="number" id="modal-paid-amount" value="400" min="0" step="10" class="w-full px-3 py-2 text-xs rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-950 text-emerald-700 dark:text-emerald-300 font-black font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-rose-700 dark:text-rose-400 mb-1">المتبقي على المريض</label>
+                            <input type="number" id="modal-remaining-amount" value="0" readonly class="w-full px-3 py-2 text-xs rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-black font-mono">
+                        </div>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">قيمة الكشف الأساسية (ج.م)</label>
-                        <input type="number" id="modal-amount" value="200" min="0" step="10" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold focus:ring-2 focus:ring-teal-500">
-                    </div>
-
-                    <!-- Live Calculation Preview -->
-                    <div id="modal-calc-preview" class="hidden p-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800">
-                        <!-- يُحسب آلياً بالـ JS -->
-                    </div>
+                    <div id="modal-calc-preview" class="hidden p-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800"></div>
                 </div>
 
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                     <button type="button" onclick="document.getElementById('booking-modal').classList.add('hidden')" class="btn-press px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">إلغاء</button>
-                    <button type="submit" class="btn-press px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-500/20 flex items-center gap-1.5">
-                        <span>💬</span> <span>حفظ وتأكيد بالواتساب</span>
+                    <button type="submit" class="btn-press px-5 py-2.5 rounded-xl text-xs font-black text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-500/20 flex items-center gap-1.5">
+                        <span>💾</span> <span>حفظ الحالة وتسميعها في شيت جوجل</span>
                     </button>
                 </div>
             </form>
@@ -239,7 +335,7 @@
             <div class="space-y-3 text-xs">
                 <div class="grid grid-cols-2 gap-3">
                     <div class="p-3 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800">
-                        <span class="text-slate-500 dark:text-slate-400 block">إجمالي كشوفات الوردية:</span>
+                        <span class="text-slate-500 dark:text-slate-400 block">إجمالي الحالات المسجلة:</span>
                         <span id="modal-closeout-cases" class="font-bold text-base text-slate-800 dark:text-white">0</span>
                     </div>
                     <div class="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-200 dark:border-rose-900">
@@ -248,22 +344,17 @@
                     </div>
                 </div>
                 <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800">
-                    <span class="text-emerald-700 dark:text-emerald-300 block">الحالات المكتملة والمؤكدة:</span>
+                    <span class="text-emerald-700 dark:text-emerald-300 block">الحالات المؤكدة والمكتملة:</span>
                     <span id="modal-closeout-completed" class="font-bold text-base text-emerald-800 dark:text-emerald-200">0</span>
                 </div>
                 <div class="p-3 bg-sky-50 dark:bg-sky-950/40 rounded-2xl border border-sky-200 dark:border-sky-800">
-                    <span class="text-sky-700 dark:text-sky-300 block">صافي النقدية بالخزينة (تسليم عهدة):</span>
+                    <span class="text-sky-700 dark:text-sky-300 block">صافي التحصيل النقدي الفعلي (تسليم عهدة):</span>
                     <span id="modal-closeout-revenue" class="font-bold text-base text-sky-800 dark:text-sky-200">0 ج.م</span>
                 </div>
                 <div class="p-3 bg-purple-50 dark:bg-purple-950/40 rounded-2xl border border-purple-200 dark:border-purple-800">
                     <span class="text-purple-700 dark:text-purple-300 block">مطالبات الشركات المتعاقدة الآجلة:</span>
                     <span id="modal-closeout-corp" class="font-bold text-base text-purple-800 dark:text-purple-200">0 ج.م</span>
                 </div>
-            </div>
-
-            <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
-                <span>⚠️</span>
-                <span>تأكد من مطابقة النقدية بالدرج مع "صافي النقدية" قبل اعتماد الإغلاق وتصدير التقرير.</span>
             </div>
 
             <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
@@ -275,10 +366,14 @@
         </div>
     </div>
 
+    <!-- Print Container -->
+    <div id="rec-print-area"></div>
+
     <!-- Scripts -->
     <script src="../../js/config.js"></script>
     <script src="../../js/utils.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/reports.js"></script>
     <script src="../../js/enterprise_systems.js"></script>
     <script src="../../js/floating_chatbot.js"></script>
