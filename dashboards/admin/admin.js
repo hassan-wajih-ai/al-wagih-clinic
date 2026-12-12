@@ -160,6 +160,9 @@ const ClinicAdminApp = {
             this.renderGrowth();
             this.renderCockpit360();
         }
+        if (typeof SheetsSync !== 'undefined') {
+            this.loadLiveGoogleSheetPanel(false);
+        }
     },
 
     switchTab(tabId) {
@@ -6435,6 +6438,98 @@ const ClinicAdminApp = {
 
         document.getElementById('admin-sheet-booking-form')?.reset();
         document.getElementById('admin-sheet-booking-modal')?.classList.add('hidden');
+        this.adminSheetCases = existing;
+        this.renderAdminSheetCasesTable();
+    },
+
+    adminSheetCases: [],
+    adminSheetLimit: 30,
+
+    async loadLiveGoogleSheetPanel(showToast = false) {
+        if (typeof SheetsSync === 'undefined') return;
+        const statusEl = document.getElementById('adm-gs-sync-status');
+        if (statusEl) statusEl.textContent = '🔄 جاري القراءة من شيت جوجل...';
+
+        try {
+            const [cases, kpis] = await Promise.all([
+                SheetsSync.fetchCasesFromSheet(1000),
+                SheetsSync.fetchLiveKPIsFromSheet()
+            ]);
+
+            if (kpis) {
+                const setKpi = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+                setKpi('adm-gs-kpi-rev', `${(kpis.totalRevenue || 0).toLocaleString()} ج.م`);
+                setKpi('adm-gs-kpi-exp', `${(kpis.totalExpenses || 0).toLocaleString()} ج.م`);
+                setKpi('adm-gs-kpi-net', `${(kpis.netProfit || 0).toLocaleString()} ج.م`);
+                setKpi('adm-gs-kpi-count', `${(kpis.totalBookings || cases.length || 0).toLocaleString()} حالة`);
+                setKpi('adm-gs-kpi-avg', `${(kpis.avgSessionPrice || 0).toLocaleString()} ج.م`);
+                setKpi('adm-gs-kpi-treasury', `${(kpis.treasuryBalance || 0).toLocaleString()} ج.م`);
+            }
+
+            if (cases && cases.length > 0) {
+                let local = [];
+                try {
+                    const raw = localStorage.getItem('alwagih_appointments');
+                    if (raw) local = JSON.parse(raw);
+                } catch (e) {}
+                const localUnsynced = local.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
+                this.adminSheetCases = [...localUnsynced, ...cases];
+                localStorage.setItem('alwagih_appointments', JSON.stringify(this.adminSheetCases));
+
+                if (statusEl) {
+                    statusEl.textContent = `✅ متصل حي — ${cases.length} حالة مقروءة من الورقة1`;
+                }
+                this.renderAdminSheetCasesTable();
+                if (showToast && typeof Utils !== 'undefined') {
+                    Utils.showToast(`✅ تم تحديث ${cases.length} حالة ومؤشرات الأداء مباشرة من شيت جوجل!`, 'success');
+                }
+            } else {
+                if (statusEl) statusEl.textContent = '⚠️ تعذر القراءة حالياً — جرب التحديث';
+            }
+        } catch (err) {
+            if (statusEl) statusEl.textContent = '⚠️ خطأ في الاتصال بالشيت';
+        }
+    },
+
+    renderAdminSheetCasesTable() {
+        const tbody = document.getElementById('adm-gs-cases-tbody');
+        if (!tbody) return;
+        const q = (document.getElementById('adm-gs-search')?.value || '').trim().toLowerCase();
+        const filtered = (this.adminSheetCases || []).filter(c => {
+            if (!q) return true;
+            return [c.booking_code, c.patient_name, c.patient_phone, c.exam_doctor, c.supervising_doctor, c.procedure_notes, c.date].join(' ').toLowerCase().includes(q);
+        });
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-400">لا توجد حالات مطابقة للبحث</td></tr>`;
+            return;
+        }
+
+        const showing = this.adminSheetLimit > 0 ? filtered.slice(0, this.adminSheetLimit) : filtered;
+        const rowsHtml = showing.map(c => `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="py-2 px-3 font-mono font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap">${c.booking_code || ''}</td>
+                <td class="py-2 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">${c.date || ''}</td>
+                <td class="py-2 px-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">${c.patient_name || ''}</td>
+                <td class="py-2 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">${c.patient_phone || '—'}</td>
+                <td class="py-2 px-3 text-[11px] whitespace-nowrap">${c.exam_doctor || '—'}</td>
+                <td class="py-2 px-3 text-[11px] whitespace-nowrap">${c.supervising_doctor || '—'}</td>
+                <td class="py-2 px-3 text-[11px] max-w-[200px] truncate" title="${c.procedure_notes || ''}">${c.procedure_notes || 'جلسة'}</td>
+                <td class="py-2 px-3 font-mono font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${(c.amount || 0).toLocaleString()} ج.م</td>
+                <td class="py-2 px-3 text-[11px] whitespace-nowrap">${c.payment_method_label || 'كاش'}</td>
+                <td class="py-2 px-3 whitespace-nowrap">${typeof Utils !== 'undefined' ? Utils.renderStatusBadge(c.status) : (c.status || '')}</td>
+            </tr>
+        `).join('');
+
+        const moreRow = showing.length < filtered.length
+            ? `<tr><td colspan="10" class="py-2.5 text-center bg-slate-50 dark:bg-slate-950">
+                <button type="button" onclick="ClinicAdminApp.adminSheetLimit = 0; ClinicAdminApp.renderAdminSheetCasesTable();" class="btn-press px-4 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                    📋 عرض جميع الحالات (${filtered.length} حالة من الشيت)
+                </button>
+              </td></tr>`
+            : '';
+
+        tbody.innerHTML = rowsHtml + moreRow;
     },
 
     printMasterAdminReport() {
