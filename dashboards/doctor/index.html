@@ -102,7 +102,27 @@
                     🔄 تحديث الحجوزات
                 </button>
             </div>
-            <div id="waiting-list" class="space-y-2">
+            <!-- بحث بالاسم أو ID المريض + فلتر القائمة واليوم (من قوائم الريسبشن الأسبوعية) -->
+            <div class="space-y-2">
+                <input type="text" id="doc-patient-search-input" oninput="DoctorApp.onDoctorFilterChange()" placeholder="🔍 ابحث باسم المريض أو رقم الـ ID أو الهاتف..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500">
+                <div class="grid grid-cols-2 gap-2">
+                    <select id="doc-list-type-filter" onchange="DoctorApp.onDoctorFilterChange()" class="px-2.5 py-1.5 text-[11px] font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
+                        <option value="all">📋 كل القوائم</option>
+                        <option value="exam_followup">🩺 كشف ومتابعة</option>
+                        <option value="sessions">⚡ جلسات</option>
+                    </select>
+                    <select id="doc-day-filter" onchange="DoctorApp.onDoctorFilterChange()" class="px-2.5 py-1.5 text-[11px] font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
+                        <option value="all">📅 كل الأيام (سبت-خميس)</option>
+                        <option value="sat">السبت</option>
+                        <option value="sun">الأحد</option>
+                        <option value="mon">الإثنين</option>
+                        <option value="tue">الثلاثاء</option>
+                        <option value="wed">الأربعاء</option>
+                        <option value="thu">الخميس</option>
+                    </select>
+                </div>
+            </div>
+            <div id="waiting-list" class="space-y-2 max-h-[600px] overflow-y-auto">
                 <!-- يُملأ بواسطة doctor.js -->
             </div>
         </div>
@@ -116,9 +136,12 @@
 
             <div class="p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="space-y-1">
-                    <div class="text-xs font-bold text-purple-900 dark:text-purple-300">المريض الحالي في غرفة الكشف:</div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-bold text-purple-900 dark:text-purple-300">المريض الحالي في غرفة الكشف:</span>
+                        <span id="current-patient-id-badge" class="px-2 py-0.5 rounded-lg bg-purple-600 text-white font-mono text-[11px] font-black shadow-sm">ID: —</span>
+                    </div>
                     <div class="text-sm font-extrabold text-slate-800 dark:text-white" id="current-patient-name">— لم يتم استدعاء مريض بعد —</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400" id="current-patient-info">اختر مريضاً من قائمة الانتظار لبدء الكشف</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400" id="current-patient-info">اختر مريضاً من قائمة الانتظار أو ابحث بالاسم أو الـ ID لبدء الكشف</div>
                 </div>
                 <div>
                     <button type="button" onclick="DoctorApp.callActivePatientVoice()" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 transition flex items-center gap-1.5 shadow-md shadow-sky-600/20">
@@ -1145,6 +1168,7 @@
     <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/medical_catalog.js"></script>
     <script src="../../js/catalog_manager.js"></script>
+    <script src="../../js/clinic_lists.js"></script>
     <script src="doctor.js"></script>
 </body>
 </html>
