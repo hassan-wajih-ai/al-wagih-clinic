@@ -12,10 +12,11 @@
 const SheetsSync = {
     SPREADSHEET_ID: '1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0',
     SPREADSHEET_URL: 'https://docs.google.com/spreadsheets/d/1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0/edit?usp=sharing',
-    SHEET_NAME: 'الورقة1',
+    SHEET_NAME: 'تاكيد الحجز ',
+    SHEET_NAME_FALLBACKS: ['تاكيد الحجز ', 'تاكيد الحجز', 'تأكيد الحجز ', 'تأكيد الحجز', 'الورقة1'],
     BOOKINGS_SHEET_NAME: 'حجز المواعيد',
     KPI_SHEET_NAME: 'بيانات_الحسابات',
-    DEFAULT_WEBAPP_URL: '',
+    DEFAULT_WEBAPP_URL: 'https://script.google.com/macros/s/AKfycbz1vYS0DjoYZur_0b_cXWCR1W7GEnc66mykskoQos8w_ix1kohPHBkRc9oyGzpfVG8Q/exec',
     WEBAPP_STORAGE_KEY: 'alwagih_gsheet_webapp_url',
     SYNC_LOG_STORAGE_KEY: 'alwagih_gsheet_sync_log',
     PENDING_QUEUE_KEY: 'alwagih_gsheet_pending_queue',
