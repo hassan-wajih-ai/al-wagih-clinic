@@ -6224,7 +6224,9 @@ const ClinicAdminApp = {
         const box = document.getElementById('admin-users-manager-list');
         if (!box || typeof Auth === 'undefined') return;
         const users = Auth.getUsers();
-        box.innerHTML = users.map((u, idx) => `
+        box.innerHTML = users.map((u, idx) => {
+            const isPasswordless = (u.requirePassword === false || !u.password);
+            return `
             <div class="p-4 rounded-2xl border ${u.active ? 'border-emerald-200 dark:border-emerald-800 bg-slate-50/70 dark:bg-slate-950/60' : 'border-rose-200 dark:border-rose-900 bg-rose-50/40 dark:bg-rose-950/20'} space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
@@ -6234,7 +6236,10 @@ const ClinicAdminApp = {
                             <div class="text-[11px] text-slate-500">${u.permissionsSummary || ''}</div>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${isPasswordless ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-700'}">
+                            ${isPasswordless ? '🔓 دخول بدون باسورد' : '🔒 محمي بباسورد'}
+                        </span>
                         <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${u.active ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
                             ${u.active ? '✅ مفعّل للعمل' : '⛔ موقوف'}
                         </span>
@@ -6245,37 +6250,53 @@ const ClinicAdminApp = {
                         ` : ''}
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                    <div>
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs items-end">
+                    <div class="sm:col-span-4">
                         <label class="block text-[10px] text-slate-500 mb-0.5">الاسم المعروض</label>
                         <input type="text" id="usr-name-${u.id}" value="${u.full_name}" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
                     </div>
-                    <div>
-                        <label class="block text-[10px] text-slate-500 mb-0.5">كلمة المرور</label>
-                        <input type="text" id="usr-pass-${u.id}" value="${u.password}" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    <div class="sm:col-span-4">
+                        <label class="block text-[10px] text-slate-500 mb-0.5">تغيير كلمة المرور (اتركها فارغة للدخول بدون باسورد)</label>
+                        <input type="text" id="usr-pass-${u.id}" value="${u.password || ''}" placeholder="${isPasswordless ? 'بدون باسورد حالياً (اكتب لتعيين باسورد)' : 'اكتب كلمة المرور الجديدة'}" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
                     </div>
-                    <div class="flex items-end">
+                    <div class="sm:col-span-2 flex items-center pb-1.5">
+                        <label class="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                            <input type="checkbox" id="usr-nopass-${u.id}" ${isPasswordless ? 'checked' : ''} onchange="if(this.checked){ const p=document.getElementById('usr-pass-${u.id}'); if(p) p.value=''; }" class="w-4 h-4 rounded text-amber-600">
+                            <span>بدون باسورد</span>
+                        </label>
+                    </div>
+                    <div class="sm:col-span-2">
                         <button type="button" onclick="ClinicAdminApp.saveUserFromAdmin('${u.id}')" class="btn-press w-full py-1.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">
-                            💾 حفظ التعديل
+                            💾 حفظ
                         </button>
                     </div>
                 </div>
-            </div>
-        `).join('');
+            </div>`;
+        }).join('');
     },
 
     saveUserFromAdmin(userId) {
         if (typeof Auth === 'undefined') return;
         const nameEl = document.getElementById(`usr-name-${userId}`);
         const passEl = document.getElementById(`usr-pass-${userId}`);
+        const noPassEl = document.getElementById(`usr-nopass-${userId}`);
         const newName = nameEl ? nameEl.value.trim() : '';
-        const newPass = passEl ? passEl.value.trim() : '';
-        if (!newPass) {
-            Utils.showToast('يرجى إدخال كلمة مرور صالحة', 'warning');
-            return;
-        }
-        Auth.updateUser(userId, { full_name: newName, password: newPass });
-        Utils.showToast('✅ تم تحديث بيانات اليوزر وكلمة المرور بنجاح', 'success');
+        const noPassChecked = noPassEl ? noPassEl.checked : false;
+        const newPass = noPassChecked ? '' : (passEl ? passEl.value.trim() : '');
+        const requirePassword = Boolean(!noPassChecked && newPass.length > 0);
+
+        Auth.updateUser(userId, {
+            full_name: newName,
+            password: newPass,
+            requirePassword
+        });
+
+        Utils.showToast(
+            requirePassword
+                ? `✅ تم حفظ وتغيير كلمة المرور بنجاح (${newName})`
+                : `🔓 تم تفعيل الدخول بدون كلمة مرور لحساب (${newName})`,
+            'success'
+        );
         this.renderUsersManagerList();
     },
 
@@ -6322,7 +6343,7 @@ const ClinicAdminApp = {
                             <tr>
                                 <td><strong>${u.role_label}</strong></td>
                                 <td style="font-family:monospace;">${u.email} (أو ${u.username})</td>
-                                <td style="font-family:monospace;font-weight:bold;">${u.password}</td>
+                                <td style="font-family:monospace;font-weight:bold;">${(u.requirePassword === false || !u.password) ? '🔓 بدون باسورد (دخول مباشر)' : u.password}</td>
                                 <td>${u.permissionsSummary}</td>
                                 <td>${u.active ? '✅ مفعّل' : 'موقوف'}</td>
                             </tr>
