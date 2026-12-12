@@ -173,8 +173,9 @@ const Auth = {
         const normalized = (email || '').toLowerCase().trim();
         const pass = (password || '').trim();
 
+        const isEn = typeof I18n !== 'undefined' && I18n.currentLang === 'en';
         if (!normalized) {
-            if (typeof Utils !== 'undefined') Utils.showToast('يرجى إدخال البريد الإلكتروني أو اسم المستخدم', 'warning');
+            if (typeof Utils !== 'undefined') Utils.showToast(isEn ? 'Please enter your email or username' : 'يرجى إدخال البريد الإلكتروني أو اسم المستخدم', 'warning');
             return null;
         }
 
@@ -206,23 +207,23 @@ const Auth = {
 
         // 2. التحقق الصارم من حسابات المستخدمين الثلاثة المفعلين
         if (!matchedUser) {
-            if (typeof Utils !== 'undefined') Utils.showToast('❌ الحساب غير موجود! استخدم أحد الحسابات الثلاثة المفعّلة (مدير العيادة، الريسبشن، الطبيب)', 'error');
+            if (typeof Utils !== 'undefined') Utils.showToast(isEn ? '❌ Account not found! Use one of the 3 active accounts (Manager, Reception, Doctor)' : '❌ الحساب غير موجود! استخدم أحد الحسابات الثلاثة المفعّلة (مدير العيادة، الريسبشن، الطبيب)', 'error');
             return null;
         }
 
         if (!matchedUser.active) {
-            if (typeof Utils !== 'undefined') Utils.showToast('⛔ هذا الحساب موقوف حالياً. يرجى مراجعة مدير العيادة لتفعيله.', 'error');
+            if (typeof Utils !== 'undefined') Utils.showToast(isEn ? '⛔ This account is currently disabled. Contact Clinic Manager.' : '⛔ هذا الحساب موقوف حالياً. يرجى مراجعة مدير العيادة لتفعيله.', 'error');
             return null;
         }
 
         const needsPassword = Boolean(matchedUser.requirePassword !== false && matchedUser.password && matchedUser.password.length > 0);
         if (needsPassword) {
             if (!pass) {
-                if (typeof Utils !== 'undefined') Utils.showToast('يرجى إدخال كلمة المرور لهذا الحساب', 'warning');
+                if (typeof Utils !== 'undefined') Utils.showToast(isEn ? 'Please enter the password for this account' : 'يرجى إدخال كلمة المرور لهذا الحساب', 'warning');
                 return null;
             }
             if (matchedUser.password !== pass) {
-                if (typeof Utils !== 'undefined') Utils.showToast('❌ كلمة المرور غير صحيحة! يرجى التأكد وإعادة المحاولة.', 'error');
+                if (typeof Utils !== 'undefined') Utils.showToast(isEn ? '❌ Incorrect password! Please check and try again.' : '❌ كلمة المرور غير صحيحة! يرجى التأكد وإعادة المحاولة.', 'error');
                 return null;
             }
         }
@@ -235,7 +236,7 @@ const Auth = {
         localStorage.setItem('alwagih_auth_session', 'active');
 
         if (typeof Utils !== 'undefined') {
-            Utils.showToast(`✅ أهلاً بك يا ${safeProfile.full_name} — جاري فتح لوحة ${safeProfile.role_label}...`, 'success');
+            Utils.showToast(isEn ? `✅ Welcome! Opening ${safeProfile.role} dashboard...` : `✅ أهلاً بك يا ${safeProfile.full_name} — جاري فتح لوحة ${safeProfile.role_label}...`, 'success');
         }
         this.redirectByRole(safeProfile.role);
         return { user: { id: safeProfile.id, email: safeProfile.email }, profile: safeProfile };
@@ -361,11 +362,12 @@ const Auth = {
         const isSessionActive = localStorage.getItem('alwagih_auth_session') === 'active';
 
         // إذا لم يسجل الدخول أو الحساب موقوف → توجيه إجباري لبوابة تسجيل الدخول
+        const isEnRoute = typeof I18n !== 'undefined' && I18n.currentLang === 'en';
         if (!profile || !isSessionActive || profile.active === false) {
             if (typeof Utils !== 'undefined') {
-                Utils.showToast('🔒 يرجى تسجيل الدخول أولاً بأحد الحسابات المفعّلة', 'warning');
+                Utils.showToast(isEnRoute ? '🔒 Please sign in with an active account first' : '🔒 يرجى تسجيل الدخول أولاً بأحد الحسابات المفعّلة', 'warning');
             }
-            if (typeof window !== 'undefined' && window.location && !window.location.pathname.endsWith('index.html')) {
+            if (typeof window !== 'undefined' && window.location && window.location.pathname && window.location.pathname.includes('/dashboards/')) {
                 setTimeout(() => {
                     window.location.href = this.getRelativePath('index.html');
                 }, 400);
