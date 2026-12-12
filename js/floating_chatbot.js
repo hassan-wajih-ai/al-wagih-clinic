@@ -11,7 +11,12 @@
         const container = document.createElement('div');
         container.id = 'alwagih-floating-chatbot-container';
         container.className = 'fixed bottom-5 left-5 z-50 font-sans';
-        container.dir = 'rtl';
+        container.dir = (typeof document !== 'undefined' && document.documentElement && document.documentElement.dir) || 'rtl';
+
+        window.addEventListener('alwagih_language_changed', (ev) => {
+            const lang = ev && ev.detail ? ev.detail.lang : 'ar';
+            container.dir = lang === 'en' ? 'ltr' : 'rtl';
+        });
 
         container.innerHTML = `
             <!-- Chatbot Window -->
