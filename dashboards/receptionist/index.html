@@ -104,6 +104,10 @@
 
         <!-- Reception Quick-Icons Bar (8 Rich Action Icons) -->
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-center">
+            <button type="button" onclick="ReceptionistApp.scrollToWeeklyClinics()" class="btn-press p-3 rounded-2xl bg-violet-50 dark:bg-violet-950/40 hover:bg-violet-100 border-2 border-violet-300 dark:border-violet-700 flex flex-col items-center gap-1 transition shadow-sm">
+                <span class="text-xl">🗓️</span>
+                <span class="text-[11px] font-black text-violet-900 dark:text-violet-200">قوائم العيادات (سبت-خميس)</span>
+            </button>
             <button type="button" onclick="document.getElementById('btn-open-booking-modal').click()" class="btn-press p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 border border-teal-200 dark:border-teal-800 flex flex-col items-center gap-1 transition">
                 <span class="text-xl">➕</span>
                 <span class="text-[11px] font-black text-teal-900 dark:text-teal-200">حجز وإجراء جديد</span>
@@ -243,6 +247,141 @@
                 </button>
             </div>
         </div>
+
+        <!-- Weekly Clinic Lists Studio (قائمة كشف ومتابعة + قائمة جلسات من السبت للخميس لكل الأطباء) -->
+        <section id="rec-weekly-clinics-section" class="bg-white dark:bg-slate-900 rounded-3xl border-2 border-indigo-200 dark:border-indigo-900 shadow-sm p-5 sm:p-6 space-y-4">
+            <!-- Header -->
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-600 text-white flex items-center justify-center text-xl shadow-md">🗓️</span>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">قوائم حجز العيادات الأسبوعية (السبت ← الخميس) — كشف ومتابعة وجلسات</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">أنشئ عيادة لأي طبيب في اليوم المطلوب، احجز المرضى برقم ID، أكّد الحجز واطبع الإيصال، وكلها تسمّع تلقائياً في شيت جوجل ولوحة الطبيب</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="ReceptionistApp.openCreateClinicModal()" class="btn-press px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md flex items-center gap-1.5">
+                        <span>➕</span> <span>إنشاء عيادة لطبيب ليوم معين</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- List Type Switcher (كشف ومتابعة vs جلسات) + Date Picker -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="wc-type-exam_followup" onclick="ReceptionistApp.switchWeeklyListType('exam_followup')" class="btn-press px-4 py-2.5 rounded-2xl text-xs font-black bg-sky-600 text-white shadow-md flex items-center gap-1.5">
+                        <span>🩺</span> <span>قائمة حجز كشف ومتابعة</span>
+                    </button>
+                    <button type="button" id="wc-type-sessions" onclick="ReceptionistApp.switchWeeklyListType('sessions')" class="btn-press px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5">
+                        <span>⚡</span> <span>قائمة حجز جلسات</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <label class="font-bold text-slate-600 dark:text-slate-300">تاريخ اليوم المختار:</label>
+                    <input type="date" id="wc-target-date" onchange="ReceptionistApp.renderWeeklyClinicsWorkspace()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs font-bold text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            <!-- Days of Week Bar (السبت ← الخميس) -->
+            <div id="wc-days-bar" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                <!-- Populated dynamically by receptionist.js -->
+            </div>
+
+            <!-- 2-Column Interactive Clinic Roster Area -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <!-- Right Col (4): Clinics on Selected Day -->
+                <div class="lg:col-span-4 space-y-2.5">
+                    <div class="flex items-center justify-between px-1">
+                        <span class="text-xs font-black text-slate-700 dark:text-slate-200" id="wc-clinics-list-heading">عيادات اليوم</span>
+                        <button type="button" onclick="ReceptionistApp.openCreateClinicModal()" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">+ إضافة عيادة</button>
+                    </div>
+                    <div id="wc-clinics-cards" class="space-y-2 max-h-[480px] overflow-y-auto pr-0.5">
+                        <!-- Clinic cards rendered here -->
+                    </div>
+                </div>
+
+                <!-- Left Col (8): Selected Clinic Quick Booking + Patient Roster Table -->
+                <div class="lg:col-span-8 bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-4">
+                    <!-- Active Clinic Banner -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h4 id="wc-active-clinic-title" class="text-sm font-black text-slate-900 dark:text-white">اختر عيادة من القائمة</h4>
+                                <span id="wc-active-clinic-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">—</span>
+                            </div>
+                            <p id="wc-active-clinic-meta" class="text-[11px] text-slate-500 mt-0.5">—</p>
+                        </div>
+                        <button type="button" onclick="ReceptionistApp.syncActiveClinicToSheet()" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm flex items-center gap-1">
+                            <span>📊</span> <span>مزامنة قائمة العيادة للشيت</span>
+                        </button>
+                    </div>
+
+                    <!-- Inline Quick Book Patient into Selected Clinic (with Patient Lookup / ID) -->
+                    <form id="wc-quick-book-form" onsubmit="ReceptionistApp.submitQuickClinicBooking(event)" class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-teal-200 dark:border-teal-900 space-y-2.5 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-teal-800 dark:text-teal-300">➕ حجز مريض داخل هذه العيادة (أو اختيار مريض سابق من الدليل)</span>
+                            <span id="wc-selected-pid-badge" class="hidden px-2 py-0.5 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 font-mono text-[10px] font-black">ID: —</span>
+                        </div>
+                        <input type="hidden" id="wc-qb-patient-id" value="">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs relative">
+                            <div class="sm:col-span-4 relative">
+                                <input type="text" id="wc-qb-name" required autocomplete="off" oninput="ReceptionistApp.onQuickPatientLookup(this.value)" placeholder="اسم المريض (ابحث عن سابق أو اكتب جديد) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold text-xs">
+                                <div id="wc-patient-suggestions" class="hidden absolute z-30 right-0 left-0 top-full mt-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl shadow-xl max-h-44 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+                            </div>
+                            <div class="sm:col-span-3">
+                                <input type="tel" id="wc-qb-phone" required placeholder="رقم الهاتف (010...) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <select id="wc-qb-proc" onchange="ReceptionistApp.onQuickClinicProcChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold text-xs"></select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <input type="number" id="wc-qb-amount" min="0" value="300" placeholder="المبلغ" class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-slate-950 font-mono font-black text-xs text-emerald-700 dark:text-emerald-300">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs items-center">
+                            <div class="sm:col-span-3">
+                                <input type="time" id="wc-qb-time" value="14:00" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <select id="wc-qb-pay" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold text-xs">
+                                    <option value="كاش">💵 كاش</option>
+                                    <option value="فودافون كاش / إنستاباي">📱 فودافون كاش / إنستاباي</option>
+                                    <option value="فيزا">💳 فيزا</option>
+                                    <option value="تعاقد">🏢 تعاقد شركة / تأمين</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-3">
+                                <input type="text" id="wc-qb-notes" placeholder="ملاحظات اختيارية..." class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <button type="submit" class="btn-press w-full py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs shadow-md">
+                                    ➕ حجز وتسميع بالشيت
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Active Clinic Roster Table -->
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                        <table class="w-full text-right text-xs">
+                            <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+                                <tr>
+                                    <th class="py-2.5 px-2.5 w-12 text-center">الدور</th>
+                                    <th class="py-2.5 px-2.5">ID المريض</th>
+                                    <th class="py-2.5 px-2.5">اسم المريض والهاتف</th>
+                                    <th class="py-2.5 px-2.5">النوع والمبلغ</th>
+                                    <th class="py-2.5 px-2.5">الحالة</th>
+                                    <th class="py-2.5 px-2.5 text-center">تأكيد الحجز والإيصال</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wc-roster-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
+                                <tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد حجوزات مسجلة في هذه العيادة بعد</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
 
         <!-- Action Bar -->
         <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4">
@@ -507,6 +646,68 @@
         </div>
     </div>
 
+    <!-- Modal: Create Weekly Clinic for Any Doctor on Selected Day -->
+    <div id="rec-create-clinic-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div>
+                    <h4 class="font-black text-slate-900 dark:text-white text-sm">➕ إنشاء عيادة جديدة لطبيب في يوم محدد</h4>
+                    <p class="text-[11px] text-slate-500">أضف عيادة كشف ومتابعة أو قائمة جلسات لأي يوم من السبت إلى الخميس</p>
+                </div>
+                <button type="button" onclick="document.getElementById('rec-create-clinic-modal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-slate-700 font-bold">✕</button>
+            </div>
+            <form id="rec-create-clinic-form" onsubmit="ReceptionistApp.submitCreateClinic(event)" class="space-y-3 text-xs">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold mb-1">نوع القائمة *</label>
+                        <select id="cc-list-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                            <option value="exam_followup">🩺 قائمة حجز كشف ومتابعة</option>
+                            <option value="sessions">⚡ قائمة حجز جلسات</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">يوم الأسبوع *</label>
+                        <select id="cc-day-key" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                            <option value="sat">السبت</option>
+                            <option value="sun">الأحد</option>
+                            <option value="mon">الإثنين</option>
+                            <option value="tue">الثلاثاء</option>
+                            <option value="wed">الأربعاء</option>
+                            <option value="thu">الخميس</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">الطبيب (اختر من القائمة أو اكتب اسم طبيب جديد) *</label>
+                    <input type="text" id="cc-doctor-name" list="cc-doctors-datalist" required placeholder="مثال: د. مؤمن البحيري" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                    <datalist id="cc-doctors-datalist"></datalist>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">اسم العيادة / القائمة (اختياري)</label>
+                    <input type="text" id="cc-clinic-title" placeholder="يُملأ تلقائياً باسم الطبيب ونوع القائمة" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                </div>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block font-bold mb-1">مواعيد العمل</label>
+                        <input type="text" id="cc-time-range" value="12:00 م - 09:00 م" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">الغرفة / القسم</label>
+                        <input type="text" id="cc-room" value="عيادة 1" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">الحد الأقصى</label>
+                        <input type="number" id="cc-capacity" min="1" value="20" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" onclick="document.getElementById('rec-create-clinic-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold">إلغاء</button>
+                    <button type="submit" class="btn-press px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-md">💾 حفظ وإنشاء العيادة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Print Container -->
     <div id="rec-print-area"></div>
 
@@ -516,6 +717,7 @@
     <script src="../../js/auth.js"></script>
     <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/catalog_manager.js"></script>
+    <script src="../../js/clinic_lists.js"></script>
     <script src="../../js/reports.js"></script>
     <script src="../../js/enterprise_systems.js"></script>
     <script src="../../js/floating_chatbot.js"></script>
