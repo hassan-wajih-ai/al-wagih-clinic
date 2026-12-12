@@ -348,11 +348,11 @@ const ClinicLists = {
         all.unshift(booking);
         this.saveAllAppointments(all);
 
-        // تسميع مباشر في شيت جوجل (الورقة1)
-        let syncResult = { ok: false };
+        // تسميع مباشر في شيت جوجل: صفحة «حجز المواعيد» (ولو مؤكد يترحل لـ «الورقة1» أيضاً)
+        let syncResult = { ok: false, queued: false };
         if (typeof SheetsSync !== 'undefined' && typeof SheetsSync.syncCaseToSheet === 'function' && SheetsSync.canCurrentUserWrite()) {
-            syncResult = await SheetsSync.syncCaseToSheet(booking, 'upsert_booking');
-            // حفظ حالة المزامنة المحدثة
+            const actionName = booking.status === 'confirmed' ? 'confirm_booking' : 'book_appointment';
+            syncResult = await SheetsSync.syncCaseToSheet(booking, actionName);
             const updatedAll = this.getAllAppointments();
             const idx = updatedAll.findIndex(x => x.id === booking.id);
             if (idx >= 0) {
@@ -371,9 +371,10 @@ const ClinicLists = {
         all[idx].status = 'confirmed';
         this.saveAllAppointments(all);
 
-        let syncResult = { ok: false };
+        let syncResult = { ok: false, queued: false };
         if (typeof SheetsSync !== 'undefined' && SheetsSync.canCurrentUserWrite()) {
-            syncResult = await SheetsSync.syncCaseToSheet(all[idx], 'upsert_booking');
+            // تأكيد الحجز يسمّع في صفحتي «حجز المواعيد» (مؤكد + تم الترحيل) و«الورقة1» (تأكيد الحجز)
+            syncResult = await SheetsSync.syncCaseToSheet(all[idx], 'confirm_booking');
             all[idx].sheet_synced = Boolean(syncResult && syncResult.synced);
             this.saveAllAppointments(all);
         }
@@ -382,15 +383,18 @@ const ClinicLists = {
 
     async syncClinicRosterToSheet(clinicId, dateFilter = '') {
         const bookings = this.getBookingsForClinic(clinicId, dateFilter);
-        if (!bookings.length) return { count: 0, synced: 0 };
+        if (!bookings.length) return { count: 0, synced: 0, queued: 0 };
         let synced = 0;
+        let queued = 0;
         for (const b of bookings) {
             if (typeof SheetsSync !== 'undefined' && SheetsSync.canCurrentUserWrite()) {
-                const res = await SheetsSync.syncCaseToSheet(b, 'upsert_booking');
-                if (res && (res.synced || res.queued)) synced++;
+                const act = (b.status === 'confirmed' || b.status === 'completed') ? 'confirm_booking' : 'book_appointment';
+                const res = await SheetsSync.syncCaseToSheet(b, act);
+                if (res && res.synced) synced++;
+                else if (res && res.queued) queued++;
             }
         }
-        return { count: bookings.length, synced };
+        return { count: bookings.length, synced, queued };
     }
 };
 
