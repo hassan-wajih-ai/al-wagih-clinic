@@ -37,11 +37,11 @@
                     <img src="../../assets/logo-mark.svg" alt="شعار نظام الوجيه الطبي" class="w-10 h-10 rounded-2xl shadow-md shadow-emerald-500/20 object-contain hover:scale-105 transition-transform duration-300">
                 </a>
                 <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="text-base font-bold text-white" data-i18n="role_accountant">الإدارة المالية والمحاسبة العامة</h1>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500 text-slate-950 uppercase">صلاحيات حصرية</span>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-base font-bold text-white live-clinic-name">مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي</h1>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500 text-slate-950 uppercase">المدير المالي والمحاسبة</span>
                     </div>
-                    <p class="text-xs text-slate-400">إلغاء وتعديل الحركات، فواتير التعاقدات والكاش، وسجل التدقيق الرقابي</p>
+                    <p class="text-xs text-slate-400 live-clinic-meta">📍 الإسكندرية، سموحة • شاملة كافة الإيرادات والمصروفات اليومية والتفصيلية من شيت جوجل</p>
                 </div>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
@@ -55,7 +55,10 @@
                     <span class="font-bold text-emerald-400">EN</span>
                 </button>
 
-                <span id="user-display-name" class="hidden sm:inline-block text-xs font-semibold text-slate-300 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700">المحاسب المالي</span>
+                <a href="../admin/index.html" class="btn-press hidden sm:flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm transition">
+                    <span>👑 مدير العيادة</span>
+                </a>
+                <span id="user-display-name" class="hidden sm:inline-block text-xs font-semibold text-slate-300 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700">المدير المالي</span>
                 <button onclick="Auth.logout()" class="btn-press text-xs font-bold text-rose-400 hover:text-white bg-rose-950/60 hover:bg-rose-900 px-3 py-1.5 rounded-xl border border-rose-800 transition" data-i18n="logout">خروج</button>
             </div>
         </div>
@@ -63,42 +66,107 @@
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         
-        <!-- Financial KPIs Row -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-500">نقدية الخزائن المحصلة (Cash)</span>
-                    <span class="p-2 rounded-xl bg-emerald-50 text-emerald-600 text-sm">💵</span>
+        <!-- Financial Manager Quick Icons & Google Sheet Control Bar -->
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-emerald-200 dark:border-emerald-900 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">💼</span>
+                    <div>
+                        <h2 class="text-sm font-black text-slate-900 dark:text-white">مركز القيادة للمدير المالي — مربوط لحظياً بشيت جوجل (<span class="live-clinic-name">مركز فيزيو إكسبيرت</span>)</h2>
+                        <span id="acc-sheet-sync-status" class="text-[11px] font-bold text-emerald-600">🔄 جاري قراءة كافة الإيرادات والمصروفات من الشيت...</span>
+                    </div>
                 </div>
-                <div class="text-2xl font-black text-slate-900 mt-2" id="kpi-acc-cash">0 ج.م</div>
-                <div class="text-xs text-slate-500 mt-1">المسدد نقداً بالخزينة لليوم</div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="AccountantApp.loadFinancialData(true)" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">🔄 تحديث من الشيت</button>
+                    <button type="button" onclick="AccountantApp.openAddExpenseModal()" class="btn-press px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm">💸 تسجيل مصروف يومي</button>
+                    <button type="button" onclick="AccountantApp.printFullFinancialReport()" class="btn-press px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm">🖨️ طباعة التقرير المالي</button>
+                    <button type="button" onclick="SheetsSync.openSyncModal()" class="btn-press px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">📊 مزامنة الشيت</button>
+                </div>
             </div>
 
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-500">مطالبات الشركات الآجلة (Receivables)</span>
-                    <span class="p-2 rounded-xl bg-purple-50 text-purple-600 text-sm">🏢</span>
+            <!-- 6 Real Live Financial KPIs from Google Sheet -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
+                <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                    <span class="text-[10px] font-bold text-emerald-700 block">💵 إجمالي الإيرادات</span>
+                    <div class="text-base font-black text-emerald-800 font-mono mt-1" id="kpi-acc-cash">0 ج.م</div>
                 </div>
-                <div class="text-2xl font-black text-purple-900 mt-2" id="kpi-acc-corp">0 ج.م</div>
-                <div class="text-xs text-slate-500 mt-1">مستحقات للتحصيل بفواتير نهاية الشهر</div>
+                <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200">
+                    <span class="text-[10px] font-bold text-rose-700 block">💸 إجمالي المصروفات</span>
+                    <div class="text-base font-black text-rose-700 font-mono mt-1" id="kpi-acc-expenses">0 ج.م</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+                    <span class="text-[10px] font-bold text-sky-700 block">📈 صافي الربح</span>
+                    <div class="text-base font-black text-sky-800 font-mono mt-1" id="kpi-acc-net">0 ج.م</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                    <span class="text-[10px] font-bold text-amber-800 block">🏦 رصيد الخزنة الحالي</span>
+                    <div class="text-base font-black text-amber-800 font-mono mt-1" id="kpi-acc-treasury">0 ج.م</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-purple-50 border border-purple-200">
+                    <span class="text-[10px] font-bold text-purple-700 block">🏢 مطالبات التعاقدات</span>
+                    <div class="text-base font-black text-purple-800 font-mono mt-1" id="kpi-acc-corp">0 ج.م</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200">
+                    <span class="text-[10px] font-bold text-indigo-700 block">📋 الحالات / المتوسط</span>
+                    <div class="text-base font-black text-indigo-800 font-mono mt-1" id="kpi-acc-cases">0</div>
+                </div>
+            </div>
+            <!-- hidden legacy ids for compatibility -->
+            <span id="kpi-acc-discount" class="hidden">0 ج.م</span>
+            <span id="kpi-acc-overrides" class="hidden">0 حركات</span>
+        </div>
+
+        <!-- Daily Revenues vs Daily Expenses & Detailed Expenses Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Daily Breakdown Table -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <div class="flex items-center justify-between border-b pb-3">
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900 dark:text-white">📅 إجمالي الإيرادات والمصروفات يومياً (من الشيت)</h3>
+                        <p class="text-[11px] text-slate-500">متابعة يومية دقيقة للإيراد والمصروف وصافي الربح لكل يوم عمل</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto max-h-72 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-sky-50 text-sky-900 sticky top-0 border-b">
+                            <tr>
+                                <th class="py-2.5 px-3">التاريخ</th>
+                                <th class="py-2.5 px-3">الإيراد اليومي</th>
+                                <th class="py-2.5 px-3">المصروف اليومي</th>
+                                <th class="py-2.5 px-3">صافي اليوم</th>
+                            </tr>
+                        </thead>
+                        <tbody id="acc-daily-breakdown-tbody" class="divide-y divide-slate-100">
+                            <tr><td colspan="4" class="py-6 text-center text-slate-400">جاري تحميل الإيرادات والمصروفات اليومية...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-500">إجمالي الخصومات الممنوحة</span>
-                    <span class="p-2 rounded-xl bg-amber-50 text-amber-600 text-sm">📉</span>
+            <!-- Detailed Expenses Table -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <div class="flex items-center justify-between border-b pb-3">
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900 dark:text-white">💸 سجل المصروفات التفصيلية (من الورقة1 R:U)</h3>
+                        <p class="text-[11px] text-slate-500">شامل المرتبات، السبونسر، المستلزمات، الصيانة، وكافة المصروفات المسجلة</p>
+                    </div>
+                    <button type="button" onclick="AccountantApp.openAddExpenseModal()" class="btn-press px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">+ مصروف</button>
                 </div>
-                <div class="text-2xl font-black text-amber-700 mt-2" id="kpi-acc-discount">0 ج.م</div>
-                <div class="text-xs text-slate-500 mt-1">خصومات التعاقدات الطبية المعتمدة</div>
-            </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-500">حركات التدقيق والرقابة (Audit)</span>
-                    <span class="p-2 rounded-xl bg-slate-100 text-slate-700 text-sm">🔒</span>
+                <div class="overflow-x-auto max-h-72 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-rose-50 text-rose-900 sticky top-0 border-b">
+                            <tr>
+                                <th class="py-2.5 px-3">التاريخ</th>
+                                <th class="py-2.5 px-3">بيان المصروف</th>
+                                <th class="py-2.5 px-3">المبلغ</th>
+                                <th class="py-2.5 px-3">ملاحظات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="acc-expenses-tbody" class="divide-y divide-slate-100">
+                            <tr><td colspan="4" class="py-6 text-center text-slate-400">جاري تحميل المصروفات من الشيت...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
-                <div class="text-2xl font-black text-slate-900 mt-2" id="kpi-acc-overrides">0 حركات</div>
-                <div class="text-xs text-slate-500 mt-1">تعديل أو إلغاء مالي مصرح به</div>
             </div>
         </div>
 
@@ -256,10 +324,43 @@
         </div>
     </div>
 
+    <!-- Modal: Add Daily Expense from Financial Manager -->
+    <div id="acc-add-expense-modal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h4 class="font-black text-slate-900 text-sm">💸 تسجيل مصروف يومي جديد (يسمّع في شيت جوجل)</h4>
+                <button type="button" onclick="document.getElementById('acc-add-expense-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            <form id="acc-add-expense-form" onsubmit="AccountantApp.submitExpense(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">التاريخ</label>
+                    <input type="date" id="acc-exp-date" required class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 font-mono">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">بيان المصروف *</label>
+                    <input type="text" id="acc-exp-desc" required placeholder="مثال: مرتبات / كهرباء / مستلزمات..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">المبلغ (ج.م) *</label>
+                    <input type="number" id="acc-exp-amount" required min="1" placeholder="500" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 font-mono font-bold">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات</label>
+                    <input type="text" id="acc-exp-notes" placeholder="تفاصيل الفاتورة..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300">
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t">
+                    <button type="button" onclick="document.getElementById('acc-add-expense-modal').classList.add('hidden')" class="px-4 py-2 text-xs font-bold rounded-xl text-slate-600 hover:bg-slate-100">إلغاء</button>
+                    <button type="submit" class="btn-press px-5 py-2 text-xs font-black rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md">💾 حفظ وتسميع في الشيت</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Scripts -->
     <script src="../../js/config.js"></script>
     <script src="../../js/utils.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/reports.js"></script>
     <script src="../../js/enterprise_systems.js"></script>
     <script src="accountant.js"></script>
