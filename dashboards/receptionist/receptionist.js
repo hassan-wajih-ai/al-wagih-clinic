@@ -818,10 +818,12 @@ const ReceptionistApp = {
 
                 const nextNum = 631 + this.appointments.filter(a => !a.from_google_sheet).length;
                 const bookingCode = 'PE-2026-' + String(nextNum).padStart(3, '0');
+                const patientId = (typeof ClinicLists !== 'undefined') ? ClinicLists.getOrCreatePatientId(name, phone) : '';
 
                 const newApt = {
                     id: 'apt_' + Date.now(),
                     booking_code: bookingCode,
+                    patient_id: patientId,
                     date: dateVal,
                     patient_name: name,
                     patient_phone: phone,
@@ -848,14 +850,14 @@ const ReceptionistApp = {
                 this.appointments.unshift(newApt);
                 this.saveStoredAppointments();
 
-                // تسميع فوري للحالة والإجراء في شيت جوجل
+                // تسميع فوري للحالة والإجراء في صفحتي «حجز المواعيد» و«الورقة1» بشيت جوجل
                 if (typeof SheetsSync !== 'undefined') {
-                    const syncRes = await SheetsSync.syncCaseToSheet(newApt, 'upsert_booking');
+                    const syncRes = await SheetsSync.syncCaseToSheet(newApt, 'confirm_booking');
                     this.saveStoredAppointments();
                     if (syncRes.synced) {
-                        Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) وتسميعها مباشرة في شيت جوجل!`, 'success');
+                        Utils.showToast(`✅ تم الحجز والتأكيد (${newApt.booking_code}) وتسميعه فوراً في «حجز المواعيد» و«الورقة1»!`, 'success');
                     } else {
-                        Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) وإضافتها لقائمة المزامنة مع شيت جوجل`, 'success');
+                        Utils.showToast(`⚠️ تم حفظ الحجز (${newApt.booking_code}) بالنظام — لتسميعه بشيت جوجل الصق رابط Apps Script في «⚙️ مزامنة وإعداد الكتابة»`, 'warning');
                     }
                 } else {
                     Utils.showToast('تم تسجيل الحجز بنجاح', 'success');
@@ -1267,7 +1269,11 @@ const ReceptionistApp = {
             this.updateSheetStatusBadge();
             this.populateQuickReceiptSelect(res.booking.id);
 
-            Utils.showToast(`✅ تم حجز ${res.booking.patient_name} (ID: ${res.booking.patient_id}) في قائمة العيادة وتسميعه في الشيت!`, 'success');
+            if (res.syncResult && res.syncResult.synced) {
+                Utils.showToast(`✅ تم حجز ${res.booking.patient_name} (ID: ${res.booking.patient_id}) وتسميعه فوراً في صفحة «حجز المواعيد» بالشيت!`, 'success');
+            } else {
+                Utils.showToast(`⚠️ تم حفظ حجز ${res.booking.patient_name} بالنظام (بالطابور) — لتسميعه في شيت جوجل اضغط «⚙️ مزامنة وإعداد الكتابة على الشيت» والصق رابط النشر (Apps Script)`, 'warning');
+            }
         }
     },
 
@@ -1281,7 +1287,11 @@ const ReceptionistApp = {
             this.updateShiftSummaryKPIs();
             this.updateSheetStatusBadge();
             this.populateQuickReceiptSelect(res.booking.id);
-            Utils.showToast(`✅ تم تأكيد حجز ${res.booking.patient_name} (ID: ${res.booking.patient_id}) وتحديث الشيت!`, 'success');
+            if (res.syncResult && res.syncResult.synced) {
+                Utils.showToast(`✅ تم تأكيد حجز ${res.booking.patient_name} وتسميعه في «حجز المواعيد» و«الورقة1» بالشيت!`, 'success');
+            } else {
+                Utils.showToast(`⚠️ تم تأكيد الحجز بالنظام — الصق رابط Apps Script في «⚙️ إعداد الكتابة على الشيت» ليسمّع تلقائياً في الشيت!`, 'warning');
+            }
         }
     },
 
@@ -1308,12 +1318,17 @@ const ReceptionistApp = {
 
     async syncActiveClinicToSheet() {
         if (typeof ClinicLists === 'undefined' || !this.wcSelectedClinicId) return;
+        if (typeof SheetsSync !== 'undefined' && !SheetsSync.isWriteEndpointConfigured()) {
+            Utils.showToast('⚠️ لتسميع الحجوزات في شيت جوجل مباشرة، يرجى أولاً لصق رابط Google Apps Script في نافذة الإعدادات', 'warning');
+            SheetsSync.openSyncModal();
+            return;
+        }
         const targetDate = document.getElementById('wc-target-date')?.value || '';
         const res = await ClinicLists.syncClinicRosterToSheet(this.wcSelectedClinicId, targetDate);
         this.appointments = ClinicLists.getAllAppointments();
         this.renderWeeklyClinicsWorkspace();
         this.updateSheetStatusBadge();
-        Utils.showToast(`📊 تمت مزامنة ${res.synced} من ${res.count} حالة من قائمة العيادة إلى شيت جوجل`, 'success');
+        Utils.showToast(`📊 تمت مزامنة ${res.synced} من ${res.count} حالة إلى صفحتي «حجز المواعيد» و«الورقة1» بالشيت!`, 'success');
     }
 };
 
