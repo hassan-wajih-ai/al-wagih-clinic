@@ -26,15 +26,15 @@ const Auth = {
             id: 'usr_clinic_manager',
             username: 'manager',
             email: 'manager@alwagih.com',
-            aliases: ['manager', 'admin', 'admin@clinic.com', 'admin@alwagih.com', 'superadmin@clinic.com'],
+            aliases: ['manager', 'admin', 'مدير العيادة', 'مدير عيادة', 'مدير', 'admin@clinic.com', 'admin@alwagih.com', 'superadmin@clinic.com'],
             password: 'Manager@2026',
             requirePassword: true,
-            full_name: 'مدير العيادة (كافة الصلاحيات)',
+            full_name: 'مدير العيادة',
             role: 'admin',
             role_label: 'مدير العيادة',
             active: true,
-            clinics: { name: 'مركز الوجيه / فيزيو إكسبيرت التخصصي' },
-            branches: { name: 'الفرع الرئيسي — سموحة' },
+            clinics: { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي' },
+            branches: { name: 'الإسكندرية، سموحة' },
             permissions: {
                 fullAccess: true,
                 canViewPrices: true,
@@ -50,20 +50,20 @@ const Auth = {
                 canOrderRad: true,
                 canWriteMedicalReport: true
             },
-            permissionsSummary: 'كافة الصلاحيات • رؤية الأسعار • طباعة كل شيء • الكتابة على شيت جوجل • إدارة المستخدمين'
+            permissionsSummary: 'كافة الصلاحيات • رؤية الأسعار • طباعة كل شيء • الكتابة على شيت جوجل • إدارة اليوزرات'
         },
         {
             id: 'usr_receptionist',
             username: 'reception',
             email: 'reception@alwagih.com',
-            aliases: ['reception', 'receptionist', 'receptionist@clinic.com', 'rec@alwagih.com'],
+            aliases: ['reception', 'receptionist', 'الريسبشن', 'الرسبشن', 'ريسبشن', 'رسبشن', 'الاستقبال', 'استقبال', 'receptionist@clinic.com', 'rec@alwagih.com'],
             password: '',
             requirePassword: false,
-            full_name: 'مسؤول الاستقبال والريسبشن',
+            full_name: 'الريسبشن',
             role: 'receptionist',
-            role_label: 'الاستقبال (الريسبشن)',
+            role_label: 'الريسبشن',
             active: true,
-            clinics: { name: 'مركز الوجيه / فيزيو إكسبيرت التخصصي' },
+            clinics: { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي' },
             branches: { name: 'مكتب الاستقبال والحجوزات' },
             permissions: {
                 fullAccess: false,
@@ -87,14 +87,14 @@ const Auth = {
             id: 'usr_doctor',
             username: 'doctor',
             email: 'doctor@alwagih.com',
-            aliases: ['doctor', 'doc', 'doctor@clinic.com', 'doc@alwagih.com'],
+            aliases: ['doctor', 'doc', 'الطبيب', 'طبيب', 'الدكتور', 'دكتور', 'doctor@clinic.com', 'doc@alwagih.com'],
             password: 'Doc@2026',
             requirePassword: true,
-            full_name: 'د. طبيب العيادة المعالج',
+            full_name: 'الطبيب',
             role: 'doctor',
             role_label: 'الطبيب',
             active: true,
-            clinics: { name: 'مركز الوجيه / فيزيو إكسبيرت التخصصي' },
+            clinics: { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي' },
             branches: { name: 'عيادة الكشف الطبي' },
             permissions: {
                 fullAccess: false,
@@ -122,6 +122,26 @@ const Auth = {
             if (stored) {
                 const parsed = JSON.parse(stored);
                 if (Array.isArray(parsed) && parsed.length >= 3) {
+                    // ترحيل تلقائي لأسماء العرض الموحدة والأسماء العربية المختصرة دون المساس بكلمات المرور المعدلة
+                    let changed = false;
+                    parsed.forEach(u => {
+                        const def = this.DEFAULT_ACTIVE_USERS.find(d => d.id === u.id || d.role === u.role);
+                        if (!def) return;
+                        if (u.full_name === 'مدير العيادة (كافة الصلاحيات)' || u.full_name === 'مسؤول الاستقبال والريسبشن' || u.full_name === 'د. طبيب العيادة المعالج') {
+                            u.full_name = def.full_name;
+                            changed = true;
+                        }
+                        if (u.role_label !== def.role_label) {
+                            u.role_label = def.role_label;
+                            changed = true;
+                        }
+                        const mergedAliases = Array.from(new Set([...(u.aliases || []), ...def.aliases]));
+                        if (!u.aliases || mergedAliases.length !== u.aliases.length) {
+                            u.aliases = mergedAliases;
+                            changed = true;
+                        }
+                    });
+                    if (changed) this.saveUsers(parsed);
                     return parsed;
                 }
             }
