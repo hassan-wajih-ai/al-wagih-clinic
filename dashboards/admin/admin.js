@@ -6254,13 +6254,17 @@ const ClinicAdminApp = {
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs items-end">
-                    <div class="sm:col-span-4">
+                    <div class="sm:col-span-3">
                         <label class="block text-[10px] text-slate-500 mb-0.5">الاسم المعروض</label>
                         <input type="text" id="usr-name-${u.id}" value="${u.full_name}" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
                     </div>
-                    <div class="sm:col-span-4">
-                        <label class="block text-[10px] text-slate-500 mb-0.5">تغيير كلمة المرور (اتركها فارغة للدخول بدون باسورد)</label>
-                        <input type="text" id="usr-pass-${u.id}" value="${u.password || ''}" placeholder="${isPasswordless ? 'بدون باسورد حالياً (اكتب لتعيين باسورد)' : 'اكتب كلمة المرور الجديدة'}" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    <div class="sm:col-span-3">
+                        <label class="block text-[10px] text-slate-500 mb-0.5">اسم الدخول / البريد</label>
+                        <input type="text" id="usr-email-${u.id}" value="${u.email || ''}" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-[10px] text-slate-500 mb-0.5">كلمة المرور (فارغة = بدون باسورد)</label>
+                        <input type="text" id="usr-pass-${u.id}" value="${u.password || ''}" placeholder="${isPasswordless ? 'بدون باسورد حالياً' : 'كلمة المرور الجديدة'}" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
                     </div>
                     <div class="sm:col-span-2 flex items-center pb-1.5">
                         <label class="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-slate-700 dark:text-slate-300">
@@ -6268,8 +6272,8 @@ const ClinicAdminApp = {
                             <span>بدون باسورد</span>
                         </label>
                     </div>
-                    <div class="sm:col-span-2">
-                        <button type="button" onclick="ClinicAdminApp.saveUserFromAdmin('${u.id}')" class="btn-press w-full py-1.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">
+                    <div class="sm:col-span-1">
+                        <button type="button" onclick="ClinicAdminApp.saveUserFromAdmin('${u.id}')" class="btn-press w-full py-1.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">
                             💾 حفظ
                         </button>
                     </div>
@@ -6281,18 +6285,23 @@ const ClinicAdminApp = {
     saveUserFromAdmin(userId) {
         if (typeof Auth === 'undefined') return;
         const nameEl = document.getElementById(`usr-name-${userId}`);
+        const emailEl = document.getElementById(`usr-email-${userId}`);
         const passEl = document.getElementById(`usr-pass-${userId}`);
         const noPassEl = document.getElementById(`usr-nopass-${userId}`);
         const newName = nameEl ? nameEl.value.trim() : '';
+        const newEmail = emailEl ? emailEl.value.trim().toLowerCase() : '';
         const noPassChecked = noPassEl ? noPassEl.checked : false;
         const newPass = noPassChecked ? '' : (passEl ? passEl.value.trim() : '');
         const requirePassword = Boolean(!noPassChecked && newPass.length > 0);
 
-        Auth.updateUser(userId, {
+        const updates = {
             full_name: newName,
             password: newPass,
             requirePassword
-        });
+        };
+        if (newEmail) updates.email = newEmail;
+
+        Auth.updateUser(userId, updates);
 
         Utils.showToast(
             requirePassword
