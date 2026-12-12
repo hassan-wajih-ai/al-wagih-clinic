@@ -23,6 +23,7 @@
         }
     </script>
     <link rel="stylesheet" href="../../css/style.css">
+    <script src="../../js/i18n.js"></script>
     <style>
         @keyframes pulse-border {
             0%, 100% { border-color: rgba(16, 185, 129, 0.9); box-shadow: 0 0 25px rgba(16, 185, 129, 0.4); }
@@ -58,8 +59,8 @@
             <div class="flex items-center gap-4">
                 <img src="../../assets/logo-mark.svg" alt="شعار نظام الوجيه الطبي" class="w-14 h-14 rounded-2xl shadow-lg shadow-sky-500/30 object-contain hover:scale-105 transition-transform duration-300">
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-black text-white tracking-wide">
-                        مجمع الوجيه الطبي التخصصي
+                    <h1 class="text-xl sm:text-2xl font-black text-white tracking-wide live-clinic-name">
+                        مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي
                     </h1>
                     <p class="text-xs text-sky-400 font-medium">
                         نظام شاشات الانتظار والنداء الصوتي الذكي (Smart TV Queue Display)
@@ -68,7 +69,11 @@
             </div>
 
             <!-- TV Controls & Live Clock -->
-            <div class="flex items-center gap-4">
+            <div class="flex items-center gap-3">
+                <!-- Language Switcher -->
+                <button type="button" onclick="I18n.toggleLanguage()" class="lang-toggle-btn flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition shadow-sm btn-press" title="Switch Language">
+                    <span class="font-bold text-sky-400">EN</span>
+                </button>
                 <!-- Clock -->
                 <div class="text-left font-mono bg-slate-800/80 px-4 py-2 rounded-2xl border border-slate-700">
                     <div class="text-xl sm:text-2xl font-black text-emerald-400" id="live-clock">12:00:00 م</div>
@@ -187,6 +192,7 @@
     <script src="../../js/config.js"></script>
     <script src="../../js/utils.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
     <script src="queue.js"></script>
 </body>
 </html>
