@@ -10,6 +10,7 @@ const ReceptionistApp = {
     contracts: [],
     searchQuery: '',
     statusFilter: 'all',
+    visibleLimit: 60,
 
     async init() {
         const authData = await Auth.protectRoute(['receptionist', 'admin', 'superadmin']);
@@ -197,41 +198,45 @@ const ReceptionistApp = {
     async loadTodayAppointments() {
         const tbody = document.getElementById('appointments-table-body');
         if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">جاري تحميل الحجوزات وحسابات المرضى...</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">🔄 جاري قراءة الحالات الحية من شيت جوجل (phyiso vist)...</td></tr>`;
         }
 
+        // عرض المخزون المحلي فوراً ريثما تصل البيانات الحية من الشيت
         this.appointments = this.getStoredAppointments();
         this.renderAppointmentsTable();
         this.updateShiftSummaryKPIs();
 
-        // محاولة جلب أحدث الحالات الحقيقية من شيت جوجل بصمت في الخلفية
-        if (typeof SheetsSync !== 'undefined' && !localStorage.getItem('alwagih_gsheet_initial_pulled')) {
+        // قراءة حية مباشرة من شيت جوجل في كل فتح للوحة (لضمان أحدث بيانات وأسعار صحيحة 100%)
+        if (typeof SheetsSync !== 'undefined') {
             try {
-                const sheetCases = await SheetsSync.fetchCasesFromSheet(40);
+                const sheetCases = await SheetsSync.fetchCasesFromSheet(1000);
                 if (sheetCases && sheetCases.length > 0) {
-                    const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.id.startsWith('10'));
+                    const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
                     this.appointments = [...localUnsynced, ...sheetCases];
                     this.saveStoredAppointments();
-                    localStorage.setItem('alwagih_gsheet_initial_pulled', 'true');
                     this.renderAppointmentsTable();
                     this.updateShiftSummaryKPIs();
+                    this.updateSheetStatusBadge();
+                    Utils.showToast(`✅ تم قراءة ${sheetCases.length} حالة حقيقية بدقة من شيت جوجل`, 'success');
                 }
-            } catch (e) {}
+            } catch (e) {
+                console.warn('Live sheet auto-pull error:', e);
+            }
         }
     },
 
     async pullFromGoogleSheet() {
         if (typeof SheetsSync === 'undefined') return;
-        Utils.showToast('🔄 جاري سحب أحدث الحالات الحقيقية من شيت جوجل (phyiso vist — الورقة1)...', 'info');
-        const sheetCases = await SheetsSync.fetchCasesFromSheet(80);
+        Utils.showToast('🔄 جاري سحب كافة الحالات الحقيقية من شيت جوجل (phyiso vist — الورقة1)...', 'info');
+        const sheetCases = await SheetsSync.fetchCasesFromSheet(1000);
         if (sheetCases && sheetCases.length > 0) {
-            const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced);
+            const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
             this.appointments = [...localUnsynced, ...sheetCases];
             this.saveStoredAppointments();
             this.renderAppointmentsTable();
             this.updateShiftSummaryKPIs();
             this.updateSheetStatusBadge();
-            Utils.showToast(`✅ تم سحب ${sheetCases.length} حالة مباشرة من شيت جوجل!`, 'success');
+            Utils.showToast(`✅ تم سحب ${sheetCases.length} حالة حقيقية مباشرة من شيت جوجل!`, 'success');
         } else {
             Utils.showToast('تعذر سحب الحالات حالياً — تأكد من الاتصال بالإنترنت', 'warning');
         }
@@ -286,14 +291,19 @@ const ReceptionistApp = {
 
         const filtered = this.getFilteredAppointments();
         const countBadge = document.getElementById('rec-visible-count-badge');
-        if (countBadge) countBadge.textContent = `${filtered.length} حالة`;
+        const showing = this.visibleLimit > 0 ? filtered.slice(0, this.visibleLimit) : filtered;
+        if (countBadge) {
+            countBadge.textContent = showing.length < filtered.length
+                ? `عرض ${showing.length} من أصل ${filtered.length} حالة`
+                : `${filtered.length} حالة`;
+        }
 
         if (filtered.length === 0) {
             tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">لا توجد حالات مطابقة للبحث حالياً.</td></tr>`;
             return;
         }
 
-        tbody.innerHTML = filtered.map((apt, index) => {
+        const rowsHtml = showing.map((apt, index) => {
             const patientName = apt.patient ? apt.patient.full_name : (apt.patient_name || 'مريض غير محدد');
             const patientPhone = apt.patient ? apt.patient.phone : (apt.patient_phone || '—');
             const examDoctor = apt.exam_doctor || (apt.doctor ? apt.doctor.full_name : (apt.doctor_name || 'د. مؤمن البحيري'));
@@ -361,6 +371,16 @@ const ReceptionistApp = {
                 </tr>
             `;
         }).join('');
+
+        const moreHtml = showing.length < filtered.length
+            ? `<tr><td colspan="8" class="py-3 text-center bg-slate-50 dark:bg-slate-950">
+                <button type="button" onclick="ReceptionistApp.visibleLimit = 0; ReceptionistApp.renderAppointmentsTable();" class="btn-press px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm">
+                    📋 عرض جميع الحالات (${filtered.length} حالة من الشيت)
+                </button>
+              </td></tr>`
+            : '';
+
+        tbody.innerHTML = rowsHtml + moreHtml;
     },
 
     async settlePatientBalance(apptId) {
