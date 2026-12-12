@@ -1,0 +1,399 @@
+/**
+ * نظام قوائم العيادات الأسبوعية (السبت ← الخميس) وحجز الكشف والمتابعة والجلسات برقم ID المريض
+ * Al Wagih / Physio Expert Weekly Clinic Rosters & Patient ID Engine
+ *
+ * يدعم:
+ * 1. قائمة حجز كشف ومتابعة (exam_followup) وقائمة حجز جلسات (sessions)
+ * 2. إنشاء عيادة لأي طبيب في أي يوم من السبت إلى الخميس
+ * 3. توليد رقم ID دائم ومميز لكل مريض (PID-xxxx) والبحث السريع في دليل المرضى
+ * 4. تأكيد الحجز وطباعة الإيصال والتسميع المباشر في شيت جوجل (الورقة1)
+ * 5. جلب اسم المريض ورقم الـ ID مباشرة في لوحة الطبيب لطباعة العلاج والتحاليل والأشعة والتقارير
+ */
+
+const ClinicLists = {
+    CLINICS_KEY: 'alwagih_weekly_clinics_v1',
+    PATIENTS_DIR_KEY: 'alwagih_patient_directory_v1',
+    APPOINTMENTS_KEY: 'alwagih_appointments',
+
+    WEEK_DAYS: [
+        { key: 'sat', label: 'السبت', label_en: 'Saturday', jsDay: 6 },
+        { key: 'sun', label: 'الأحد', label_en: 'Sunday', jsDay: 0 },
+        { key: 'mon', label: 'الإثنين', label_en: 'Monday', jsDay: 1 },
+        { key: 'tue', label: 'الثلاثاء', label_en: 'Tuesday', jsDay: 2 },
+        { key: 'wed', label: 'الأربعاء', label_en: 'Wednesday', jsDay: 3 },
+        { key: 'thu', label: 'الخميس', label_en: 'Thursday', jsDay: 4 }
+    ],
+
+    LIST_TYPES: {
+        exam_followup: { key: 'exam_followup', label: 'قائمة حجز كشف ومتابعة', shortLabel: 'كشف ومتابعة', icon: '🩺', color: 'sky' },
+        sessions: { key: 'sessions', label: 'قائمة حجز جلسات', shortLabel: 'جلسات', icon: '⚡', color: 'teal' }
+    },
+
+    getTodayDayKey() {
+        const d = new Date().getDay();
+        const found = this.WEEK_DAYS.find(w => w.jsDay === d);
+        return found ? found.key : 'sat';
+    },
+
+    getDayInfo(dayKey) {
+        return this.WEEK_DAYS.find(w => w.key === dayKey) || this.WEEK_DAYS[0];
+    },
+
+    getDateForWeekDay(dayKey) {
+        const info = this.getDayInfo(dayKey);
+        const now = new Date();
+        const diff = (info.jsDay - now.getDay() + 7) % 7;
+        const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
+        const y = target.getFullYear();
+        const m = String(target.getMonth() + 1).padStart(2, '0');
+        const dd = String(target.getDate()).padStart(2, '0');
+        return `${y}-${m}-${dd}`;
+    },
+
+    getAllDoctors() {
+        const exam = (typeof SheetsSync !== 'undefined' && Array.isArray(SheetsSync.CLINIC_EXAM_DOCTORS))
+            ? SheetsSync.CLINIC_EXAM_DOCTORS
+            : ['د. مؤمن البحيري', 'د. محمد جمال', 'د. مي فريد', 'د. بسمة عبد المطلب'];
+        const sup = (typeof SheetsSync !== 'undefined' && Array.isArray(SheetsSync.CLINIC_SUPERVISING_DOCTORS))
+            ? SheetsSync.CLINIC_SUPERVISING_DOCTORS
+            : ['د. مؤمن البحيري', 'د. معتز علاء', 'د. أحمد محمد', 'د. مريم مصطفى', 'د. مريم علاء', 'د. منصور السعيد', 'د. محمد جمال', 'د. عمر عصام', 'د. سلمى الشعراوي'];
+        return {
+            exam,
+            sessions: sup,
+            all: Array.from(new Set([...exam, ...sup]))
+        };
+    },
+
+    _buildDefaultClinics() {
+        const examDocs = ['د. مؤمن البحيري', 'د. محمد جمال', 'د. مي فريد', 'د. بسمة عبد المطلب'];
+        const sessionDocs = ['د. معتز علاء', 'د. أحمد محمد', 'د. مريم مصطفى', 'د. مريم علاء', 'د. منصور السعيد', 'د. عمر عصام', 'د. سلمى الشعراوي'];
+        const clinics = [];
+
+        this.WEEK_DAYS.forEach((day, idx) => {
+            // عيادتان كشف ومتابعة يومياً
+            const doc1 = examDocs[idx % examDocs.length];
+            const doc2 = examDocs[(idx + 1) % examDocs.length];
+            clinics.push({
+                id: `cl_ex_${day.key}_1`,
+                listType: 'exam_followup',
+                dayKey: day.key,
+                doctorName: doc1,
+                clinicTitle: `عيادة كشف ومتابعة — ${doc1}`,
+                timeRange: '12:00 م - 06:00 م',
+                room: 'عيادة 1',
+                capacity: 20
+            });
+            clinics.push({
+                id: `cl_ex_${day.key}_2`,
+                listType: 'exam_followup',
+                dayKey: day.key,
+                doctorName: doc2,
+                clinicTitle: `عيادة كشف ومتابعة — ${doc2}`,
+                timeRange: '05:00 م - 10:00 م',
+                room: 'عيادة 2',
+                capacity: 20
+            });
+
+            // عيادتان جلسات يومياً
+            const sDoc1 = sessionDocs[idx % sessionDocs.length];
+            const sDoc2 = sessionDocs[(idx + 2) % sessionDocs.length];
+            clinics.push({
+                id: `cl_ses_${day.key}_1`,
+                listType: 'sessions',
+                dayKey: day.key,
+                doctorName: sDoc1,
+                clinicTitle: `قائمة جلسات — ${sDoc1}`,
+                timeRange: '10:00 ص - 04:00 م',
+                room: 'قسم الجلسات أ',
+                capacity: 25
+            });
+            clinics.push({
+                id: `cl_ses_${day.key}_2`,
+                listType: 'sessions',
+                dayKey: day.key,
+                doctorName: sDoc2,
+                clinicTitle: `قائمة جلسات — ${sDoc2}`,
+                timeRange: '04:00 م - 10:00 م',
+                room: 'قسم الجلسات ب',
+                capacity: 25
+            });
+        });
+
+        return clinics;
+    },
+
+    getClinics() {
+        try {
+            const raw = localStorage.getItem(this.CLINICS_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            }
+        } catch (e) {}
+        const defaults = this._buildDefaultClinics();
+        this.saveClinics(defaults);
+        return defaults;
+    },
+
+    saveClinics(list) {
+        try {
+            localStorage.setItem(this.CLINICS_KEY, JSON.stringify(list));
+        } catch (e) {}
+        return list;
+    },
+
+    createClinic({ listType, dayKey, doctorName, clinicTitle, timeRange, room, capacity }) {
+        const list = this.getClinics();
+        const typeKey = listType === 'sessions' ? 'sessions' : 'exam_followup';
+        const dKey = this.WEEK_DAYS.some(w => w.key === dayKey) ? dayKey : 'sat';
+        const doc = String(doctorName || 'د. مؤمن البحيري').trim();
+        const defaultTitle = typeKey === 'sessions' ? `قائمة جلسات — ${doc}` : `عيادة كشف ومتابعة — ${doc}`;
+
+        const rec = {
+            id: `cl_${typeKey}_${dKey}_${Date.now()}`,
+            listType: typeKey,
+            dayKey: dKey,
+            doctorName: doc,
+            clinicTitle: String(clinicTitle || defaultTitle).trim(),
+            timeRange: String(timeRange || '12:00 م - 09:00 م').trim(),
+            room: String(room || (typeKey === 'sessions' ? 'قسم الجلسات' : 'عيادة الكشف')).trim(),
+            capacity: Math.max(1, Number(capacity || 20))
+        };
+
+        list.unshift(rec);
+        this.saveClinics(list);
+        return rec;
+    },
+
+    deleteClinic(clinicId) {
+        const list = this.getClinics().filter(c => c.id !== clinicId);
+        this.saveClinics(list);
+        return list;
+    },
+
+    // =========================================================================
+    // دليل المرضى وتوليد رقم الـ ID المميز والدائم لكل مريض (PID-xxxx)
+    // =========================================================================
+    getPatientDirectory() {
+        let dir = [];
+        try {
+            const raw = localStorage.getItem(this.PATIENTS_DIR_KEY);
+            if (raw) dir = JSON.parse(raw) || [];
+        } catch (e) { dir = []; }
+
+        // دمج تلقائي لأسماء المرضى من سجل الحجوزات والشيت لضمان إيجاد أي مريض سابق
+        const seen = new Map();
+        dir.forEach(p => {
+            const key = (p.phone && p.phone !== '—') ? p.phone : p.name;
+            if (key) seen.set(key, p);
+        });
+
+        const apts = this.getAllAppointments();
+        let nextNum = 1001 + dir.length;
+        apts.forEach(a => {
+            const name = (a.patient ? a.patient.full_name : a.patient_name || '').trim();
+            const phone = (a.patient ? a.patient.phone : a.patient_phone || '').trim();
+            if (!name) return;
+            const key = (phone && phone !== '—') ? phone : name;
+            if (!seen.has(key)) {
+                const pid = a.patient_id || a.booking_code || ('PID-' + (nextNum++));
+                seen.set(key, {
+                    patient_id: pid,
+                    name,
+                    phone: phone || '—',
+                    last_doctor: a.exam_doctor || a.doctor_name || '',
+                    last_procedure: a.procedure_name || ''
+                });
+            }
+        });
+
+        return Array.from(seen.values());
+    },
+
+    getOrCreatePatientId(name, phone, existingPid = '') {
+        const cleanName = String(name || '').trim();
+        const cleanPhone = String(phone || '').trim();
+        let dir = [];
+        try {
+            const raw = localStorage.getItem(this.PATIENTS_DIR_KEY);
+            if (raw) dir = JSON.parse(raw) || [];
+        } catch (e) { dir = []; }
+
+        if (existingPid && existingPid.trim()) {
+            const pid = existingPid.trim();
+            if (!dir.some(p => p.patient_id === pid)) {
+                dir.unshift({ patient_id: pid, name: cleanName, phone: cleanPhone || '—' });
+                try { localStorage.setItem(this.PATIENTS_DIR_KEY, JSON.stringify(dir)); } catch (e) {}
+            }
+            return pid;
+        }
+
+        const match = dir.find(p =>
+            (cleanPhone && cleanPhone !== '—' && p.phone === cleanPhone) ||
+            (cleanName && p.name === cleanName)
+        );
+        if (match) return match.patient_id;
+
+        const maxNum = dir.reduce((max, p) => {
+            const m = String(p.patient_id || '').match(/(\d+)$/);
+            return m ? Math.max(max, parseInt(m[1], 10)) : max;
+        }, 1000);
+
+        const newPid = 'PID-' + (maxNum + 1);
+        dir.unshift({ patient_id: newPid, name: cleanName, phone: cleanPhone || '—' });
+        try { localStorage.setItem(this.PATIENTS_DIR_KEY, JSON.stringify(dir.slice(0, 2000))); } catch (e) {}
+        return newPid;
+    },
+
+    searchPatients(query) {
+        const q = String(query || '').toLowerCase().trim();
+        const dir = this.getPatientDirectory();
+        if (!q) return dir.slice(0, 15);
+        return dir.filter(p =>
+            (p.name || '').toLowerCase().includes(q) ||
+            (p.phone || '').toLowerCase().includes(q) ||
+            (p.patient_id || '').toLowerCase().includes(q)
+        ).slice(0, 20);
+    },
+
+    // =========================================================================
+    // الحجوزات المرتبطة بالعيادات الأسبوعية والمزامنة الفورية مع شيت جوجل
+    // =========================================================================
+    getAllAppointments() {
+        try {
+            const raw = localStorage.getItem(this.APPOINTMENTS_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed;
+            }
+        } catch (e) {}
+        return [];
+    },
+
+    saveAllAppointments(list) {
+        try {
+            localStorage.setItem(this.APPOINTMENTS_KEY, JSON.stringify(list));
+        } catch (e) {}
+        return list;
+    },
+
+    getBookingsForClinic(clinicId, dateFilter = '') {
+        const all = this.getAllAppointments();
+        return all.filter(a => {
+            if (a.clinic_id !== clinicId) return false;
+            if (dateFilter && a.date !== dateFilter) return false;
+            return true;
+        });
+    },
+
+    async bookPatientIntoClinic(clinicId, payload) {
+        const clinics = this.getClinics();
+        const clinic = clinics.find(c => c.id === clinicId);
+        if (!clinic) return null;
+
+        const dayInfo = this.getDayInfo(clinic.dayKey);
+        const typeInfo = this.LIST_TYPES[clinic.listType] || this.LIST_TYPES.exam_followup;
+        const dateVal = payload.date || this.getDateForWeekDay(clinic.dayKey);
+        const patientName = String(payload.patient_name || '').trim();
+        const patientPhone = String(payload.patient_phone || '').trim();
+        const patientId = this.getOrCreatePatientId(patientName, patientPhone, payload.patient_id || '');
+
+        const existingInClinic = this.getBookingsForClinic(clinicId, dateVal);
+        const queueOrder = existingInClinic.length + 1;
+
+        const all = this.getAllAppointments();
+        const nextCodeNum = 631 + all.filter(a => !a.from_google_sheet).length;
+        const bookingCode = payload.booking_code || ('PE-2026-' + String(nextCodeNum).padStart(3, '0'));
+
+        const amount = Math.max(0, Number(payload.amount || 0));
+        const paid = payload.patient_paid_amount !== undefined ? Number(payload.patient_paid_amount) : amount;
+        const remaining = Math.max(0, amount - paid);
+        const payLabel = payload.payment_method_label || 'كاش';
+
+        const isSessions = clinic.listType === 'sessions';
+        const procName = payload.procedure_name || (isSessions ? 'جلسة' : 'كشف');
+
+        const booking = {
+            id: 'clb_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+            booking_code: bookingCode,
+            patient_id: patientId,
+            queue_order: queueOrder,
+            clinic_id: clinic.id,
+            clinic_title: clinic.clinicTitle,
+            clinic_day_key: clinic.dayKey,
+            clinic_day_label: dayInfo.label,
+            list_type: clinic.listType,
+            list_type_label: typeInfo.shortLabel,
+            date: dateVal,
+            time_slot: payload.time_slot || '14:00',
+            patient_name: patientName,
+            patient_phone: patientPhone || '—',
+            doctor_name: clinic.doctorName,
+            exam_doctor: isSessions ? (payload.exam_doctor || clinic.doctorName) : clinic.doctorName,
+            supervising_doctor: isSessions ? clinic.doctorName : (payload.supervising_doctor || clinic.doctorName),
+            procedure_name: procName,
+            procedure_notes: `${procName} | ${typeInfo.shortLabel} (${dayInfo.label}) | ID: ${patientId}${payload.notes ? ' | ' + payload.notes : ''}`,
+            amount,
+            payment_type: payLabel.includes('تعاقد') ? 'corporate' : 'cash',
+            payment_method_label: payLabel,
+            patient_paid_amount: paid,
+            remaining_balance: remaining,
+            company_claim_amount: payLabel.includes('تعاقد') ? amount : 0,
+            status: payload.status || 'pending',
+            admin_notes: `قائمة ${typeInfo.shortLabel} - ${dayInfo.label} - ${clinic.clinicTitle} - ID: ${patientId}`,
+            sheet_synced: false,
+            from_google_sheet: false
+        };
+
+        all.unshift(booking);
+        this.saveAllAppointments(all);
+
+        // تسميع مباشر في شيت جوجل (الورقة1)
+        let syncResult = { ok: false };
+        if (typeof SheetsSync !== 'undefined' && typeof SheetsSync.syncCaseToSheet === 'function' && SheetsSync.canCurrentUserWrite()) {
+            syncResult = await SheetsSync.syncCaseToSheet(booking, 'upsert_booking');
+            // حفظ حالة المزامنة المحدثة
+            const updatedAll = this.getAllAppointments();
+            const idx = updatedAll.findIndex(x => x.id === booking.id);
+            if (idx >= 0) {
+                updatedAll[idx].sheet_synced = Boolean(syncResult && syncResult.synced);
+                this.saveAllAppointments(updatedAll);
+            }
+        }
+
+        return { booking, syncResult };
+    },
+
+    async confirmBooking(bookingId) {
+        const all = this.getAllAppointments();
+        const idx = all.findIndex(a => a.id === bookingId);
+        if (idx === -1) return null;
+        all[idx].status = 'confirmed';
+        this.saveAllAppointments(all);
+
+        let syncResult = { ok: false };
+        if (typeof SheetsSync !== 'undefined' && SheetsSync.canCurrentUserWrite()) {
+            syncResult = await SheetsSync.syncCaseToSheet(all[idx], 'upsert_booking');
+            all[idx].sheet_synced = Boolean(syncResult && syncResult.synced);
+            this.saveAllAppointments(all);
+        }
+        return { booking: all[idx], syncResult };
+    },
+
+    async syncClinicRosterToSheet(clinicId, dateFilter = '') {
+        const bookings = this.getBookingsForClinic(clinicId, dateFilter);
+        if (!bookings.length) return { count: 0, synced: 0 };
+        let synced = 0;
+        for (const b of bookings) {
+            if (typeof SheetsSync !== 'undefined' && SheetsSync.canCurrentUserWrite()) {
+                const res = await SheetsSync.syncCaseToSheet(b, 'upsert_booking');
+                if (res && (res.synced || res.queued)) synced++;
+            }
+        }
+        return { count: bookings.length, synced };
+    }
+};
+
+if (typeof window !== 'undefined') {
+    window.ClinicLists = ClinicLists;
+}
