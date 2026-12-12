@@ -13,7 +13,9 @@ const SheetsSync = {
     SPREADSHEET_ID: '1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0',
     SPREADSHEET_URL: 'https://docs.google.com/spreadsheets/d/1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0/edit?usp=sharing',
     SHEET_NAME: 'الورقة1',
+    BOOKINGS_SHEET_NAME: 'حجز المواعيد',
     KPI_SHEET_NAME: 'بيانات_الحسابات',
+    DEFAULT_WEBAPP_URL: '',
     WEBAPP_STORAGE_KEY: 'alwagih_gsheet_webapp_url',
     SYNC_LOG_STORAGE_KEY: 'alwagih_gsheet_sync_log',
     PENDING_QUEUE_KEY: 'alwagih_gsheet_pending_queue',
@@ -51,6 +53,7 @@ const SheetsSync = {
         { label: 'جلسة', defaultPrice: 400, fromSheet: true },
         { label: 'كشف وجلسة', defaultPrice: 600, fromSheet: true },
         { label: 'كشف', defaultPrice: 300, fromSheet: true },
+        { label: 'استشارة', defaultPrice: 250, fromSheet: true },
         { label: 'متابعة وجلسة', defaultPrice: 400, fromSheet: true },
         { label: 'متابعة', defaultPrice: 200, fromSheet: true },
         { label: 'جلسة ليزر بارد (Laser)', defaultPrice: 450, fromSheet: false },
@@ -105,7 +108,12 @@ const SheetsSync = {
     },
 
     getWebAppUrl() {
-        try { return (localStorage.getItem(this.WEBAPP_STORAGE_KEY) || '').trim(); } catch (e) { return ''; }
+        try {
+            const saved = (localStorage.getItem(this.WEBAPP_STORAGE_KEY) || '').trim();
+            return saved || (this.DEFAULT_WEBAPP_URL || '').trim();
+        } catch (e) {
+            return (this.DEFAULT_WEBAPP_URL || '').trim();
+        }
     },
 
     setWebAppUrl(url) {
@@ -264,6 +272,66 @@ const SheetsSync = {
             cases.reverse();
             return limit > 0 ? cases.slice(0, limit) : cases;
         } catch (err) {
+            return [];
+        }
+    },
+
+    /**
+     * 2ب. قراءة المواعيد المحجوزة من صفحة «حجز المواعيد» (B11:M500)
+     */
+    async fetchScheduledBookingsFromSheet() {
+        try {
+            const table = await this._gvizQuery(this.BOOKINGS_SHEET_NAME, 'B11:M500', 1);
+            if (!table || !Array.isArray(table.rows)) return [];
+            const list = [];
+            table.rows.forEach((row, idx) => {
+                const cells = row.c || [];
+                const cellRaw = (i) => (cells[i] && cells[i].v !== undefined && cells[i].v !== null) ? cells[i].v : '';
+                const cellFmt = (i) => (cells[i] && cells[i].f !== undefined && cells[i].f !== null) ? String(cells[i].f) : String(cellRaw(i) || '');
+
+                const patientName = String(cellFmt(3) || '').trim(); // Col E
+                if (!patientName || patientName === 'اسم المريض') return;
+
+                const code = String(cellFmt(0) || `BK-2026-${idx + 1}`).trim();
+                const dateVal = this.normalizeSheetDate(cellRaw(1), cellFmt(1)) || new Date().toISOString().split('T')[0];
+                const timeSlot = String(cellFmt(2) || '12:00').trim();
+                const phone = this.normalizeEgyptPhone(cellFmt(4));
+                const proc = String(cellFmt(5) || 'كشف').trim();
+                const payMethod = String(cellFmt(6) || 'نقدي (كاش)').trim();
+                const examDoc = String(cellFmt(7) || 'د. مؤمن البحيري').trim();
+                const supDoc = String(cellFmt(8) || examDoc).trim();
+                const statusAr = String(cellFmt(9) || 'قيد المراجعة').trim();
+                const notes = String(cellFmt(11) || '').trim();
+                const isCorp = payMethod.includes('شرك') || payMethod.includes('تعاقد');
+
+                list.push({
+                    id: 'gs_bk_' + code + '_' + idx,
+                    booking_code: code,
+                    date: dateVal,
+                    time_slot: timeSlot,
+                    patient_name: patientName,
+                    patient_phone: phone,
+                    doctor_name: examDoc,
+                    exam_doctor: examDoc,
+                    supervising_doctor: supDoc,
+                    procedure_name: proc,
+                    procedure_notes: proc,
+                    amount: proc.includes('كشف وجلسة') ? 600 : (proc.includes('جلس') ? 400 : (proc.includes('استشار') ? 250 : 300)),
+                    payment_type: isCorp ? 'corporate' : 'cash',
+                    payment_method_label: payMethod,
+                    patient_paid_amount: 0,
+                    remaining_balance: 0,
+                    company_claim_amount: 0,
+                    status: this.arabicToStatus(statusAr),
+                    admin_notes: notes,
+                    sheet_synced: true,
+                    from_google_sheet: true,
+                    from_bookings_sheet: true
+                });
+            });
+            list.reverse();
+            return list;
+        } catch (e) {
             return [];
         }
     },
@@ -435,14 +503,20 @@ const SheetsSync = {
      * الدالة الموحدة الشاملة: تسحب كل بيانات العيادة بالكامل من شيت جوجل في نداء متوازٍ واحد
      */
     async fetchAllClinicData() {
-        const [clinicInfo, cases, expenses, analytics] = await Promise.all([
+        const [clinicInfo, cases, scheduledBookings, expenses, analytics] = await Promise.all([
             this.fetchClinicInfoFromSheet(),
             this.fetchCasesFromSheet(1000),
+            this.fetchScheduledBookingsFromSheet(),
             this.fetchExpensesFromSheet(),
             this.fetchAccountingAnalyticsFromSheet()
         ]);
 
-        const procedures = this.extractProceduresFromCases(cases);
+        // دمج مواعيد «حجز المواعيد» غير المرحلة بعد مع حالات «الورقة1» بدون تكرار الكود
+        const existingCodes = new Set(cases.map(c => c.booking_code).filter(Boolean));
+        const pendingScheduled = (scheduledBookings || []).filter(b => !existingCodes.has(b.booking_code));
+        const mergedCases = [...pendingScheduled, ...cases];
+
+        const procedures = this.extractProceduresFromCases(mergedCases);
 
         // دمج المصروفات المحلية غير المزامنة مع مصروفات الشيت
         let localExpenses = [];
@@ -468,7 +542,8 @@ const SheetsSync = {
 
         const bundle = {
             clinicInfo,
-            cases,
+            cases: mergedCases,
+            scheduledBookings,
             expenses: allExpenses,
             procedures,
             kpis: analytics.kpis,
@@ -601,7 +676,11 @@ const SheetsSync = {
 
         return {
             booking_code: bookingCode,
+            patient_id: apt.patient_id || '',
+            patient_age: apt.patient_age || '',
             created_date: apt.date || todayStr,
+            date: apt.date || todayStr,
+            time_slot: apt.time_slot || '12:00',
             patient_name: patientName,
             patient_phone: patientPhone,
             exam_doctor: examDoctor,
@@ -609,9 +688,11 @@ const SheetsSync = {
             session_datetime: `${apt.date || todayStr} ${apt.time_slot || '12:00'}`,
             amount: Number(apt.amount || 0),
             payment_method: payMethod,
+            procedure_name: apt.procedure_name || 'كشف',
             procedure_notes: procParts.length > 0 ? procParts.join(' | ') : 'جلسة',
             status_ar: this.statusToArabic(apt.status),
             last_updated: todayStr,
+            notes: apt.admin_notes || `بواسطة: ${actorName}`,
             admin_notes: apt.admin_notes || `بواسطة: ${actorName}`
         };
     },
@@ -811,44 +892,147 @@ const SheetsSync = {
 
     getAppsScriptTemplate() {
         return `// =========================================================================
-// كود الربط الشامل بين نظام الوجيه الطبي وشيت الحجوزات (phyiso vist)
+// كود الربط المزدوج v4.0 بين نظام الوجيه الطبي وشيت جوجل (phyiso vist)
+// يربط تلقائياً بين:
+// 1. صفحة «حجز المواعيد» (صف 12+، الأعمدة B:M) ← لحجز الكشف والاستشارة والمتابعة والجلسات
+// 2. صفحة «الورقة1» (صف 13+، الأعمدة B:P + المصروفات R:U) ← لتأكيد الحجز وسجل الزيارات
 // الصقه في: الإضافات (Extensions) -> Apps Script ثم Deploy -> Web App (Anyone)
 // =========================================================================
 var SPREADSHEET_ID = '${this.SPREADSHEET_ID}';
-var SHEET_NAME = '${this.SHEET_NAME}';
-var DATA_START_ROW = 13;
+var VISITS_SHEET_NAME = '${this.SHEET_NAME}';
+var BOOKINGS_SHEET_NAME = '${this.BOOKINGS_SHEET_NAME}';
+var VISITS_START_ROW = 13;
+var BOOKINGS_START_ROW = 12;
 
 function jsonResponse(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+function parseDateValue(dateStr) {
+  if (!dateStr) return new Date();
+  var m = String(dateStr).match(/(\\d{4})-(\\d{1,2})-(\\d{1,2})/);
+  return m ? new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)) : new Date();
+}
+
+function normalizeContractLabel(payMethod) {
+  var s = String(payMethod || '').trim();
+  return (s.indexOf('تعاقد') !== -1 || s.indexOf('شرك') !== -1 || s.indexOf('تأمين') !== -1) ? 'شركات (تعاقد)' : 'نقدي (كاش)';
+}
+
+function normalizeBookingStatus(statusAr) {
+  var s = String(statusAr || '').trim();
+  if (s.indexOf('مؤكد') !== -1 || s.indexOf('مكتم') !== -1 || s.indexOf('تم') !== -1) return 'مؤكد';
+  if (s.indexOf('ملغ') !== -1) return 'ملغي';
+  if (s.indexOf('تعديل') !== -1) return 'تم تعديل الموعد';
+  return 'قيد المراجعة';
+}
+
+function upsertIntoBookingsSheet(ss, rec, isConfirmed) {
+  var sheet = ss.getSheetByName(BOOKINGS_SHEET_NAME);
+  if (!sheet) return { ok: false, error: 'الورقة غير موجودة: ' + BOOKINGS_SHEET_NAME };
+  var maxScan = Math.max(sheet.getLastRow(), BOOKINGS_START_ROW + 100);
+  var colB = sheet.getRange(BOOKINGS_START_ROW, 2, maxScan - BOOKINGS_START_ROW + 1, 1).getDisplayValues();
+  var colE = sheet.getRange(BOOKINGS_START_ROW, 5, maxScan - BOOKINGS_START_ROW + 1, 1).getDisplayValues();
+  var targetRow = -1, assignedCode = (rec.booking_code || '').trim();
+  if (assignedCode) {
+    for (var i = 0; i < colB.length; i++) {
+      if ((colB[i][0] || '').trim() === assignedCode) { targetRow = BOOKINGS_START_ROW + i; break; }
+    }
+  }
+  if (targetRow === -1) {
+    for (var j = 0; j < colE.length; j++) {
+      if (!(colE[j][0] || '').trim()) {
+        targetRow = BOOKINGS_START_ROW + j;
+        if ((colB[j][0] || '').trim() && !assignedCode) assignedCode = colB[j][0].trim();
+        break;
+      }
+    }
+  }
+  if (targetRow === -1) targetRow = maxScan + 1;
+  if (!assignedCode) assignedCode = 'BK-2026-' + String(targetRow - BOOKINGS_START_ROW + 1).padStart(3, '0');
+  var timeVal = rec.time_slot || '';
+  if (!timeVal && rec.session_datetime) { var tm = String(rec.session_datetime).match(/(\\d{1,2}:\\d{2})/); if (tm) timeVal = tm[1]; }
+  var notesVal = rec.notes || rec.admin_notes || '';
+  if (rec.patient_id && notesVal.indexOf(rec.patient_id) === -1) notesVal = 'ID: ' + rec.patient_id + (notesVal ? ' | ' + notesVal : '');
+  sheet.getRange(targetRow, 2, 1, 12).setValues([[
+    assignedCode, parseDateValue(rec.created_date || rec.date), timeVal || '12:00',
+    rec.patient_name || '', rec.patient_phone ? ("'" + rec.patient_phone) : '',
+    rec.procedure_name || rec.procedure_notes || 'كشف', normalizeContractLabel(rec.payment_method),
+    rec.exam_doctor || rec.doctor_name || '', rec.supervising_doctor || rec.doctor_name || '',
+    isConfirmed ? 'مؤكد' : normalizeBookingStatus(rec.status_ar),
+    isConfirmed ? 'تم الترحيل للورقة1 ✅' : 'بانتظار التأكيد', notesVal
+  ]]);
+  sheet.getRange(targetRow, 3).setNumberFormat('yyyy-mm-dd');
+  return { ok: true, rowNumber: targetRow, booking_code: assignedCode };
+}
+
+function upsertIntoVisitsSheet(ss, rec, actorName, actorRole) {
+  var sheet = ss.getSheetByName(VISITS_SHEET_NAME);
+  if (!sheet) return { ok: false, error: 'الورقة غير موجودة: ' + VISITS_SHEET_NAME };
+  var todayStr = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+  var lastRow = Math.max(sheet.getLastRow(), VISITS_START_ROW);
+  var colB = sheet.getRange(VISITS_START_ROW, 2, lastRow - VISITS_START_ROW + 1, 1).getDisplayValues();
+  var colD = sheet.getRange(VISITS_START_ROW, 4, lastRow - VISITS_START_ROW + 1, 1).getDisplayValues();
+  var targetRow = -1, assignedCode = (rec.booking_code || '').trim();
+  if (assignedCode) {
+    for (var i = 0; i < colB.length; i++) {
+      if ((colB[i][0] || '').trim() === assignedCode) { targetRow = VISITS_START_ROW + i; break; }
+    }
+  }
+  if (targetRow === -1) {
+    for (var j = 0; j < colD.length; j++) {
+      if (!(colD[j][0] || '').trim()) {
+        targetRow = VISITS_START_ROW + j;
+        if ((colB[j][0] || '').trim() && !assignedCode) assignedCode = colB[j][0].trim();
+        break;
+      }
+    }
+  }
+  if (targetRow === -1) targetRow = lastRow + 1;
+  if (!assignedCode) assignedCode = 'PE-2026-' + String(targetRow - VISITS_START_ROW + 1).padStart(3, '0');
+  sheet.getRange(targetRow, 2, 1, 11).setValues([[
+    assignedCode, parseDateValue(rec.created_date || todayStr), rec.patient_name || '',
+    rec.patient_phone ? ("'" + rec.patient_phone) : '',
+    rec.exam_doctor || rec.doctor_name || '', rec.supervising_doctor || rec.doctor_name || '',
+    rec.session_datetime || (todayStr + ' ' + (rec.time_slot || '12:00')), Number(rec.amount || 0),
+    rec.payment_method || 'كاش', rec.procedure_notes || rec.procedure_name || 'جلسة', rec.status_ar || 'مؤكد'
+  ]]);
+  sheet.getRange(targetRow, 3).setNumberFormat('yyyy-mm-dd');
+  sheet.getRange(targetRow, 14, 1, 3).setValues([[
+    todayStr, rec.admin_notes || ('بواسطة: ' + (actorName || actorRole)), rec.patient_age || ''
+  ]]);
+  return { ok: true, rowNumber: targetRow, booking_code: assignedCode };
+}
+
 function doGet(e) {
   try {
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    var sheet = ss.getSheetByName(SHEET_NAME);
-    var lastRow = sheet.getLastRow();
+    var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'read';
+    if (action === 'ping') {
+      return jsonResponse({ ok: true, version: '4.0', spreadsheetName: ss.getName(), hasVisitsSheet: Boolean(ss.getSheetByName(VISITS_SHEET_NAME)), hasBookingsSheet: Boolean(ss.getSheetByName(BOOKINGS_SHEET_NAME)) });
+    }
+    var sheet = ss.getSheetByName(VISITS_SHEET_NAME);
+    var lastRow = sheet ? sheet.getLastRow() : 0;
     var limit = (e && e.parameter && e.parameter.limit) ? parseInt(e.parameter.limit, 10) : 1000;
     var rows = [];
-    if (lastRow >= DATA_START_ROW) {
-      var range = sheet.getRange(DATA_START_ROW, 2, lastRow - DATA_START_ROW + 1, 14);
-      var displayVals = range.getDisplayValues();
-      var rawVals = range.getValues();
+    if (sheet && lastRow >= VISITS_START_ROW) {
+      var range = sheet.getRange(VISITS_START_ROW, 2, lastRow - VISITS_START_ROW + 1, 15);
+      var displayVals = range.getDisplayValues(), rawVals = range.getValues();
       for (var i = 0; i < displayVals.length; i++) {
-        var r = displayVals[i];
-        var rv = rawVals[i];
+        var r = displayVals[i], rv = rawVals[i];
         if (!(r[2] || '').trim()) continue;
         rows.push({
-          rowNumber: DATA_START_ROW + i, booking_code: r[0], created_date: r[1],
+          rowNumber: VISITS_START_ROW + i, booking_code: r[0], created_date: r[1],
           patient_name: r[2], patient_phone: r[3], exam_doctor: r[4],
           supervising_doctor: r[5], session_datetime: r[6],
           amount_numeric: (typeof rv[7] === 'number' ? rv[7] : null),
           amount_display: r[7], payment_method: r[8], procedure_notes: r[9],
-          status_ar: r[10], last_updated: r[12], admin_notes: r[13]
+          status_ar: r[10], last_updated: r[12], admin_notes: r[13], patient_age: r[14]
         });
       }
     }
     rows.reverse();
-    return jsonResponse({ ok: true, total: rows.length, cases: limit > 0 ? rows.slice(0, limit) : rows });
+    return jsonResponse({ ok: true, version: '4.0', total: rows.length, cases: limit > 0 ? rows.slice(0, limit) : rows });
   } catch (err) {
     return jsonResponse({ ok: false, error: err.message });
   }
@@ -858,11 +1042,10 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    var payload = JSON.parse(e.postData.contents || '{}');
+    var payload = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');
     var actorRole = (payload.actorRole || '').toLowerCase();
     var action = payload.action || 'upsert_booking';
     var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    var sheet = ss.getSheetByName(SHEET_NAME);
     var rec = payload.record || {};
     var todayStr = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
 
@@ -870,17 +1053,13 @@ function doPost(e) {
       if (actorRole !== 'admin' && actorRole !== 'superadmin' && actorRole !== 'accountant') {
         return jsonResponse({ ok: false, error: 'تسجيل المصروفات مسموح لمدير العيادة والمدير المالي فقط' });
       }
-      var maxRows = Math.max(sheet.getLastRow(), DATA_START_ROW);
-      var colS = sheet.getRange(DATA_START_ROW, 19, maxRows - DATA_START_ROW + 1, 1).getDisplayValues();
+      var vSheet = ss.getSheetByName(VISITS_SHEET_NAME);
+      var maxRows = Math.max(vSheet.getLastRow(), VISITS_START_ROW);
+      var colS = vSheet.getRange(VISITS_START_ROW, 19, maxRows - VISITS_START_ROW + 1, 1).getDisplayValues();
       var expRow = -1;
-      for (var k = 0; k < colS.length; k++) {
-        if (!(colS[k][0] || '').trim()) { expRow = DATA_START_ROW + k; break; }
-      }
+      for (var k = 0; k < colS.length; k++) { if (!(colS[k][0] || '').trim()) { expRow = VISITS_START_ROW + k; break; } }
       if (expRow === -1) expRow = maxRows + 1;
-      // الأعمدة R(18)=التاريخ، S(19)=بيان المصروف، T(20)=المبلغ، U(21)=ملاحظات
-      sheet.getRange(expRow, 18, 1, 4).setValues([[
-        rec.date || todayStr, rec.description || '', Number(rec.amount || 0), rec.notes || ''
-      ]]);
+      vSheet.getRange(expRow, 18, 1, 4).setValues([[ rec.date || todayStr, rec.description || '', Number(rec.amount || 0), rec.notes || '' ]]);
       return jsonResponse({ ok: true, rowNumber: expRow });
     }
 
@@ -888,40 +1067,20 @@ function doPost(e) {
       return jsonResponse({ ok: false, error: 'الكتابة مسموحة فقط لمدير العيادة والريسبشن' });
     }
 
-    var lastRow = Math.max(sheet.getLastRow(), DATA_START_ROW);
-    var colB = sheet.getRange(DATA_START_ROW, 2, lastRow - DATA_START_ROW + 1, 1).getDisplayValues();
-    var colD = sheet.getRange(DATA_START_ROW, 4, lastRow - DATA_START_ROW + 1, 1).getDisplayValues();
-
-    var targetRow = -1;
-    var assignedCode = (rec.booking_code || '').trim();
-    if (assignedCode) {
-      for (var i = 0; i < colB.length; i++) {
-        if ((colB[i][0] || '').trim() === assignedCode) { targetRow = DATA_START_ROW + i; break; }
-      }
+    if (action === 'book_appointment') {
+      var isConf = (rec.status_ar || '').indexOf('مؤكد') !== -1 || Boolean(payload.syncBoth);
+      var bRes = upsertIntoBookingsSheet(ss, rec, isConf);
+      if (bRes.booking_code) rec.booking_code = bRes.booking_code;
+      var vRes = isConf ? upsertIntoVisitsSheet(ss, rec, payload.actorName, actorRole) : null;
+      return jsonResponse({ ok: true, action: action, booking_code: rec.booking_code, bookingsSheet: bRes, visitsSheet: vRes });
     }
-    if (targetRow === -1) {
-      for (var j = 0; j < colD.length; j++) {
-        if (!(colD[j][0] || '').trim()) {
-          targetRow = DATA_START_ROW + j;
-          if ((colB[j][0] || '').trim()) assignedCode = colB[j][0].trim();
-          break;
-        }
-      }
-    }
-    if (targetRow === -1) targetRow = lastRow + 1;
-    if (!assignedCode) assignedCode = 'PE-2026-' + String(targetRow - DATA_START_ROW + 1).padStart(3, '0');
 
-    sheet.getRange(targetRow, 2, 1, 11).setValues([[
-      assignedCode, rec.created_date || todayStr, rec.patient_name || '',
-      rec.patient_phone ? ("'" + rec.patient_phone) : '',
-      rec.exam_doctor || '', rec.supervising_doctor || '',
-      rec.session_datetime || todayStr, Number(rec.amount || 0),
-      rec.payment_method || 'كاش', rec.procedure_notes || 'جلسة', rec.status_ar || 'مؤكد'
-    ]]);
-    sheet.getRange(targetRow, 14, 1, 2).setValues([[
-      todayStr, rec.admin_notes || ('بواسطة: ' + (payload.actorName || actorRole))
-    ]]);
-    return jsonResponse({ ok: true, rowNumber: targetRow, booking_code: assignedCode });
+    if (action === 'confirm_booking') rec.status_ar = 'مؤكد';
+    var confirmedFlag = (rec.status_ar || '').indexOf('مؤكد') !== -1 || (rec.status_ar || '').indexOf('تم') !== -1 || action === 'confirm_booking';
+    var bkRes = upsertIntoBookingsSheet(ss, rec, confirmedFlag);
+    if (bkRes.booking_code) rec.booking_code = bkRes.booking_code;
+    var visRes = upsertIntoVisitsSheet(ss, rec, payload.actorName, actorRole);
+    return jsonResponse({ ok: true, action: action, booking_code: rec.booking_code, bookingsSheet: bkRes, visitsSheet: visRes });
   } catch (err) {
     return jsonResponse({ ok: false, error: err.message });
   } finally {
@@ -957,8 +1116,8 @@ function doPost(e) {
                     <div class="flex items-center gap-2.5">
                         <span class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-lg font-black shadow-md">📊</span>
                         <div>
-                            <h3 class="font-black text-slate-900 dark:text-white text-sm sm:text-base">ربط ومزامنة شيت جوجل الشامل (${clinic.name})</h3>
-                            <p class="text-[11px] text-slate-500">الحالات (B12:O2000) • المصروفات (R12:U1000) • الإيرادات اليومية (بيانات_الحسابات)</p>
+                            <h3 class="font-black text-slate-900 dark:text-white text-sm sm:text-base">ربط ومزامنة شيت جوجل المزدوج v4.0 (${clinic.name})</h3>
+                            <p class="text-[11px] text-slate-500">صفحة «حجز المواعيد» (B12:M) + صفحة «الورقة1» تأكيد الحجز (B13:P) + المصروفات (R:U)</p>
                         </div>
                     </div>
                     <button type="button" onclick="document.getElementById('alwagih-gsheet-sync-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
@@ -967,16 +1126,25 @@ function doPost(e) {
                 <div class="p-3.5 rounded-2xl ${isConfigured ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800' : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800'} border flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div class="space-y-0.5">
                         <div class="font-black ${isConfigured ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}">
-                            ${isConfigured ? '✅ الربط المباشر (قراءة + كتابة فورية للحالات والمصروفات) مفعّل!' : '⚡ القراءة الحية لكل بيانات العيادة (628 حالة + مصروفات + إيرادات يومية) تعمل الآن'}
+                            ${isConfigured ? '✅ الربط المباشر مفعّل — يسمّع في «حجز المواعيد» و«الورقة1» تلقائياً!' : '⚠️ مطلوب خطوة تفعيل واحدة (30 ثانية) ليبدأ النظام بالكتابة المباشرة في «حجز المواعيد» و«الورقة1»'}
                         </div>
                         <div class="text-[11px] text-slate-600 dark:text-slate-400">
-                            الكتابة متاحة لـ <strong>مدير العيادة</strong> و <strong>الريسبشن</strong> فقط • سجلات بالطابور: <strong class="font-mono">${pending.length}</strong>
+                            • حجز موعد (كشف/استشارة/جلسة) ← يكتب في <strong>«حجز المواعيد»</strong> • تأكيد الحجز/المحاسبة ← يحدّث <strong>«حجز المواعيد»</strong> ويرحّل إلى <strong>«الورقة1»</strong> • بالطابور: <strong class="font-mono">${pending.length}</strong>
                         </div>
                     </div>
                     <a href="${this.SPREADSHEET_URL}" target="_blank" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
                         🔗 فتح شيت جوجل ↗
                     </a>
                 </div>
+
+                ${!isConfigured ? `
+                <div class="p-3.5 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-[11px] space-y-1 text-slate-700 dark:text-slate-300">
+                    <div class="font-black text-sky-900 dark:text-sky-200">⚡ خطوات تفعيل الكتابة على الشيت في 30 ثانية (مرة واحدة فقط):</div>
+                    <div>1. اضغط زر <strong>«📋 نسخ كود Apps Script v4.0»</strong> بالأسفل.</div>
+                    <div>2. افتح شيت جوجل ← من الأعلى اختر <strong>الإضافات (Extensions) ← Apps Script</strong> ← امسح الكود القديم والصق الكود الجديد ثم اضغط حفظ (Ctrl+S).</div>
+                    <div>3. اضغط <strong>نشر (Deploy) ← نشر جديد (New deployment) ← تطبيق ويب (Web app)</strong> ← اختر <strong>Execute as: Me</strong> و <strong>Who has access: Anyone</strong> ← انسخ الرابط (ينتهي بـ <code>/exec</code>).</div>
+                    <div>4. الصق الرابط بالأسفل واضغط <strong>«💾 حفظ وتفعيل»</strong> ليسمّع كل الحجوزات فوراً!</div>
+                </div>` : ''}
 
                 <div class="space-y-2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                     <label class="block text-xs font-black text-slate-800 dark:text-slate-200">رابط النشر للكتابة المباشرة على الشيت (Google Apps Script Web App URL):</label>
@@ -985,9 +1153,10 @@ function doPost(e) {
                         <button type="button" onclick="SheetsSync._saveUrlFromModal()" class="btn-press px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">💾 حفظ وتفعيل</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 pt-1">
-                        <button type="button" onclick="SheetsSync._copyAppsScript()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold transition">📋 نسخ كود Apps Script المحدث</button>
+                        <button type="button" onclick="SheetsSync._copyAppsScript()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold transition">📋 نسخ كود Apps Script v4.0 (المزدوج)</button>
+                        <button type="button" onclick="SheetsSync._testConnectionFromModal()" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold transition">🔌 اختبار الاتصال المباشر</button>
                         <button type="button" onclick="SheetsSync._flushFromModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">📤 مزامنة الطابور الآن (${pending.length})</button>
-                        <button type="button" onclick="SheetsSync._pullFromModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">🔄 تحديث شامل لكل البيانات من الشيت</button>
+                        <button type="button" onclick="SheetsSync._pullFromModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">🔄 تحديث شامل من الشيت</button>
                     </div>
                 </div>
 
@@ -1015,24 +1184,50 @@ function doPost(e) {
         modal.classList.remove('hidden');
     },
 
-    _saveUrlFromModal() {
+    async _saveUrlFromModal() {
         const input = document.getElementById('gsheet-webapp-url-input');
         if (!input) return;
         const val = input.value.trim();
         if (val && !val.startsWith('https://script.google.com/macros/s/')) {
-            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يجب أن يبدأ الرابط بـ https://script.google.com/macros/s/', 'warning');
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يجب أن يبدأ الرابط بـ https://script.google.com/macros/s/ وينتهي بـ /exec', 'warning');
             return;
         }
         this.setWebAppUrl(val);
-        if (typeof Utils !== 'undefined') Utils.showToast('✅ تم حفظ رابط الكتابة المباشرة على شيت جوجل!', 'success');
+        if (typeof Utils !== 'undefined') Utils.showToast('✅ تم حفظ رابط الكتابة المباشرة! جاري دفع الحجوزات المعلقة للشيت...', 'success');
+        if (val && this.getPendingQueue().length > 0) {
+            await this.flushPendingQueue();
+        }
         this.openSyncModal(this._modalCallback);
+        if (typeof this._modalCallback === 'function') this._modalCallback();
+    },
+
+    async _testConnectionFromModal() {
+        const url = this.getWebAppUrl();
+        if (!url) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ الصق رابط Web App URL أولاً ثم اضغط حفظ وتفعيل', 'warning');
+            return;
+        }
+        try {
+            if (typeof Utils !== 'undefined') Utils.showToast('🔌 جاري اختبار الاتصال بصفحتي «حجز المواعيد» و«الورقة1»...', 'info');
+            const res = await fetch(`${url}?action=ping&_ts=${Date.now()}`);
+            const data = await res.json();
+            if (data && data.ok) {
+                if (typeof Utils !== 'undefined') {
+                    Utils.showToast(`✅ اتصال ناجح (v${data.version || '4.0'})! حجز المواعيد: ${data.hasBookingsSheet ? '✓' : '✕'} | الورقة1: ${data.hasVisitsSheet ? '✓' : '✕'}`, 'success');
+                }
+            } else {
+                if (typeof Utils !== 'undefined') Utils.showToast('⚠️ تم الوصول لكن الكود قديم — انسخ كود v4.0 وأعد النشر (New deployment)', 'warning');
+            }
+        } catch (err) {
+            if (typeof Utils !== 'undefined') Utils.showToast('❌ تعذر التحقق — تأكد أن صلاحية النشر مضبوطة على «Anyone» وأن الرابط ينتهي بـ /exec', 'error');
+        }
     },
 
     _copyAppsScript() {
         const code = this.getAppsScriptTemplate();
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(code).then(() => {
-                if (typeof Utils !== 'undefined') Utils.showToast('📋 تم نسخ كود Apps Script الشامل (حالات + مصروفات)!', 'success');
+                if (typeof Utils !== 'undefined') Utils.showToast('📋 تم نسخ كود Apps Script v4.0 المزدوج (حجز المواعيد + الورقة1)!', 'success');
             });
         }
     },
