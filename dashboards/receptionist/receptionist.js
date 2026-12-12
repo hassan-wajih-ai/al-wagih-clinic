@@ -1,6 +1,6 @@
 /**
- * منطق لوحة تحكم موظف الاستقبال (Receptionist Controller)
- * يدعم: ورديات 8 ساعات، الدفع النقدي، وتعاقدات الشركات مع احتساب نسب الخصم آلياً
+ * منطق لوحة تحكم الاستقبال والريسبشن (Receptionist Controller)
+ * الصلاحيات: الحجز والإجراءات • عمل العيادة • حساب المرضى والإيصالات • الكتابة المباشرة على شيت جوجل (phyiso vist)
  */
 
 const ReceptionistApp = {
@@ -8,21 +8,50 @@ const ReceptionistApp = {
     shiftStartTime: null,
     appointments: [],
     contracts: [],
+    searchQuery: '',
+    statusFilter: 'all',
 
     async init() {
         const authData = await Auth.protectRoute(['receptionist', 'admin', 'superadmin']);
         if (!authData) return;
 
         this.currentStaff = authData.profile;
-        document.getElementById('user-display-name').textContent = this.currentStaff.full_name || 'موظف الاستقبال';
+        const nameEl = document.getElementById('user-display-name');
+        if (nameEl) nameEl.textContent = this.currentStaff.full_name || 'مسؤول الاستقبال';
+
+        // إظهار زر العودة للوحة المدير فقط لو المستخدم هو مدير العيادة
+        const backAdminBtn = document.getElementById('rec-back-admin-btn');
+        if (backAdminBtn && (this.currentStaff.role === 'admin' || this.currentStaff.role === 'superadmin')) {
+            backAdminBtn.classList.remove('hidden');
+        }
+
+        // تعيين تاريخ اليوم افتراضياً في نموذج الحجز
+        const dateInput = document.getElementById('modal-date');
+        if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
 
         this.initShiftTracker();
+        this.updateSheetStatusBadge();
         await this.loadContractsList();
+        this.loadDoctorsList();
+        this.loadProceduresList();
         await this.loadTodayAppointments();
-        await this.loadDoctorsList();
         this.bindEvents();
 
         window.addEventListener('alwagih_language_changed', () => this.renderAppointmentsTable());
+    },
+
+    updateSheetStatusBadge() {
+        const badge = document.getElementById('rec-sheet-status-badge');
+        if (!badge || typeof SheetsSync === 'undefined') return;
+        const isWriteReady = SheetsSync.isWriteEndpointConfigured();
+        const pendingCount = SheetsSync.getPendingQueue().length;
+        if (isWriteReady) {
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
+            badge.textContent = `✅ ربط حي كامل (قراءة + كتابة فورية)${pendingCount > 0 ? ' • معلق: ' + pendingCount : ''}`;
+        } else {
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/30 text-amber-200 border border-amber-400/40';
+            badge.textContent = `⚡ قراءة حية مفعّلة • اضغط «إعداد الكتابة» لتفعيل التسميع التلقائي${pendingCount > 0 ? ' (' + pendingCount + ' بالطابور)' : ''}`;
+        }
     },
 
     initShiftTracker() {
@@ -57,14 +86,14 @@ const ReceptionistApp = {
         try {
             if (typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
                 const { data } = await window.db.from('corporate_contracts').select('*').eq('status', 'active');
-                this.contracts = data || [];
+                this.contracts = data || this.getMockContracts();
             } else {
                 this.contracts = this.getMockContracts();
             }
 
             const select = document.getElementById('modal-contract-select');
             if (select) {
-                select.innerHTML = '<option value="">اختر الشركة أو جهة التعاقد...</option>' + 
+                select.innerHTML = '<option value="">اختر الشركة أو جهة التعاقد...</option>' +
                     this.contracts.map(c => `
                         <option value="${c.id}" data-discount="${c.discount_percentage}">
                             ${c.name} (خصم ${c.discount_percentage}%)
@@ -76,11 +105,84 @@ const ReceptionistApp = {
         }
     },
 
+    loadDoctorsList() {
+        const examSelect = document.getElementById('modal-doctor-select');
+        const supSelect = document.getElementById('modal-supervising-doctor-select');
+
+        const examDocs = (typeof SheetsSync !== 'undefined' && SheetsSync.CLINIC_EXAM_DOCTORS)
+            ? SheetsSync.CLINIC_EXAM_DOCTORS
+            : ['د. مؤمن البحيري', 'د. محمد جمال', 'د. مي فريد', 'د. بسمة عبد المطلب'];
+
+        const supDocs = (typeof SheetsSync !== 'undefined' && SheetsSync.CLINIC_SUPERVISING_DOCTORS)
+            ? SheetsSync.CLINIC_SUPERVISING_DOCTORS
+            : ['د. مؤمن البحيري', 'د. معتز علاء', 'د. أحمد محمد', 'د. مريم مصطفى', 'د. مريم علاء', 'د. منصور السعيد', 'د. عمر عصام', 'د. سلمى الشعراوي'];
+
+        if (examSelect) {
+            examSelect.innerHTML = examDocs.map(d => `<option value="${d}">${d}</option>`).join('');
+        }
+        if (supSelect) {
+            supSelect.innerHTML = supDocs.map(d => `<option value="${d}">${d}</option>`).join('');
+        }
+    },
+
+    loadProceduresList() {
+        const procSelect = document.getElementById('modal-procedure-select');
+        if (!procSelect) return;
+        const procs = (typeof SheetsSync !== 'undefined' && SheetsSync.STANDARD_PROCEDURES)
+            ? SheetsSync.STANDARD_PROCEDURES
+            : [{ label: 'جلسة علاج طبيعي كاملة', defaultPrice: 400 }];
+
+        procSelect.innerHTML = procs.map(p => `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)</option>`).join('');
+    },
+
+    onProcedureSelected() {
+        const procSelect = document.getElementById('modal-procedure-select');
+        const amountInput = document.getElementById('modal-amount');
+        const paidInput = document.getElementById('modal-paid-amount');
+        if (!procSelect || !procSelect.options || procSelect.selectedIndex < 0) return;
+        const opt = procSelect.options[procSelect.selectedIndex];
+        const price = Number(opt.getAttribute('data-price') || 400);
+        if (amountInput) amountInput.value = price;
+        if (paidInput) paidInput.value = price;
+        this._recalcPatientBalance();
+    },
+
+    _recalcPatientBalance() {
+        const payTypeSelect = document.getElementById('modal-payment-type');
+        const amountInput = document.getElementById('modal-amount');
+        const paidInput = document.getElementById('modal-paid-amount');
+        const remInput = document.getElementById('modal-remaining-amount');
+        const contractSelect = document.getElementById('modal-contract-select');
+        const calcDisplay = document.getElementById('modal-calc-preview');
+
+        const baseAmount = Number(amountInput?.value || 0);
+        const isCorp = payTypeSelect?.value === 'corporate';
+
+        if (isCorp && contractSelect && contractSelect.selectedIndex > 0) {
+            const opt = contractSelect.options[contractSelect.selectedIndex];
+            const discRate = Number(opt.getAttribute('data-discount') || 0);
+            const discVal = (baseAmount * discRate) / 100;
+            const companyDue = baseAmount - discVal;
+            if (paidInput) paidInput.value = 0;
+            if (remInput) remInput.value = 0;
+            if (calcDisplay) {
+                calcDisplay.classList.remove('hidden');
+                calcDisplay.innerHTML = `<div class="text-[11px] text-purple-800 dark:text-purple-200 font-bold">خصم التعاقد (${discRate}%): ${discVal} ج.م | المستحق على الشركة: <strong>${companyDue} ج.م</strong></div>`;
+            }
+        } else {
+            if (calcDisplay) calcDisplay.classList.add('hidden');
+            const paidVal = Number(paidInput?.value || 0);
+            const remaining = Math.max(0, baseAmount - paidVal);
+            if (remInput) remInput.value = remaining;
+        }
+    },
+
     getStoredAppointments() {
         const stored = localStorage.getItem('alwagih_appointments');
         if (stored) {
             try {
-                return JSON.parse(stored);
+                const parsed = JSON.parse(stored);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
             } catch (e) {}
         }
         const mock = this.getMockAppointments();
@@ -93,85 +195,167 @@ const ReceptionistApp = {
     },
 
     async loadTodayAppointments() {
-        const todayStr = new Date().toISOString().split('T')[0];
         const tbody = document.getElementById('appointments-table-body');
-        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">جاري تحميل كشوفات اليوم...</td></tr>`;
-
-        try {
-            if (typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
-                const { data, error } = await window.db
-                    .from('appointments')
-                    .select('*, patient:users_profiles!patient_id(full_name, phone), doctor:users_profiles!doctor_id(full_name), corporate_contracts(name, discount_percentage)')
-                    .eq('date', todayStr)
-                    .order('time_slot', { ascending: true });
-
-                if (error) throw error;
-                this.appointments = data && data.length > 0 ? data : this.getStoredAppointments();
-            } else {
-                this.appointments = this.getStoredAppointments();
-            }
-
-            this.renderAppointmentsTable();
-            this.updateShiftSummaryKPIs();
-        } catch (err) {
-            this.appointments = this.getStoredAppointments();
-            this.renderAppointmentsTable();
-            this.updateShiftSummaryKPIs();
+        if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">جاري تحميل الحجوزات وحسابات المرضى...</td></tr>`;
         }
+
+        this.appointments = this.getStoredAppointments();
+        this.renderAppointmentsTable();
+        this.updateShiftSummaryKPIs();
+
+        // محاولة جلب أحدث الحالات الحقيقية من شيت جوجل بصمت في الخلفية
+        if (typeof SheetsSync !== 'undefined' && !localStorage.getItem('alwagih_gsheet_initial_pulled')) {
+            try {
+                const sheetCases = await SheetsSync.fetchCasesFromSheet(40);
+                if (sheetCases && sheetCases.length > 0) {
+                    const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.id.startsWith('10'));
+                    this.appointments = [...localUnsynced, ...sheetCases];
+                    this.saveStoredAppointments();
+                    localStorage.setItem('alwagih_gsheet_initial_pulled', 'true');
+                    this.renderAppointmentsTable();
+                    this.updateShiftSummaryKPIs();
+                }
+            } catch (e) {}
+        }
+    },
+
+    async pullFromGoogleSheet() {
+        if (typeof SheetsSync === 'undefined') return;
+        Utils.showToast('🔄 جاري سحب أحدث الحالات الحقيقية من شيت جوجل (phyiso vist — الورقة1)...', 'info');
+        const sheetCases = await SheetsSync.fetchCasesFromSheet(80);
+        if (sheetCases && sheetCases.length > 0) {
+            const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced);
+            this.appointments = [...localUnsynced, ...sheetCases];
+            this.saveStoredAppointments();
+            this.renderAppointmentsTable();
+            this.updateShiftSummaryKPIs();
+            this.updateSheetStatusBadge();
+            Utils.showToast(`✅ تم سحب ${sheetCases.length} حالة مباشرة من شيت جوجل!`, 'success');
+        } else {
+            Utils.showToast('تعذر سحب الحالات حالياً — تأكد من الاتصال بالإنترنت', 'warning');
+        }
+    },
+
+    openGoogleSheetSettings() {
+        if (typeof SheetsSync === 'undefined') return;
+        SheetsSync.openSyncModal((updatedList) => {
+            if (Array.isArray(updatedList)) {
+                this.appointments = updatedList;
+            }
+            this.renderAppointmentsTable();
+            this.updateShiftSummaryKPIs();
+            this.updateSheetStatusBadge();
+        });
+    },
+
+    onSearchChanged() {
+        this.searchQuery = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+        this.statusFilter = document.getElementById('rec-filter-select')?.value || 'all';
+        this.renderAppointmentsTable();
+    },
+
+    getFilteredAppointments() {
+        return (this.appointments || []).filter(apt => {
+            const q = this.searchQuery;
+            if (q) {
+                const hay = [
+                    apt.booking_code,
+                    apt.patient?.full_name || apt.patient_name,
+                    apt.patient?.phone || apt.patient_phone,
+                    apt.exam_doctor || apt.doctor_name,
+                    apt.supervising_doctor,
+                    apt.procedure_name,
+                    apt.procedure_notes
+                ].join(' ').toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            if (this.statusFilter === 'balance_due') {
+                return Number(apt.remaining_balance || 0) > 0 && apt.status !== 'cancelled';
+            }
+            if (this.statusFilter !== 'all') {
+                return apt.status === this.statusFilter;
+            }
+            return true;
+        });
     },
 
     renderAppointmentsTable() {
         const tbody = document.getElementById('appointments-table-body');
-        if (!this.appointments || this.appointments.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">لا توجد حجوزات مسجلة لليوم حتى الآن.</td></tr>`;
+        if (!tbody) return;
+
+        const filtered = this.getFilteredAppointments();
+        const countBadge = document.getElementById('rec-visible-count-badge');
+        if (countBadge) countBadge.textContent = `${filtered.length} حالة`;
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">لا توجد حالات مطابقة للبحث حالياً.</td></tr>`;
             return;
         }
 
-        tbody.innerHTML = this.appointments.map((apt, index) => {
+        tbody.innerHTML = filtered.map((apt, index) => {
             const patientName = apt.patient ? apt.patient.full_name : (apt.patient_name || 'مريض غير محدد');
             const patientPhone = apt.patient ? apt.patient.phone : (apt.patient_phone || '—');
-            const doctorName = apt.doctor ? apt.doctor.full_name : (apt.doctor_name || 'د. المناوب');
+            const examDoctor = apt.exam_doctor || (apt.doctor ? apt.doctor.full_name : (apt.doctor_name || 'د. مؤمن البحيري'));
+            const supDoctor = apt.supervising_doctor || examDoctor;
+            const code = apt.booking_code || `#${index + 101}`;
+            const procedure = apt.procedure_name || apt.procedure_notes || 'جلسة علاج طبيعي';
+            const remaining = Number(apt.remaining_balance || 0);
+            const paid = apt.patient_paid_amount !== undefined ? Number(apt.patient_paid_amount) : (apt.payment_type === 'corporate' ? 0 : Number(apt.amount || 0));
 
             const isCorp = apt.payment_type === 'corporate';
-            const payBadge = isCorp 
-                ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">🏢 ${apt.contract_name || 'تعاقد'} (-${apt.discount_percentage || 0}%)</span>`
-                : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">💵 نقدي</span>`;
+            const payBadge = isCorp
+                ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">🏢 ${apt.contract_name || 'تعاقد'}</span>`
+                : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">💵 ${apt.payment_method_label || 'كاش'}</span>`;
+
+            const syncBadge = apt.sheet_synced
+                ? `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✅ مسمّع بالشيت</span>`
+                : `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">⏳ بانتظار المزامنة</span>`;
 
             return `
-                <tr class="hover:bg-slate-50 transition border-b border-slate-100 text-xs">
-                    <td class="py-3 px-4 font-mono font-bold text-slate-700">#${index + 101}</td>
-                    <td class="py-3 px-4">
-                        <div class="font-bold text-slate-900">${patientName}</div>
-                        <div class="text-[11px] text-slate-400">${patientPhone}</div>
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition border-b border-slate-100 dark:border-slate-800 text-xs">
+                    <td class="py-3 px-3">
+                        <div class="font-mono font-black text-sky-700 dark:text-sky-400">${code}</div>
+                        ${syncBadge}
                     </td>
-                    <td class="py-3 px-4 text-slate-700">${doctorName}</td>
-                    <td class="py-3 px-4 font-mono text-slate-800">${Utils.formatTime(apt.time_slot)}</td>
-                    <td class="py-3 px-4">
-                        <div class="font-bold text-slate-900">${Utils.formatCurrency(apt.amount)}</div>
-                        <div class="mt-0.5">${payBadge}</div>
+                    <td class="py-3 px-3">
+                        <div class="font-bold text-slate-900 dark:text-white">${patientName}</div>
+                        <div class="text-[11px] text-slate-400 font-mono">${patientPhone}</div>
                     </td>
-                    <td class="py-3 px-4">${Utils.renderStatusBadge(apt.status)}</td>
-                    <td class="py-3 px-4 text-center">
-                        <div class="flex items-center justify-center gap-1.5 flex-wrap">
-                            <button onclick="ReceptionistApp.sendWhatsAppConfirmation('${apt.id}')" title="إرسال تأكيد الحجز بالواتساب" class="btn-press px-2 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 transition inline-flex items-center gap-1">
-                                💬 واتساب
-                            </button>
+                    <td class="py-3 px-3">
+                        <div class="font-bold text-slate-800 dark:text-slate-200 text-[11px]">كشف: ${examDoctor}</div>
+                        <div class="text-[10px] text-slate-500">مشرف: ${supDoctor}</div>
+                    </td>
+                    <td class="py-3 px-3 max-w-[180px]">
+                        <div class="font-semibold text-slate-800 dark:text-slate-200 truncate" title="${procedure}">${procedure}</div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                        <div>${apt.date || new Date().toISOString().split('T')[0]}</div>
+                        <div class="text-slate-400">${Utils.formatTime(apt.time_slot)}</div>
+                    </td>
+                    <td class="py-3 px-3">
+                        <div class="font-black text-slate-900 dark:text-white font-mono">${Utils.formatCurrency(apt.amount)}</div>
+                        <div class="mt-0.5 flex flex-wrap items-center gap-1">${payBadge}</div>
+                        ${!isCorp ? `<div class="text-[10px] mt-0.5 font-mono ${remaining > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600'}">مدفوع: ${paid} ${remaining > 0 ? '| متبقي: ' + remaining + ' ج.م' : '✓ خالص'}</div>` : ''}
+                    </td>
+                    <td class="py-3 px-3">${Utils.renderStatusBadge(apt.status)}</td>
+                    <td class="py-3 px-3 text-center">
+                        <div class="flex items-center justify-center gap-1 flex-wrap">
+                            <button onclick="ReceptionistApp.sendWhatsAppConfirmation('${apt.id}')" title="إرسال واتساب يدوي" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">💬 واتساب</button>
+                            ${remaining > 0 && apt.status !== 'cancelled' ? `
+                                <button onclick="ReceptionistApp.settlePatientBalance('${apt.id}')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 transition">💰 سداد المتبقي</button>
+                            ` : ''}
                             ${apt.status === 'pending' ? `
-                                <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'confirmed')" class="btn-press px-2.5 py-1 text-[11px] font-bold rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition">
-                                    تأكيد
-                                </button>
+                                <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'confirmed')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition">تأكيد</button>
                             ` : ''}
                             ${apt.status === 'confirmed' ? `
-                                <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'completed')" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
-                                    إتمام
-                                </button>
+                                <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'completed')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">إتمام</button>
                             ` : ''}
-                            <button onclick="ReceptionistApp.printReceipt('${apt.id}')" title="طباعة إيصال كشف" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">
-                                🖨️ إيصال
-                            </button>
-                            <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'cancelled')" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
-                                إلغاء
-                            </button>
+                            <button onclick="ReceptionistApp.syncSingleRow('${apt.id}')" title="تسميع الحالة في شيت جوجل" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">📤 شيت</button>
+                            <button onclick="ReceptionistApp.printReceipt('${apt.id}')" title="طباعة إيصال وحساب المريض" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">🖨️ إيصال</button>
+                            ${apt.status !== 'cancelled' ? `
+                                <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'cancelled')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">إلغاء</button>
+                            ` : ''}
                         </div>
                     </td>
                 </tr>
@@ -179,10 +363,139 @@ const ReceptionistApp = {
         }).join('');
     },
 
+    async settlePatientBalance(apptId) {
+        const apt = this.appointments.find(a => a.id === apptId);
+        if (!apt) return;
+        const rem = Number(apt.remaining_balance || 0);
+        if (rem <= 0) return;
+
+        apt.patient_paid_amount = Number(apt.amount || 0);
+        apt.remaining_balance = 0;
+        apt.admin_notes = `تم تحصيل المتبقي (${rem} ج.م) بواسطة ${this.currentStaff?.full_name || 'الاستقبال'}`;
+        this.saveStoredAppointments();
+
+        if (typeof SheetsSync !== 'undefined') {
+            await SheetsSync.syncCaseToSheet(apt, 'upsert_booking');
+            this.saveStoredAppointments();
+            this.updateSheetStatusBadge();
+        }
+
+        Utils.showToast(`✅ تم سداد المتبقي (${Utils.formatCurrency(rem)}) وتحديث حساب المريض وشيت جوجل!`, 'success');
+        this.renderAppointmentsTable();
+        this.updateShiftSummaryKPIs();
+    },
+
+    async syncSingleRow(apptId) {
+        const apt = this.appointments.find(a => a.id === apptId);
+        if (!apt || typeof SheetsSync === 'undefined') return;
+        const res = await SheetsSync.syncCaseToSheet(apt, 'upsert_booking');
+        this.saveStoredAppointments();
+        this.renderAppointmentsTable();
+        this.updateSheetStatusBadge();
+        if (res.synced) {
+            Utils.showToast(`✅ تم تسميع الحالة (${apt.booking_code}) في شيت جوجل بنجاح!`, 'success');
+        } else if (res.queued) {
+            Utils.showToast(`⏳ تم تجهيز الحالة (${apt.booking_code}) — افتح «مزامنة وإعداد الكتابة» لإدخال رابط النشر`, 'warning');
+        }
+    },
+
     printReceipt(apptId) {
         const apt = this.appointments.find(a => a.id === apptId);
-        if (apt && window.Reports) {
-            Reports.printAppointmentReceipt(apt);
+        if (!apt) return;
+        const patientName = apt.patient ? apt.patient.full_name : apt.patient_name;
+        const paid = apt.patient_paid_amount !== undefined ? Number(apt.patient_paid_amount) : Number(apt.amount || 0);
+        const rem = Number(apt.remaining_balance || 0);
+        const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+
+        const html = `
+        <div dir="rtl" style="max-width: 420px; margin: 0 auto; padding: 20px; background: white; color: #0f172a; border: 2px solid #0d9488; border-radius: 14px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; font-size: 12px;">
+            <div style="text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 12px; margin-bottom: 12px;">
+                <img src="../../assets/logo-mark.svg" style="width: 48px; height: 48px; margin: 0 auto 6px; border-radius: 10px;" alt="شعار الوجيه">
+                <h2 style="margin: 0; font-size: 16px; color: #0f766e;">مركز الوجيه / فيزيو إكسبيرت التخصصي</h2>
+                <div style="font-size: 11px; color: #64748b;">إيصال حجز وحساب مريض رسمي</div>
+                <div style="font-family: monospace; font-weight: bold; margin-top: 4px; color: #0369a1;">كود الحجز: ${apt.booking_code || apt.id}</div>
+            </div>
+            <div style="line-height: 1.9;">
+                <div><strong>التاريخ:</strong> ${dateStr} | <strong>الموعد:</strong> ${Utils.formatTime(apt.time_slot)}</div>
+                <div><strong>اسم المريض:</strong> ${patientName}</div>
+                <div><strong>الهاتف:</strong> ${apt.patient_phone || '—'}</div>
+                <div><strong>طبيب الكشف:</strong> ${apt.exam_doctor || apt.doctor_name || '—'}</div>
+                <div><strong>الطبيب المشرف:</strong> ${apt.supervising_doctor || '—'}</div>
+                <div><strong>الإجراء / الجلسة:</strong> ${apt.procedure_name || apt.procedure_notes || 'جلسة'}</div>
+                <div><strong>طريقة الدفع:</strong> ${apt.payment_type === 'corporate' ? ('تعاقد - ' + (apt.contract_name || '')) : (apt.payment_method_label || 'كاش')}</div>
+            </div>
+            <div style="margin-top: 12px; padding: 10px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; font-family: monospace;">
+                <div style="display: flex; justify-content: space-between;"><span>إجمالي قيمة الإجراء:</span><strong>${Utils.formatCurrency(apt.amount)}</strong></div>
+                <div style="display: flex; justify-content: space-between; color: #047857;"><span>المدفوع فعلياً:</span><strong>${Utils.formatCurrency(paid)}</strong></div>
+                <div style="display: flex; justify-content: space-between; color: ${rem > 0 ? '#be123c' : '#475569'};"><span>المتبقي على المريض:</span><strong>${Utils.formatCurrency(rem)}</strong></div>
+            </div>
+            <div style="text-align: center; margin-top: 14px; font-size: 10px; color: #64748b;">
+                أصدر بواسطة: ${this.currentStaff?.full_name || 'الاستقبال'} • نتمنى لكم دوام الصحة والعافية
+            </div>
+        </div>`;
+
+        const area = document.getElementById('rec-print-area');
+        if (area) {
+            area.innerHTML = html;
+            window.print();
+        }
+    },
+
+    printDailySchedule() {
+        const list = this.getFilteredAppointments();
+        const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+        const totalAmt = list.filter(a => a.status !== 'cancelled').reduce((s, a) => s + Number(a.amount || 0), 0);
+        const totalPaid = list.filter(a => a.status !== 'cancelled').reduce((s, a) => s + Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0), 0);
+
+        const html = `
+        <div dir="rtl" style="padding: 20px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; color: #0f172a;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <img src="../../assets/logo-mark.svg" style="width: 48px; height: 48px; border-radius: 10px;">
+                    <div>
+                        <h2 style="margin: 0; font-size: 18px; color: #0f766e;">كشف الحجوزات والإجراءات وحسابات المرضى</h2>
+                        <div style="font-size: 11px; color: #64748b;">مجمع الوجيه الطبي • التاريخ: ${dateStr}</div>
+                    </div>
+                </div>
+                <div style="text-align: left; font-size: 11px;">
+                    <div>عدد الحالات: <strong>${list.length}</strong></div>
+                    <div>إجمالي القيمة: <strong>${Utils.formatCurrency(totalAmt)}</strong></div>
+                    <div>المحصل الفعلي: <strong>${Utils.formatCurrency(totalPaid)}</strong></div>
+                </div>
+            </div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                <thead>
+                    <tr style="background: #f1f5f9;">
+                        <th style="border: 1px solid #cbd5e1; padding: 6px;">الكود</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px;">المريض</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px;">الهاتف</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px;">طبيب الكشف / المشرف</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px;">الإجراء</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px;">القيمة</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px;">المدفوع</th>
+                        <th style="border: 1px solid #cbd5e1; padding: 6px;">المتبقي</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${list.map(a => `
+                        <tr>
+                            <td style="border: 1px solid #cbd5e1; padding: 5px; font-family: monospace;">${a.booking_code || a.id}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 5px; font-weight: bold;">${a.patient_name || a.patient?.full_name || ''}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 5px; font-family: monospace;">${a.patient_phone || ''}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 5px;">${a.exam_doctor || a.doctor_name || ''} / ${a.supervising_doctor || ''}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 5px;">${a.procedure_name || a.procedure_notes || 'جلسة'}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 5px; font-family: monospace;">${a.amount || 0}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 5px; font-family: monospace;">${a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 5px; font-family: monospace;">${a.remaining_balance || 0}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>`;
+        const area = document.getElementById('rec-print-area');
+        if (area) {
+            area.innerHTML = html;
+            window.print();
         }
     },
 
@@ -192,12 +505,18 @@ const ReceptionistApp = {
                 await window.db.from('appointments').update({ status: newStatus }).eq('id', apptId);
             }
             const item = this.appointments.find(a => a.id === apptId);
-            if (item) item.status = newStatus;
+            if (item) {
+                item.status = newStatus;
+                if (typeof SheetsSync !== 'undefined') {
+                    await SheetsSync.syncCaseToSheet(item, 'upsert_booking');
+                }
+            }
             this.saveStoredAppointments();
 
-            Utils.showToast(`تم تحديث حالة الكشف إلى: ${newStatus}`, 'success');
+            Utils.showToast(`تم تحديث حالة الحجز وتسميعها في الشيت`, 'success');
             this.renderAppointmentsTable();
             this.updateShiftSummaryKPIs();
+            this.updateSheetStatusBadge();
         } catch (err) {
             Utils.showToast('تعذر تحديث الحالة: ' + err.message, 'error');
         }
@@ -205,21 +524,27 @@ const ReceptionistApp = {
 
     updateShiftSummaryKPIs() {
         const totalAppointments = this.appointments.length;
+        const activeNonCancelled = this.appointments.filter(a => a.status !== 'cancelled');
         const confirmedOrCompleted = this.appointments.filter(a => a.status === 'confirmed' || a.status === 'completed');
-        
-        const cashRevenue = confirmedOrCompleted
+
+        const cashRevenue = activeNonCancelled
             .filter(a => a.payment_type !== 'corporate')
-            .reduce((sum, a) => sum + Number(a.amount || 0), 0);
-            
-        const corporateClaims = confirmedOrCompleted
+            .reduce((sum, a) => sum + Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0), 0);
+
+        const totalRemaining = activeNonCancelled
+            .reduce((sum, a) => sum + Number(a.remaining_balance || 0), 0);
+
+        const corporateClaims = activeNonCancelled
             .filter(a => a.payment_type === 'corporate')
             .reduce((sum, a) => sum + Number(a.company_claim_amount || a.amount || 0), 0);
 
         const revEl = document.getElementById('shift-revenue-display');
+        const remEl = document.getElementById('shift-remaining-display');
         const corpEl = document.getElementById('shift-corporate-display');
         const countEl = document.getElementById('shift-count-display');
 
         if (revEl) revEl.textContent = Utils.formatCurrency(cashRevenue);
+        if (remEl) remEl.textContent = Utils.formatCurrency(totalRemaining);
         if (corpEl) corpEl.textContent = Utils.formatCurrency(corporateClaims);
         if (countEl) countEl.textContent = `${confirmedOrCompleted.length} / ${totalAppointments}`;
     },
@@ -229,11 +554,12 @@ const ReceptionistApp = {
         if (!modal) return;
 
         const totalCases = this.appointments.length;
+        const activeNonCancelled = this.appointments.filter(a => a.status !== 'cancelled');
         const confirmedOrCompleted = this.appointments.filter(a => a.status === 'confirmed' || a.status === 'completed');
-        const cashRevenue = confirmedOrCompleted
+        const cashRevenue = activeNonCancelled
             .filter(a => a.payment_type !== 'corporate')
-            .reduce((sum, a) => sum + Number(a.amount || 0), 0);
-        const corpClaims = confirmedOrCompleted
+            .reduce((sum, a) => sum + Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0), 0);
+        const corpClaims = activeNonCancelled
             .filter(a => a.payment_type === 'corporate')
             .reduce((sum, a) => sum + Number(a.company_claim_amount || a.amount || 0), 0);
         const cancelledCount = this.appointments.filter(a => a.status === 'cancelled').length;
@@ -250,20 +576,10 @@ const ReceptionistApp = {
     exportShiftExcel() {
         if (!window.Reports) return;
         const shiftInfo = {
-            clinicName: 'عيادات الشفاء التخصصية',
-            staffName: this.currentStaff ? this.currentStaff.full_name : 'موظف الاستقبال'
+            clinicName: 'مركز الوجيه / فيزيو إكسبيرت التخصصي',
+            staffName: this.currentStaff ? this.currentStaff.full_name : 'مسؤول الاستقبال'
         };
         Reports.exportShiftToExcel(shiftInfo, this.appointments);
-    },
-
-    async loadDoctorsList() {
-        const select = document.getElementById('modal-doctor-select');
-        if (!select) return;
-        select.innerHTML = `
-            <option value="doc1">د. أحمد الشناوي (استشاري باطنة)</option>
-            <option value="doc2">د. سارة محمود (أخصائي أطفال)</option>
-            <option value="doc3">د. كريم عبد العزيز (استشاري عظام)</option>
-        `;
     },
 
     bindEvents() {
@@ -271,102 +587,124 @@ const ReceptionistApp = {
         const closeBtn = document.getElementById('btn-close-booking-modal');
         const modal = document.getElementById('booking-modal');
 
-        if (openBtn && modal) openBtn.onclick = () => modal.classList.remove('hidden');
+        if (openBtn && modal) {
+            openBtn.onclick = () => {
+                const dateEl = document.getElementById('modal-date');
+                if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().split('T')[0];
+                this._recalcPatientBalance();
+                modal.classList.remove('hidden');
+            };
+        }
         if (closeBtn && modal) closeBtn.onclick = () => modal.classList.add('hidden');
 
-        // التبديل بين الدفع النقدي والتعاقد في المودال
         const payTypeSelect = document.getElementById('modal-payment-type');
         const corpContainer = document.getElementById('modal-corporate-container');
         const amountInput = document.getElementById('modal-amount');
+        const paidInput = document.getElementById('modal-paid-amount');
         const contractSelect = document.getElementById('modal-contract-select');
-        const calcDisplay = document.getElementById('modal-calc-preview');
-
-        const updateCalculations = () => {
-            const isCorp = payTypeSelect.value === 'corporate';
-            const baseAmount = Number(amountInput.value || 200);
-
-            if (isCorp && contractSelect.selectedIndex > 0) {
-                const opt = contractSelect.options[contractSelect.selectedIndex];
-                const discRate = Number(opt.getAttribute('data-discount') || 0);
-                const discVal = (baseAmount * discRate) / 100;
-                const companyDue = baseAmount - discVal;
-
-                calcDisplay.classList.remove('hidden');
-                calcDisplay.innerHTML = `
-                    <div class="text-[11px] text-purple-800 font-semibold">
-                        خصم التعاقد (${discRate}%): ${discVal} ج.م | المستحق على الشركة للتحصيل: <span class="font-bold">${companyDue} ج.م</span>
-                    </div>
-                `;
-            } else {
-                calcDisplay.classList.add('hidden');
-            }
-        };
 
         if (payTypeSelect && corpContainer) {
             payTypeSelect.onchange = () => {
-                if (payTypeSelect.value === 'corporate') {
-                    corpContainer.classList.remove('hidden');
-                } else {
-                    corpContainer.classList.add('hidden');
-                }
-                updateCalculations();
+                corpContainer.classList.toggle('hidden', payTypeSelect.value !== 'corporate');
+                this._recalcPatientBalance();
             };
         }
+        if (contractSelect) contractSelect.onchange = () => this._recalcPatientBalance();
+        if (amountInput) {
+            amountInput.oninput = () => {
+                if (paidInput && payTypeSelect?.value !== 'corporate') paidInput.value = amountInput.value;
+                this._recalcPatientBalance();
+            };
+        }
+        if (paidInput) paidInput.oninput = () => this._recalcPatientBalance();
 
-        if (contractSelect) contractSelect.onchange = updateCalculations;
-        if (amountInput) amountInput.oninput = updateCalculations;
-
-        // نموذج إضافة حجز
         const form = document.getElementById('new-appointment-form');
         if (form) {
             form.onsubmit = async (e) => {
                 e.preventDefault();
                 const name = document.getElementById('modal-patient-name').value.trim();
                 const phone = document.getElementById('modal-patient-phone').value.trim();
-                const amount = parseFloat(document.getElementById('modal-amount').value || 200);
+                const age = document.getElementById('modal-patient-age')?.value?.trim() || '';
+                const dateVal = document.getElementById('modal-date')?.value || new Date().toISOString().split('T')[0];
                 const time = document.getElementById('modal-time').value || '14:00';
-                const payType = payTypeSelect.value;
+                const examDoctor = document.getElementById('modal-doctor-select')?.value || 'د. مؤمن البحيري';
+                const supDoctor = document.getElementById('modal-supervising-doctor-select')?.value || examDoctor;
+                const procName = document.getElementById('modal-procedure-select')?.value || 'جلسة علاج طبيعي';
+                const procNotes = document.getElementById('modal-procedure-notes')?.value?.trim() || '';
+                const amount = parseFloat(document.getElementById('modal-amount').value || 0);
+                const payType = payTypeSelect ? payTypeSelect.value : 'cash';
 
+                const payLabelMap = { cash: 'كاش', vodafone: 'فودافون كاش / إنستاباي', visa: 'فيزا', corporate: 'تعاقد' };
                 let contractName = null;
                 let discRate = 0;
                 let discAmount = 0;
                 let companyClaim = 0;
-                let patientPaid = amount;
+                let patientPaid = parseFloat(paidInput?.value || amount);
+                let remainingBalance = Math.max(0, amount - patientPaid);
 
-                if (payType === 'corporate' && contractSelect.selectedIndex > 0) {
+                if (payType === 'corporate' && contractSelect && contractSelect.selectedIndex > 0) {
                     const opt = contractSelect.options[contractSelect.selectedIndex];
                     contractName = opt.text.split('(')[0].trim();
                     discRate = Number(opt.getAttribute('data-discount') || 0);
                     discAmount = (amount * discRate) / 100;
                     companyClaim = amount - discAmount;
-                    patientPaid = 0; // مسدد من الشركة أو حسب التعاقد
+                    patientPaid = 0;
+                    remainingBalance = 0;
                 }
+
+                const nextNum = 631 + this.appointments.filter(a => !a.from_google_sheet).length;
+                const bookingCode = 'PE-2026-' + String(nextNum).padStart(3, '0');
 
                 const newApt = {
                     id: 'apt_' + Date.now(),
+                    booking_code: bookingCode,
+                    date: dateVal,
                     patient_name: name,
                     patient_phone: phone,
-                    doctor_name: document.getElementById('modal-doctor-select').selectedOptions[0].text,
+                    patient_age: age,
+                    doctor_name: examDoctor,
+                    exam_doctor: examDoctor,
+                    supervising_doctor: supDoctor,
+                    procedure_name: procName,
+                    procedure_notes: procNotes ? `${procName} | ${procNotes}` : procName,
                     time_slot: time,
                     amount,
-                    payment_type: payType,
+                    payment_type: payType === 'corporate' ? 'corporate' : 'cash',
+                    payment_method_label: payLabelMap[payType] || 'كاش',
                     contract_name: contractName,
                     discount_percentage: discRate,
                     discount_amount: discAmount,
                     patient_paid_amount: patientPaid,
+                    remaining_balance: remainingBalance,
                     company_claim_amount: companyClaim,
-                    status: 'pending'
+                    status: 'confirmed',
+                    sheet_synced: false
                 };
 
                 this.appointments.unshift(newApt);
                 this.saveStoredAppointments();
-                Utils.showToast('تم تسجيل الحجز بنجاح. يمكنك إرسال رسالة الواتساب للمريض بالضغط على زر الواتساب في الجدول عند الحاجة', 'success');
+
+                // تسميع فوري للحالة والإجراء في شيت جوجل
+                if (typeof SheetsSync !== 'undefined') {
+                    const syncRes = await SheetsSync.syncCaseToSheet(newApt, 'upsert_booking');
+                    this.saveStoredAppointments();
+                    if (syncRes.synced) {
+                        Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) وتسميعها مباشرة في شيت جوجل!`, 'success');
+                    } else {
+                        Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) وإضافتها لقائمة المزامنة مع شيت جوجل`, 'success');
+                    }
+                } else {
+                    Utils.showToast('تم تسجيل الحجز بنجاح', 'success');
+                }
+
                 modal.classList.add('hidden');
                 form.reset();
-                corpContainer.classList.add('hidden');
-                calcDisplay.classList.add('hidden');
+                const dateReset = document.getElementById('modal-date');
+                if (dateReset) dateReset.value = new Date().toISOString().split('T')[0];
+                if (corpContainer) corpContainer.classList.add('hidden');
                 this.renderAppointmentsTable();
                 this.updateShiftSummaryKPIs();
+                this.updateSheetStatusBadge();
             };
         }
     },
@@ -388,10 +726,11 @@ const ReceptionistApp = {
     },
 
     getMockAppointments() {
+        const today = new Date().toISOString().split('T')[0];
         return [
-            { id: '101', patient_name: 'محمد إبراهيم علي', patient_phone: '01012345678', doctor_name: 'د. أحمد الشناوي', time_slot: '09:30', amount: 200, payment_type: 'cash', patient_paid_amount: 200, company_claim_amount: 0, status: 'completed' },
-            { id: '102', patient_name: 'فاطمة حسني محمود', patient_phone: '01123456789', doctor_name: 'د. سارة محمود', time_slot: '10:15', amount: 250, payment_type: 'corporate', contract_name: 'شركة مصر للتأمين', discount_percentage: 20, patient_paid_amount: 0, company_claim_amount: 200, status: 'confirmed' },
-            { id: '103', patient_name: 'محمود عبد الرازق', patient_phone: '01234567890', doctor_name: 'د. أحمد الشناوي', time_slot: '11:00', amount: 200, payment_type: 'corporate', contract_name: 'نقابة المهندسين', discount_percentage: 25, patient_paid_amount: 0, company_claim_amount: 150, status: 'pending' }
+            { id: '101', booking_code: 'PE-2026-628', date: today, patient_name: 'ساميه ابراهيم سلامه', patient_phone: '01099198491', doctor_name: 'د. مؤمن البحيري', exam_doctor: 'د. مؤمن البحيري', supervising_doctor: 'د. مريم علاء', procedure_name: 'جلسة علاج طبيعي كاملة', procedure_notes: 'جلسة علاج طبيعي كاملة', time_slot: '10:30', amount: 400, payment_type: 'cash', payment_method_label: 'كاش', patient_paid_amount: 400, remaining_balance: 0, company_claim_amount: 0, status: 'confirmed', sheet_synced: true },
+            { id: '102', booking_code: 'PE-2026-629', date: today, patient_name: 'عمار هاني صلاح', patient_phone: '01111387559', doctor_name: 'د. مؤمن البحيري', exam_doctor: 'د. مؤمن البحيري', supervising_doctor: 'د. أحمد محمد', procedure_name: 'جلسة تنبيه كهربائي وألتراساوند', procedure_notes: 'جلسة تنبيه كهربائي وألتراساوند', time_slot: '11:30', amount: 300, payment_type: 'cash', payment_method_label: 'كاش', patient_paid_amount: 200, remaining_balance: 100, company_claim_amount: 0, status: 'confirmed', sheet_synced: true },
+            { id: '103', booking_code: 'PE-2026-630', date: today, patient_name: 'كريم عادل مبروك', patient_phone: '01277835838', doctor_name: 'د. مؤمن البحيري', exam_doctor: 'د. مؤمن البحيري', supervising_doctor: 'د. أحمد محمد', procedure_name: 'جلسة علاج طبيعي كاملة', procedure_notes: 'جلسة علاج طبيعي كاملة', time_slot: '12:30', amount: 400, payment_type: 'cash', payment_method_label: 'كاش', patient_paid_amount: 400, remaining_balance: 0, company_claim_amount: 0, status: 'pending', sheet_synced: true }
         ];
     }
 };
