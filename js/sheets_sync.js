@@ -510,12 +510,20 @@ const SheetsSync = {
     },
 
     applyClinicBrandingToDOM(info) {
-        if (typeof document === 'undefined' || !info) return;
+        if (typeof document === 'undefined') return;
+        const data = info || this.getCachedClinicInfo();
+        if (!data) return;
+        const isEn = typeof I18n !== 'undefined' && I18n.currentLang === 'en';
+        const displayName = isEn ? (data.name_en || 'Physio Expert Center — Physical Therapy & Rehab') : data.name;
+        const displayAddress = isEn
+            ? (data.address && data.address.includes('سموحة') ? 'Alexandria, Smouha' : (data.address || 'Alexandria, Smouha'))
+            : (data.address || 'الإسكندرية، سموحة');
+
         document.querySelectorAll('.live-clinic-name').forEach(el => {
-            el.textContent = info.name;
+            el.textContent = displayName;
         });
         document.querySelectorAll('.live-clinic-meta').forEach(el => {
-            el.textContent = `📍 ${info.address} • 📞 ${info.phone}`;
+            el.textContent = `📍 ${displayAddress} • 📞 ${data.phone || '01000402463 - 034299727'}`;
         });
     },
 
@@ -1050,5 +1058,19 @@ function doPost(e) {
         this.openSyncModal(this._modalCallback);
     }
 };
+
+if (typeof window !== 'undefined') {
+    window.SheetsSync = SheetsSync;
+    if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('DOMContentLoaded', () => {
+            SheetsSync.applyClinicBrandingToDOM(SheetsSync.getCachedClinicInfo());
+        });
+    }
+    if (window.addEventListener) {
+        window.addEventListener('alwagih_language_changed', () => {
+            SheetsSync.applyClinicBrandingToDOM(SheetsSync.getCachedClinicInfo());
+        });
+    }
+}
 
 window.SheetsSync = SheetsSync;
