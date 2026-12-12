@@ -131,9 +131,11 @@ const ReceptionistApp = {
     loadProceduresList() {
         const procSelect = document.getElementById('modal-procedure-select');
         if (!procSelect) return;
-        const procs = (typeof SheetsSync !== 'undefined' && SheetsSync.STANDARD_PROCEDURES)
-            ? SheetsSync.STANDARD_PROCEDURES
-            : [{ label: 'جلسة علاج طبيعي كاملة', defaultPrice: 400 }];
+        const procs = (typeof CatalogManager !== 'undefined')
+            ? CatalogManager.getSheetProcedures()
+            : ((typeof SheetsSync !== 'undefined' && SheetsSync.STANDARD_PROCEDURES)
+                ? SheetsSync.STANDARD_PROCEDURES
+                : [{ label: 'جلسة علاج طبيعي كاملة', defaultPrice: 400 }]);
 
         procSelect.innerHTML = procs.map(p => `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)</option>`).join('');
     },
@@ -244,10 +246,18 @@ const ReceptionistApp = {
         if (supSelect && bundle.supervisingDoctorNames && bundle.supervisingDoctorNames.length > 0) {
             supSelect.innerHTML = bundle.supervisingDoctorNames.map(d => `<option value="${d}">${d}</option>`).join('');
         }
-        if (procSelect && bundle.procedures && bundle.procedures.length > 0) {
-            procSelect.innerHTML = bundle.procedures.map(p =>
-                `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)${p.fromSheet ? ' ★' : ''}</option>`
-            ).join('');
+        if (procSelect) {
+            const hasCustomProcs = typeof CatalogManager !== 'undefined' && localStorage.getItem(CatalogManager.KEYS.SHEET_PROCS);
+            if (hasCustomProcs) {
+                const managed = CatalogManager.getSheetProcedures();
+                procSelect.innerHTML = managed.map(p =>
+                    `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)${p.fromSheet ? ' ★' : ''}</option>`
+                ).join('');
+            } else if (bundle.procedures && bundle.procedures.length > 0) {
+                procSelect.innerHTML = bundle.procedures.map(p =>
+                    `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)${p.fromSheet ? ' ★' : ''}</option>`
+                ).join('');
+            }
         }
 
         // 2. تحديث بطاقة الإيرادات والمصروفات اليومية
