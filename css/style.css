@@ -38,6 +38,22 @@ html[lang="en"], html[dir="ltr"] {
     text-align: left;
 }
 
+/* مواءمة تلقائية للجداول والأزرار والأسهم عند التحويل للإنجليزية (LTR) */
+html[dir="ltr"] table.text-right,
+html[dir="ltr"] table.text-right th,
+html[dir="ltr"] table.text-right td {
+    text-align: left;
+}
+
+html[dir="ltr"] button.text-right {
+    text-align: left;
+}
+
+html[dir="ltr"] .rtl-flip-arrow {
+    display: inline-block;
+    transform: scaleX(-1);
+}
+
 body {
     background-color: var(--bg-main);
     color: var(--text-main);
