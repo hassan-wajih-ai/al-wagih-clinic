@@ -22,12 +22,14 @@ const DoctorApp = {
         document.getElementById('user-display-name').textContent = this.currentDoctor.full_name || 'د. الطبيب المعالج';
         document.getElementById('doctor-title').textContent = `عيادة: ${this.currentDoctor.full_name || 'الكشف الطبي'}`;
 
+        this.applyDoctorRoleRestrictions();
         this.populateDrugSelect();
         this.populateDocLabCatalog();
         this.populateDocRadCatalog();
         this.populateDocProcedures();
         this.initDentalOdontogram();
         await this.loadDoctorWaitingList();
+        this.renderSavedMedicalReports();
         this.bindEvents();
 
         window.addEventListener('alwagih_language_changed', () => this.renderWaitingList());
@@ -76,8 +78,8 @@ const DoctorApp = {
 
         // تفعيل أول مريض في الانتظار تلقائياً لتكون كافة الأزرار والأيقونات جاهزة للعمل فورياً
         if (!this.activeAppointment && this.appointments && this.appointments.length > 0) {
-            const firstWaiting = this.appointments.find(a => a.status === 'waiting' || a.status === 'in_progress') || this.appointments[0];
-            if (firstWaiting) this.selectAppointment(firstWaiting);
+            const firstWaiting = this.appointments.find(a => a.status === 'waiting' || a.status === 'confirmed' || a.status === 'pending' || a.status === 'in_progress') || this.appointments[0];
+            if (firstWaiting) this.selectPatient(firstWaiting.id);
         }
     },
 
@@ -142,10 +144,12 @@ const DoctorApp = {
         const patientPhone = apt.patient ? apt.patient.phone : apt.patient_phone;
 
         document.getElementById('current-patient-name').textContent = patientName;
-        document.getElementById('current-patient-info').textContent = `الهاتف: ${patientPhone} | وقت الحجز: ${Utils.formatTime(apt.time_slot)}`;
+        document.getElementById('current-patient-info').textContent = `الهاتف: ${patientPhone} | وقت الحجز: ${Utils.formatTime(apt.time_slot)}${apt.procedure_name ? ' | الإجراء: ' + apt.procedure_name : ''}`;
         document.getElementById('diagnosis-input').value = apt.diagnosis || '';
         document.getElementById('prescription-input').value = apt.prescription || '';
         document.getElementById('notes-input').value = apt.doctor_notes || '';
+        const repNameInput = document.getElementById('med-report-patient-name');
+        if (repNameInput) repNameInput.value = patientName;
 
         this.currentPrescriptionItems = [];
         this.renderPrescriptionItems();
@@ -284,8 +288,8 @@ const DoctorApp = {
     ensureActivePatient() {
         if (!this.activeAppointment) {
             if (this.appointments && this.appointments.length > 0) {
-                const firstWaiting = this.appointments.find(a => a.status === 'waiting' || a.status === 'in_progress') || this.appointments[0];
-                this.selectAppointment(firstWaiting);
+                const firstWaiting = this.appointments.find(a => a.status === 'waiting' || a.status === 'confirmed' || a.status === 'pending' || a.status === 'in_progress') || this.appointments[0];
+                if (firstWaiting) this.selectPatient(firstWaiting.id);
             } else {
                 this.activeAppointment = {
                     id: 'demo_appt_curr',
@@ -317,7 +321,8 @@ const DoctorApp = {
         if (modal) modal.classList.add('hidden');
     },
 
-    submitOrderLab() {
+    submitOrderLab(shouldPrint = false) {
+        this.ensureActivePatient();
         if (!this.activeAppointment) return;
         const patientName = this.activeAppointment.patient ? this.activeAppointment.patient.full_name : this.activeAppointment.patient_name;
         const patientPhone = this.activeAppointment.patient?.phone || this.activeAppointment.patient_phone || '';
@@ -337,8 +342,8 @@ const DoctorApp = {
             patient_id: this.activeAppointment.patient_id || this.activeAppointment.id,
             patient_name: patientName,
             patient_phone: patientPhone,
-            doctor_name: this.doctor ? (this.doctor.full_name || 'طبيب الكشف') : 'طبيب الكشف',
-            clinic_name: this.doctor ? (this.doctor.clinic_name || 'العيادة التخصصية') : 'العيادة التخصصية',
+            doctor_name: this.currentDoctor ? (this.currentDoctor.full_name || 'د. طبيب العيادة') : 'د. طبيب العيادة',
+            clinic_name: this.currentDoctor && this.currentDoctor.clinics ? this.currentDoctor.clinics.name : 'العيادة التخصصية',
             test_key: testVal,
             test_name: testItem ? testItem.name_ar : testName,
             test_name_en: testItem ? testItem.name_en : '',
@@ -362,8 +367,11 @@ const DoctorApp = {
             localStorage.setItem('alwagih_lab_orders', JSON.stringify(list));
         } catch(e) {}
 
-        Utils.showToast(`تم إرسال طلب التحليل (${newLabOrder.test_name}) لمركز سحب العينات والمختبر 🧪`, 'success');
+        Utils.showToast(`تم تسجيل طلب التحليل (${newLabOrder.test_name}) بنجاح 🧪`, 'success');
         document.getElementById('doctor-lab-modal').classList.add('hidden');
+        if (shouldPrint) {
+            this.printLabOrderDirect(newLabOrder);
+        }
     },
 
     populateDocRadCatalog(selectedMod) {
@@ -448,7 +456,8 @@ const DoctorApp = {
         if (modal) modal.classList.add('hidden');
     },
 
-    submitOrderRad() {
+    submitOrderRad(shouldPrint = false) {
+        this.ensureActivePatient();
         if (!this.activeAppointment) return;
         const patientName = this.activeAppointment.patient ? this.activeAppointment.patient.full_name : this.activeAppointment.patient_name;
         const patientPhone = this.activeAppointment.patient?.phone || this.activeAppointment.patient_phone || '';
@@ -468,8 +477,8 @@ const DoctorApp = {
             patient_id: this.activeAppointment.patient_id || this.activeAppointment.id,
             patient_name: patientName,
             patient_phone: patientPhone,
-            doctor_name: this.doctor ? (this.doctor.full_name || 'طبيب الكشف') : 'طبيب الكشف',
-            clinic_name: this.doctor ? (this.doctor.clinic_name || 'العيادة التخصصية') : 'العيادة التخصصية',
+            doctor_name: this.currentDoctor ? (this.currentDoctor.full_name || 'د. طبيب العيادة') : 'د. طبيب العيادة',
+            clinic_name: this.currentDoctor && this.currentDoctor.clinics ? this.currentDoctor.clinics.name : 'العيادة التخصصية',
             exam_key: examVal,
             exam_name: examItem ? examItem.name_ar : examName,
             exam_name_en: examItem ? examItem.name_en : '',
@@ -492,8 +501,11 @@ const DoctorApp = {
             localStorage.setItem('alwagih_rad_orders', JSON.stringify(list));
         } catch(e) {}
 
-        Utils.showToast(`تم إرسال طلب الأشعة (${newRadOrder.exam_name}) لقسم الأشعة وتوثيقه بالروشتة 🩻`, 'success');
+        Utils.showToast(`تم تسجيل طلب الأشعة (${newRadOrder.exam_name}) وتوثيقه بالروشتة 🩻`, 'success');
         document.getElementById('doctor-rad-modal').classList.add('hidden');
+        if (shouldPrint) {
+            this.printRadOrderDirect(newRadOrder);
+        }
     },
 
     // Clinic Procedures in Doctor Dashboard
@@ -867,6 +879,7 @@ const DoctorApp = {
         }
 
         container.classList.remove('hidden');
+        const canSeePrices = typeof Auth !== 'undefined' ? Auth.canViewPrices() : false;
         let total = 0;
 
         tbody.innerHTML = this.currentPrescriptionItems.map((item, idx) => {
@@ -879,7 +892,7 @@ const DoctorApp = {
                         <span class="font-mono font-bold text-purple-700 dark:text-purple-300">${item.dosage}</span> - ${item.instructions}
                     </td>
                     <td class="py-2 px-3 font-mono font-bold text-slate-700 dark:text-slate-300">${item.quantity || 1} علبة</td>
-                    <td class="py-2 px-3 font-mono font-bold text-emerald-700 dark:text-emerald-300">${Utils.formatCurrency(itemTotal)}</td>
+                    <td class="py-2 px-3 font-mono font-bold text-emerald-700 dark:text-emerald-300">${canSeePrices ? Utils.formatCurrency(itemTotal) : '—'}</td>
                     <td class="py-2 px-3 text-center">
                         <button type="button" onclick="DoctorApp.removePrescriptionItem(${idx})" class="p-1 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950 text-xs">✕</button>
                     </td>
@@ -887,7 +900,7 @@ const DoctorApp = {
             `;
         }).join('');
 
-        if (totalBadge) totalBadge.textContent = `إجمالي الروشتة التقديري: ${Utils.formatCurrency(total)}`;
+        if (totalBadge) totalBadge.textContent = canSeePrices ? `إجمالي الروشتة التقديري: ${Utils.formatCurrency(total)}` : '';
     },
 
     checkInteractions() {
@@ -1017,7 +1030,7 @@ const DoctorApp = {
     // =========================================================================
     switchClinicMode(mode) {
         this.activeClinicMode = mode;
-        const modes = ['general', 'dental', 'surgery'];
+        const modes = ['general', 'report', 'dental', 'surgery'];
         modes.forEach(m => {
             const btn = document.getElementById(`doc-mode-btn-${m}`);
             const container = document.getElementById(`doc-mode-${m}-container`);
@@ -1038,6 +1051,17 @@ const DoctorApp = {
         if (mode === 'dental') {
             this.renderDentalOdontogram();
             this.renderDentalTreatmentPlan();
+        } else if (mode === 'report') {
+            this.ensureActivePatient();
+            if (this.activeAppointment) {
+                const pName = this.activeAppointment.patient ? this.activeAppointment.patient.full_name : this.activeAppointment.patient_name;
+                const nameEl = document.getElementById('med-report-patient-name');
+                if (nameEl && !nameEl.value) nameEl.value = pName || '';
+                const diagEl = document.getElementById('med-report-diagnosis');
+                const mainDiag = document.getElementById('diagnosis-input')?.value || '';
+                if (diagEl && !diagEl.value && mainDiag) diagEl.value = mainDiag;
+            }
+            this.renderSavedMedicalReports();
         }
     },
 
@@ -1906,6 +1930,404 @@ const DoctorApp = {
             printArea.innerHTML = slipHTML;
             window.print();
         }
+    },
+
+    // =========================================================================
+    // تطبيق صلاحيات الطبيب الصارمة (إخفاء الأسعار والماليات عن الطبيب وإظهارها للمدير فقط)
+    // =========================================================================
+    applyDoctorRoleRestrictions() {
+        const canSeePrices = typeof Auth !== 'undefined' ? Auth.canViewPrices() : false;
+
+        // زر المستحقات والعمولات يظهر فقط لمدير العيادة
+        const commBtn = document.getElementById('doc-commissions-nav-btn');
+        if (commBtn) {
+            commBtn.classList.toggle('hidden', !canSeePrices);
+        }
+
+        if (!canSeePrices) {
+            // إخفاء معاينات الأسعار عن الطبيب في التحاليل والأشعة والإجراءات والروشتة والجراحة
+            ['doc-lab-cost-preview', 'doc-rad-cost-preview', 'doc-rx-total-badge', 'dental-total-cost-badge'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+
+            const procFee = document.getElementById('doc-proc-fee-preview');
+            if (procFee && procFee.parentElement) procFee.parentElement.classList.add('hidden');
+            const procComm = document.getElementById('doc-proc-commission-preview');
+            if (procComm && procComm.parentElement) procComm.parentElement.classList.add('hidden');
+
+            const surgCost = document.getElementById('doc-surgery-cost');
+            if (surgCost && surgCost.parentElement) surgCost.parentElement.classList.add('hidden');
+
+            const toothCost = document.getElementById('modal-tooth-cost');
+            if (toothCost && toothCost.parentElement) toothCost.parentElement.classList.add('hidden');
+        }
+    },
+
+    /**
+     * تحديث قائمة حجوزات الطبيب من شيت جوجل (قراءة فقط — الطبيب لا يكتب على الشيت)
+     */
+    async refreshBookingsFromSheet() {
+        if (typeof SheetsSync === 'undefined') {
+            await this.loadDoctorWaitingList();
+            return;
+        }
+        Utils.showToast('🔄 جاري تحديث قائمة الحجوزات من شيت العيادة...', 'info');
+        const sheetCases = await SheetsSync.fetchCasesFromSheet(40);
+        if (sheetCases && sheetCases.length > 0) {
+            const local = this.getStoredAppointments();
+            const localNew = local.filter(a => !a.from_google_sheet);
+            this.appointments = [...localNew, ...sheetCases];
+            this.saveStoredAppointments();
+            this.renderWaitingList();
+            Utils.showToast(`✅ تم تحديث ${sheetCases.length} حجز من شيت العيادة (عرض فقط للطبيب)`, 'success');
+        } else {
+            await this.loadDoctorWaitingList();
+            Utils.showToast('تم تحديث القائمة من السجل المحلي', 'info');
+        }
+    },
+
+    /**
+     * طباعة طلب التحليل المخبري الرسمي (A4)
+     */
+    printLabOrderDirect(order) {
+        if (!order) return;
+        const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+        const html = `
+        <div dir="rtl" style="max-width: 720px; margin: 0 auto; padding: 24px; background: white; color: #0f172a; border: 2px solid #0891b2; border-radius: 16px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0891b2; padding-bottom: 14px; margin-bottom: 18px;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <img src="../../assets/logo-mark.svg" style="width: 54px; height: 54px; border-radius: 12px;" alt="شعار الوجيه">
+                    <div>
+                        <h2 style="margin: 0; font-size: 18px; color: #0e7490;">مجمع الوجيه الطبي التخصصي</h2>
+                        <div style="font-size: 12px; color: #475569; font-weight: bold;">طلب فحص وتحاليل مخبرية رسمي (Lab Request)</div>
+                        <div style="font-size: 11px; color: #64748b;">الطبيب المعالج: ${order.doctor_name}</div>
+                    </div>
+                </div>
+                <div style="text-align: left; font-size: 11px; font-family: monospace;">
+                    <div><strong>التاريخ:</strong> ${dateStr}</div>
+                    <div><strong>كود العينة:</strong> ${order.sample_barcode}</div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f0f9ff; border: 1px solid #bae6fd; padding: 12px; border-radius: 10px; font-size: 12px; margin-bottom: 18px;">
+                <div><strong>اسم المريض:</strong> ${order.patient_name}</div>
+                <div><strong>رقم الهاتف:</strong> ${order.patient_phone || '—'}</div>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 20px;">
+                <thead>
+                    <tr style="background: #ecfeff; border-bottom: 2px solid #06b6d4;">
+                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: right;">اسم الفحص المخبري المطلوب</th>
+                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: right;">نوع الأنبوبة</th>
+                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: right;">شروط الصيام والتحضير</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #cbd5e1; font-weight: bold;">${order.test_name} ${order.test_name_en ? '(' + order.test_name_en + ')' : ''}</td>
+                        <td style="padding: 12px; border: 1px solid #cbd5e1;">${order.tube_name_ar || order.tube || 'أنبوبة فحص'}</td>
+                        <td style="padding: 12px; border: 1px solid #cbd5e1;">${order.fasting_hours > 0 ? 'صيام ' + order.fasting_hours + ' ساعة' : (order.prep || 'لا يتطلب صيام')}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            ${order.notes ? `<div style="padding: 10px 14px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; font-size: 12px; margin-bottom: 20px;"><strong>ملاحظات الطبيب للمعمل:</strong> ${order.notes}</div>` : ''}
+
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding-top: 14px; border-top: 1px dashed #cbd5e1; font-size: 12px;">
+                <div>توقيع وخاتم الطبيب المعالج: <strong>${order.doctor_name}</strong></div>
+                <div style="color: #64748b; font-size: 10px;">يرجى إحضار النتائج عند الزيارة القادمة للمتابعة</div>
+            </div>
+        </div>`;
+        const printArea = document.getElementById('print-area');
+        if (printArea) {
+            printArea.innerHTML = html;
+            window.print();
+        }
+    },
+
+    /**
+     * طباعة طلب الأشعة التشخيصية الرسمي (A4)
+     */
+    printRadOrderDirect(order) {
+        if (!order) return;
+        const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+        const html = `
+        <div dir="rtl" style="max-width: 720px; margin: 0 auto; padding: 24px; background: white; color: #0f172a; border: 2px solid #4f46e5; border-radius: 16px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #4f46e5; padding-bottom: 14px; margin-bottom: 18px;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <img src="../../assets/logo-mark.svg" style="width: 54px; height: 54px; border-radius: 12px;" alt="شعار الوجيه">
+                    <div>
+                        <h2 style="margin: 0; font-size: 18px; color: #3730a3;">مجمع الوجيه الطبي التخصصي</h2>
+                        <div style="font-size: 12px; color: #475569; font-weight: bold;">طلب فحص أشعة تشخيصية رسمي (Radiology Request)</div>
+                        <div style="font-size: 11px; color: #64748b;">الطبيب المحوِّل: ${order.doctor_name}</div>
+                    </div>
+                </div>
+                <div style="text-align: left; font-size: 11px; font-family: monospace;">
+                    <div><strong>التاريخ:</strong> ${dateStr}</div>
+                    <div><strong>رقم الطلب:</strong> ${order.id}</div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #eef2ff; border: 1px solid #c7d2fe; padding: 12px; border-radius: 10px; font-size: 12px; margin-bottom: 18px;">
+                <div><strong>اسم المريض:</strong> ${order.patient_name}</div>
+                <div><strong>رقم الهاتف:</strong> ${order.patient_phone || '—'}</div>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 20px;">
+                <thead>
+                    <tr style="background: #eef2ff; border-bottom: 2px solid #6366f1;">
+                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: right;">الفحص المطلوب</th>
+                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: right;">نوع الجهاز</th>
+                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: right;">الصبغة</th>
+                        <th style="padding: 10px; border: 1px solid #cbd5e1; text-align: right;">تعليمات التحضير</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 12px; border: 1px solid #cbd5e1; font-weight: bold;">${order.exam_name} ${order.exam_name_en ? '(' + order.exam_name_en + ')' : ''}</td>
+                        <td style="padding: 12px; border: 1px solid #cbd5e1; font-family: monospace; font-weight: bold;">${order.modality || 'X-Ray'}</td>
+                        <td style="padding: 12px; border: 1px solid #cbd5e1; font-weight: bold; color: ${order.contrast ? '#be123c' : '#047857'};">${order.contrast ? '⚠️ بالصبغة (Contrast)' : 'بدون صبغة (Plain)'}</td>
+                        <td style="padding: 12px; border: 1px solid #cbd5e1;">${order.prep || 'لا يتطلب تحضير خاص'}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div style="padding: 12px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 12px; margin-bottom: 20px;">
+                <strong>الدواعي الإكلينيكية والتشخيص المبدئي (Clinical Indication):</strong>
+                <div style="margin-top: 4px; color: #334155;">${order.notes || 'للتقييم الإشعاعي واستبعاد أي إصابات أو التهابات'}</div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding-top: 14px; border-top: 1px dashed #cbd5e1; font-size: 12px;">
+                <div>توقيع وخاتم الطبيب المعالج: <strong>${order.doctor_name}</strong></div>
+                <div style="color: #64748b; font-size: 10px;">يرجى تسليم التقرير والأفلام (أو CD) للطبيب المعالج</div>
+            </div>
+        </div>`;
+        const printArea = document.getElementById('print-area');
+        if (printArea) {
+            printArea.innerHTML = html;
+            window.print();
+        }
+    },
+
+    // =========================================================================
+    // منظومة كتابة وحفظ وطباعة التقارير الطبية الرسمية (Medical Reports Suite)
+    // =========================================================================
+    applyMedicalReportTemplate() {
+        const type = document.getElementById('med-report-type')?.value || 'comprehensive';
+        const templates = {
+            comprehensive: {
+                complaint: 'يعاني المريض من آلام مزمنة ومحدودية في الحركة تؤثر على الأنشطة اليومية المعتادة.',
+                findings: 'بالفحص الإكلينيكي السريري ومراجعة الفحوصات تبين وجود شد عضلي والتهاب موضعي يستلزم برنامجاً علاجياً منتظماً.',
+                diagnosis: 'حالة مرضية مستقرة تتطلب متابعة طبية وجلسات علاجية',
+                recommendations: '1. الالتزام بالخطة الدوائية الموصوفة.\n2. تجنب المجهود البدني العنيف لمدة أسبوعين.\n3. المتابعة بالعيادة بعد أسبوعين لتقييم التحسن.',
+                restDays: 3
+            },
+            physio: {
+                complaint: 'ألم أسفل الظهر / المفاصل مع تيبس عضلي وصعوبة في أداء المهام الحركية.',
+                findings: 'تقييم المدى الحركي (ROM) والقوة العضلية أظهر ضعفاً بالعضلات المحيطة مع انقباض عضلي متكرر.',
+                diagnosis: 'انزلاق غضروفي بسيط / التهاب مفصلي يحتاج تأهيلاً حركياً',
+                recommendations: '1. يوصى ببرنامج علاج طبيعي وتأهيل حركي مكثف (12 جلسة بمعدل 3 جلسات أسبوعياً).\n2. استخدام العلاج اليدوي والليزر البارد والموجات التصادمية حسب الاستجابة.\n3. تمارين إطالة وتقوية منزلية يومية.',
+                restDays: 7
+            },
+            sick_leave: {
+                complaint: 'إجهاد حاد وأعراض مرضية تمنع المريض مؤقتاً من مباشرة مهام عمله.',
+                findings: 'بالكشف الطبي الدقيق تبين حاجة المريض للراحة التامة والمتابعة الدوائية لتفادي المضاعفات.',
+                diagnosis: 'حالة طبية حادة تستوجب راحة منزلية تامة',
+                recommendations: 'يوصى بمنح المريض إجازة مرضية وراحة تامة بالمنزل للمدة الموضحة أعلاه، على أن يعاود الكشف قبل العودة للعمل.',
+                restDays: 5
+            },
+            referral: {
+                complaint: 'أعراض تخصصية متقدمة تتطلب مناظرة استشاري التخصص الدقيق.',
+                findings: 'تم إجراء الكشف المبدئي وتثبيت العلامات الحيوية وإجراء الفحوصات الأولية المرفقة.',
+                diagnosis: 'حالة محولة لاستكمال التقييم التخصصي المتقدم',
+                recommendations: 'يرجى التكرم بمناظرة المريض وإبداء الرأي الطبي المتخصص وموافاتنا بالتقرير العلاجي للمتابعة المشتركة.',
+                restDays: 0
+            },
+            fitness: {
+                complaint: 'طلب فحص طبي شامل لإثبات اللياقة الصحية والبدنية.',
+                findings: 'العلامات الحيوية منتظمة، فحص القلب والصدر والبطن والحركة سليم تماماً ولا توجد أمراض معدية أو مزمنة معيقة.',
+                diagnosis: 'لائق طبياً وصحياً بشكل كامل (Medically Fit)',
+                recommendations: 'المريض لائق صحياً وبدنياً لممارسة العمل والأنشطة الرياضية بصورة طبيعية تماماً.',
+                restDays: 0
+            }
+        };
+
+        const tpl = templates[type] || templates.comprehensive;
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        setVal('med-report-complaint', tpl.complaint);
+        setVal('med-report-findings', tpl.findings);
+        setVal('med-report-diagnosis', tpl.diagnosis);
+        setVal('med-report-recommendations', tpl.recommendations);
+        setVal('med-report-rest-days', tpl.restDays);
+    },
+
+    getSavedMedicalReports() {
+        try {
+            const raw = localStorage.getItem('alwagih_medical_reports');
+            return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+            return [];
+        }
+    },
+
+    saveMedicalReport(shouldPrint = false) {
+        this.ensureActivePatient();
+        const patientName = (document.getElementById('med-report-patient-name')?.value || '').trim() ||
+            (this.activeAppointment ? (this.activeAppointment.patient ? this.activeAppointment.patient.full_name : this.activeAppointment.patient_name) : '');
+
+        if (!patientName) {
+            Utils.showToast('يرجى كتابة اسم المريض أولاً في التقرير الطبي', 'warning');
+            return;
+        }
+
+        const typeSelect = document.getElementById('med-report-type');
+        const typeLabel = typeSelect && typeSelect.options[typeSelect.selectedIndex] ? typeSelect.options[typeSelect.selectedIndex].text : 'تقرير طبي رسمي';
+
+        const report = {
+            id: 'MR-2026-' + Math.floor(1000 + Math.random() * 9000),
+            date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }),
+            iso_date: new Date().toISOString().split('T')[0],
+            type: typeSelect ? typeSelect.value : 'comprehensive',
+            type_label: typeLabel,
+            patient_name: patientName,
+            patient_age: (document.getElementById('med-report-patient-age')?.value || '—').trim(),
+            patient_phone: this.activeAppointment ? (this.activeAppointment.patient?.phone || this.activeAppointment.patient_phone || '—') : '—',
+            booking_code: this.activeAppointment?.booking_code || '—',
+            rest_days: parseInt(document.getElementById('med-report-rest-days')?.value || '0', 10) || 0,
+            complaint: (document.getElementById('med-report-complaint')?.value || '').trim(),
+            findings: (document.getElementById('med-report-findings')?.value || '').trim(),
+            diagnosis: (document.getElementById('med-report-diagnosis')?.value || '').trim() || (document.getElementById('diagnosis-input')?.value || '').trim(),
+            recommendations: (document.getElementById('med-report-recommendations')?.value || '').trim(),
+            doctor_name: this.currentDoctor ? (this.currentDoctor.full_name || 'د. طبيب العيادة المعالج') : 'د. طبيب العيادة المعالج',
+            clinic_name: this.currentDoctor && this.currentDoctor.clinics ? this.currentDoctor.clinics.name : 'مجمع الوجيه الطبي التخصصي'
+        };
+
+        const list = this.getSavedMedicalReports();
+        list.unshift(report);
+        localStorage.setItem('alwagih_medical_reports', JSON.stringify(list));
+        this.renderSavedMedicalReports();
+
+        Utils.showToast(`✅ تم حفظ التقرير الطبي الرسمي (${report.id}) للمريض ${report.patient_name}`, 'success');
+        if (shouldPrint) {
+            this.printMedicalReport(report);
+        }
+    },
+
+    printMedicalReportById(reportId) {
+        const list = this.getSavedMedicalReports();
+        const rep = list.find(r => r.id === reportId);
+        if (rep) this.printMedicalReport(rep);
+    },
+
+    printMedicalReport(report) {
+        if (!report) return;
+        const html = `
+        <div dir="rtl" style="max-width: 750px; margin: 0 auto; padding: 30px; background: white; color: #0f172a; border: 2px solid #0369a1; border-radius: 18px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; line-height: 1.8;">
+            <!-- Header -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #0369a1; padding-bottom: 16px; margin-bottom: 20px;">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <img src="../../assets/logo-mark.svg" style="width: 62px; height: 62px; border-radius: 14px;" alt="شعار الوجيه">
+                    <div>
+                        <h1 style="margin: 0; font-size: 20px; color: #0369a1; font-weight: 900;">${report.clinic_name || 'مجمع الوجيه الطبي التخصصي'}</h1>
+                        <div style="font-size: 13px; color: #0f766e; font-weight: 700;">تقرير طبي رسمي معتمد — Official Medical Report</div>
+                        <div style="font-size: 11px; color: #64748b;">الإسكندرية، سموحة • هاتف: 01000402463 - 034299727</div>
+                    </div>
+                </div>
+                <div style="text-align: left; font-size: 11px; font-family: monospace; background: #f0f9ff; padding: 8px 12px; border-radius: 10px; border: 1px solid #bae6fd;">
+                    <div><strong>رقم التقرير:</strong> ${report.id}</div>
+                    <div><strong>التاريخ:</strong> ${report.date}</div>
+                    ${report.booking_code && report.booking_code !== '—' ? `<div><strong>كود الحجز:</strong> ${report.booking_code}</div>` : ''}
+                </div>
+            </div>
+
+            <!-- Report Title Banner -->
+            <div style="text-align: center; background: #0f172a; color: white; padding: 10px; border-radius: 10px; font-size: 15px; font-weight: 900; margin-bottom: 18px;">
+                ${report.type_label}
+            </div>
+
+            <!-- Patient Info Box -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #f8fafc; border: 1px solid #cbd5e1; padding: 14px; border-radius: 12px; font-size: 12px; margin-bottom: 18px;">
+                <div><span style="color: #64748b;">اسم المريض:</span><br><strong style="font-size: 13px;">${report.patient_name}</strong></div>
+                <div><span style="color: #64748b;">السن:</span><br><strong>${report.patient_age || '—'}</strong></div>
+                <div><span style="color: #64748b;">رقم الهاتف:</span><br><strong style="font-family: monospace;">${report.patient_phone || '—'}</strong></div>
+            </div>
+
+            <!-- Clinical Body -->
+            <div style="space-y: 14px; font-size: 13px;">
+                <div style="margin-bottom: 14px;">
+                    <div style="font-weight: 800; color: #0369a1; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 6px;">1. الشكوى الرئيسية والتاريخ المرضي (Chief Complaint):</div>
+                    <div style="padding: 8px 12px; background: #ffffff; border-right: 3px solid #0284c7;">${report.complaint || 'تم فحص المريض بالعيادة التخصصية.'}</div>
+                </div>
+
+                <div style="margin-bottom: 14px;">
+                    <div style="font-weight: 800; color: #0369a1; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 6px;">2. نتائج الفحص الإكلينيكي (Clinical Examination & Findings):</div>
+                    <div style="padding: 8px 12px; background: #ffffff; border-right: 3px solid #0d9488;">${report.findings || 'العلامات الحيوية مستقرة وتم توثيق الحالة السريرية.'}</div>
+                </div>
+
+                <div style="margin-bottom: 14px;">
+                    <div style="font-weight: 800; color: #0369a1; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 6px;">3. التشخيص الطبي النهائي (Final Diagnosis):</div>
+                    <div style="padding: 10px 14px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; font-weight: 800; color: #0c4a6e;">${report.diagnosis || 'تحت التقييم والمتابعة الطبية'}</div>
+                </div>
+
+                <div style="margin-bottom: 14px;">
+                    <div style="font-weight: 800; color: #0369a1; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 6px;">4. التوصيات الطبية وخطة العلاج (Recommendations & Plan):</div>
+                    <div style="padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; white-space: pre-line;">${report.recommendations || 'الالتزام بالعلاج الموصوف والمتابعة بالعيادة.'}</div>
+                </div>
+
+                ${report.rest_days > 0 ? `
+                <div style="margin-bottom: 16px; padding: 12px 16px; background: #ecfdf5; border: 1.5px solid #10b981; border-radius: 10px; font-weight: 800; color: #065f46; font-size: 13px;">
+                    🛌 توصية الراحة / الإجازة المرضية: يوصى بمنح المريض راحة طبية لمدة (${report.rest_days}) أيام اعتباراً من تاريخ ${report.date}.
+                </div>` : ''}
+            </div>
+
+            <!-- Signatures -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 36px; padding-top: 18px; border-top: 2px solid #e2e8f0; font-size: 12px;">
+                <div style="text-align: center;">
+                    <div style="font-weight: 800; color: #0f172a;">الطبيب المعالج والمصدر للتقرير</div>
+                    <div style="color: #0369a1; font-weight: 900; margin-top: 6px;">${report.doctor_name}</div>
+                    <div style="margin-top: 18px; color: #94a3b8;">التوقيع: .................................</div>
+                </div>
+                <div style="text-align: center;">
+                    <div style="width: 110px; height: 110px; border: 2px dashed #0284c7; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #0369a1; font-size: 10px; font-weight: 800;">
+                        <span>خاتم المركز الطبي</span>
+                        <span>AL WAGIH</span>
+                        <span>معتمد رسمياً</span>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+
+        const printArea = document.getElementById('print-area');
+        if (printArea) {
+            printArea.innerHTML = html;
+            window.print();
+        }
+    },
+
+    renderSavedMedicalReports() {
+        const container = document.getElementById('doc-saved-reports-list');
+        if (!container) return;
+        const list = this.getSavedMedicalReports();
+        if (list.length === 0) {
+            container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 bg-white dark:bg-slate-950 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">لا توجد تقارير طبية محفوظة بعد — اكتب أول تقرير واضغط حفظ وطباعة</div>`;
+            return;
+        }
+        container.innerHTML = list.map(r => `
+            <div class="p-3 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                    <div class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">${r.id}</span>
+                        <span>${r.patient_name}</span>
+                        <span class="text-[11px] text-slate-500">(${r.type_label})</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">التشخيص: ${r.diagnosis || '—'} • التاريخ: ${r.date} ${r.rest_days > 0 ? '• راحة: ' + r.rest_days + ' أيام' : ''}</div>
+                </div>
+                <button type="button" onclick="DoctorApp.printMedicalReportById('${r.id}')" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
+                    🖨️ إعادة طباعة التقرير
+                </button>
+            </div>
+        `).join('');
     }
 };
 
