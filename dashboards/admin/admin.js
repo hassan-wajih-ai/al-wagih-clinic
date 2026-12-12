@@ -6211,6 +6211,282 @@ const ClinicAdminApp = {
         }
     },
 
+    // =========================================================================
+    // إدارة اليوزرات الثلاثة المفعلين + الكتابة على شيت جوجل + الطباعة الشاملة لمدير العيادة
+    // =========================================================================
+    openUsersManagerModal() {
+        const modal = document.getElementById('admin-users-manager-modal');
+        if (modal) modal.classList.remove('hidden');
+        this.renderUsersManagerList();
+    },
+
+    renderUsersManagerList() {
+        const box = document.getElementById('admin-users-manager-list');
+        if (!box || typeof Auth === 'undefined') return;
+        const users = Auth.getUsers();
+        box.innerHTML = users.map((u, idx) => `
+            <div class="p-4 rounded-2xl border ${u.active ? 'border-emerald-200 dark:border-emerald-800 bg-slate-50/70 dark:bg-slate-950/60' : 'border-rose-200 dark:border-rose-900 bg-rose-50/40 dark:bg-rose-950/20'} space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-sky-600 text-white font-black text-xs flex items-center justify-center">${idx + 1}</span>
+                        <div>
+                            <div class="text-xs font-black text-slate-900 dark:text-white">${u.role_label} — <span class="font-mono text-sky-600">${u.email}</span></div>
+                            <div class="text-[11px] text-slate-500">${u.permissionsSummary || ''}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${u.active ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                            ${u.active ? '✅ مفعّل للعمل' : '⛔ موقوف'}
+                        </span>
+                        ${u.role !== 'admin' ? `
+                            <button type="button" onclick="ClinicAdminApp.toggleUserActiveFromAdmin('${u.id}')" class="px-2.5 py-1 rounded-xl text-[10px] font-bold border ${u.active ? 'border-rose-300 text-rose-600 hover:bg-rose-50' : 'border-emerald-300 text-emerald-600 hover:bg-emerald-50'}">
+                                ${u.active ? 'إيقاف الحساب' : 'تفعيل الحساب'}
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-0.5">الاسم المعروض</label>
+                        <input type="text" id="usr-name-${u.id}" value="${u.full_name}" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 mb-0.5">كلمة المرور</label>
+                        <input type="text" id="usr-pass-${u.id}" value="${u.password}" class="w-full px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    </div>
+                    <div class="flex items-end">
+                        <button type="button" onclick="ClinicAdminApp.saveUserFromAdmin('${u.id}')" class="btn-press w-full py-1.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">
+                            💾 حفظ التعديل
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    },
+
+    saveUserFromAdmin(userId) {
+        if (typeof Auth === 'undefined') return;
+        const nameEl = document.getElementById(`usr-name-${userId}`);
+        const passEl = document.getElementById(`usr-pass-${userId}`);
+        const newName = nameEl ? nameEl.value.trim() : '';
+        const newPass = passEl ? passEl.value.trim() : '';
+        if (!newPass) {
+            Utils.showToast('يرجى إدخال كلمة مرور صالحة', 'warning');
+            return;
+        }
+        Auth.updateUser(userId, { full_name: newName, password: newPass });
+        Utils.showToast('✅ تم تحديث بيانات اليوزر وكلمة المرور بنجاح', 'success');
+        this.renderUsersManagerList();
+    },
+
+    toggleUserActiveFromAdmin(userId) {
+        if (typeof Auth === 'undefined') return;
+        const users = Auth.getUsers();
+        const u = users.find(x => x.id === userId);
+        if (!u) return;
+        Auth.updateUser(userId, { active: !u.active });
+        Utils.showToast(u.active ? 'تم إيقاف الحساب مؤقتاً' : '✅ تم تفعيل الحساب للعمل', 'info');
+        this.renderUsersManagerList();
+    },
+
+    printActiveUsersCard() {
+        if (typeof Auth === 'undefined') return;
+        const users = Auth.getUsers();
+        const win = window.open('', '_blank');
+        if (!win) return;
+        win.document.write(`
+            <html dir="rtl" lang="ar">
+            <head>
+                <title>بيانات دخول مستخدمي نظام الوجيه الطبي</title>
+                <style>
+                    body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; padding: 30px; color: #0f172a; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 13px; }
+                    th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: right; }
+                    th { background: #0369a1; color: white; }
+                </style>
+            </head>
+            <body>
+                <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #0369a1;padding-bottom:12px;">
+                    <img src="../../assets/logo-mark.svg" style="width:52px;height:52px;border-radius:12px;">
+                    <div>
+                        <h2 style="margin:0;color:#0369a1;">بيانات الدخول الرسمية للمستخدمين الـ 3 — نظام الوجيه الطبي</h2>
+                        <div style="font-size:12px;color:#64748b;">سري للاستخدام الإداري فقط • تاريخ الطباعة: ${new Date().toLocaleDateString('ar-EG')}</div>
+                    </div>
+                </div>
+                <table>
+                    <thead>
+                        <tr><th>الدور الوظيفي</th><th>البريد / اسم الدخول</th><th>كلمة المرور</th><th>الصلاحيات المعتمدة</th><th>الحالة</th></tr>
+                    </thead>
+                    <tbody>
+                        ${users.map(u => `
+                            <tr>
+                                <td><strong>${u.role_label}</strong></td>
+                                <td style="font-family:monospace;">${u.email} (أو ${u.username})</td>
+                                <td style="font-family:monospace;font-weight:bold;">${u.password}</td>
+                                <td>${u.permissionsSummary}</td>
+                                <td>${u.active ? '✅ مفعّل' : 'موقوف'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+                <script>window.onload = function(){ window.print(); }</script>
+            </body>
+            </html>
+        `);
+        win.document.close();
+    },
+
+    openAdminSheetBookingModal() {
+        const modal = document.getElementById('admin-sheet-booking-modal');
+        if (!modal) return;
+        const examSel = document.getElementById('adm-sh-exam-doc');
+        const supSel = document.getElementById('adm-sh-sup-doc');
+        const procSel = document.getElementById('adm-sh-proc');
+        if (typeof SheetsSync !== 'undefined') {
+            if (examSel) examSel.innerHTML = SheetsSync.CLINIC_EXAM_DOCTORS.map(d => `<option value="${d}">${d}</option>`).join('');
+            if (supSel) supSel.innerHTML = SheetsSync.CLINIC_SUPERVISING_DOCTORS.map(d => `<option value="${d}">${d}</option>`).join('');
+            if (procSel) procSel.innerHTML = SheetsSync.STANDARD_PROCEDURES.map(p => `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)</option>`).join('');
+        }
+        modal.classList.remove('hidden');
+    },
+
+    onAdminSheetProcChange() {
+        const procSel = document.getElementById('adm-sh-proc');
+        const amtEl = document.getElementById('adm-sh-amount');
+        if (!procSel || !procSel.options || procSel.selectedIndex < 0) return;
+        const price = procSel.options[procSel.selectedIndex].getAttribute('data-price');
+        if (amtEl && price) amtEl.value = price;
+    },
+
+    async submitAdminSheetBooking(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        const name = (document.getElementById('adm-sh-name')?.value || '').trim();
+        const phone = (document.getElementById('adm-sh-phone')?.value || '').trim();
+        const examDoc = document.getElementById('adm-sh-exam-doc')?.value || 'د. مؤمن البحيري';
+        const supDoc = document.getElementById('adm-sh-sup-doc')?.value || examDoc;
+        const proc = document.getElementById('adm-sh-proc')?.value || 'جلسة علاج طبيعي';
+        const amount = parseFloat(document.getElementById('adm-sh-amount')?.value || '0') || 0;
+        const payLabel = document.getElementById('adm-sh-pay')?.value || 'كاش';
+        const notes = (document.getElementById('adm-sh-notes')?.value || '').trim();
+
+        let existing = [];
+        try {
+            const raw = localStorage.getItem('alwagih_appointments');
+            if (raw) existing = JSON.parse(raw);
+        } catch (err) {}
+
+        const today = new Date().toISOString().split('T')[0];
+        const nextNum = 631 + existing.filter(a => !a.from_google_sheet).length;
+        const newApt = {
+            id: 'apt_' + Date.now(),
+            booking_code: 'PE-2026-' + String(nextNum).padStart(3, '0'),
+            date: today,
+            patient_name: name,
+            patient_phone: phone,
+            doctor_name: examDoc,
+            exam_doctor: examDoc,
+            supervising_doctor: supDoc,
+            procedure_name: proc,
+            procedure_notes: notes ? `${proc} | ${notes}` : proc,
+            time_slot: new Date().toTimeString().slice(0, 5),
+            amount,
+            payment_type: payLabel.includes('تعاقد') ? 'corporate' : 'cash',
+            payment_method_label: payLabel,
+            patient_paid_amount: payLabel.includes('تعاقد') ? 0 : amount,
+            remaining_balance: 0,
+            company_claim_amount: payLabel.includes('تعاقد') ? amount : 0,
+            status: 'confirmed',
+            admin_notes: 'سجل بواسطة مدير العيادة'
+        };
+
+        existing.unshift(newApt);
+        localStorage.setItem('alwagih_appointments', JSON.stringify(existing));
+
+        if (typeof SheetsSync !== 'undefined') {
+            const res = await SheetsSync.syncCaseToSheet(newApt, 'upsert_booking');
+            localStorage.setItem('alwagih_appointments', JSON.stringify(existing));
+            if (res.synced) {
+                Utils.showToast(`✅ تم تسجيل الحالة (${newApt.booking_code}) وتسميعها مباشرة في شيت جوجل!`, 'success');
+            } else {
+                Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) وجاهزة للمزامنة مع شيت جوجل`, 'success');
+            }
+        }
+
+        document.getElementById('admin-sheet-booking-form')?.reset();
+        document.getElementById('admin-sheet-booking-modal')?.classList.add('hidden');
+    },
+
+    printMasterAdminReport() {
+        let appointments = [];
+        try {
+            const raw = localStorage.getItem('alwagih_appointments');
+            if (raw) appointments = JSON.parse(raw);
+        } catch (e) {}
+
+        const totalRev = appointments.filter(a => a.status !== 'cancelled').reduce((s, a) => s + Number(a.amount || 0), 0);
+        const totalPaid = appointments.filter(a => a.status !== 'cancelled').reduce((s, a) => s + Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0), 0);
+        const totalRem = appointments.filter(a => a.status !== 'cancelled').reduce((s, a) => s + Number(a.remaining_balance || 0), 0);
+
+        const win = window.open('', '_blank');
+        if (!win) return;
+        win.document.write(`
+            <html dir="rtl" lang="ar">
+            <head>
+                <title>التقرير الشامل للحجوزات والأسعار — مدير العيادة</title>
+                <style>
+                    body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; padding: 28px; color: #0f172a; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 11px; }
+                    th, td { border: 1px solid #cbd5e1; padding: 7px; text-align: right; }
+                    th { background: #0f172a; color: white; }
+                    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
+                    .kpi { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; background: #f8fafc; }
+                </style>
+            </head>
+            <body>
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0369a1;padding-bottom:12px;">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <img src="../../assets/logo-mark.svg" style="width:52px;height:52px;border-radius:12px;">
+                        <div>
+                            <h2 style="margin:0;color:#0369a1;">السجل التنفيذي الشامل للحجوزات والإجراءات والأسعار</h2>
+                            <div style="font-size:11px;color:#64748b;">مركز الوجيه / فيزيو إكسبيرت الطبي • مربوط بشيت جوجل (phyiso vist)</div>
+                        </div>
+                    </div>
+                    <div style="text-align:left;font-size:11px;">التاريخ: ${new Date().toLocaleDateString('ar-EG')}</div>
+                </div>
+                <div class="kpis">
+                    <div class="kpi"><div style="font-size:10px;color:#64748b;">إجمالي الحالات</div><strong style="font-size:16px;">${appointments.length}</strong></div>
+                    <div class="kpi"><div style="font-size:10px;color:#64748b;">إجمالي قيمة الإجراءات</div><strong style="font-size:16px;color:#0369a1;">${totalRev.toLocaleString()} ج.م</strong></div>
+                    <div class="kpi"><div style="font-size:10px;color:#64748b;">المحصل الفعلي</div><strong style="font-size:16px;color:#047857;">${totalPaid.toLocaleString()} ج.م</strong></div>
+                    <div class="kpi"><div style="font-size:10px;color:#64748b;">المتبقي على المرضى</div><strong style="font-size:16px;color:#be123c;">${totalRem.toLocaleString()} ج.م</strong></div>
+                </div>
+                <table>
+                    <thead>
+                        <tr><th>الكود</th><th>المريض</th><th>الهاتف</th><th>طبيب الكشف</th><th>المشرف</th><th>الإجراء / الجلسة</th><th>السعر</th><th>المدفوع</th><th>المتبقي</th><th>الدفع</th></tr>
+                    </thead>
+                    <tbody>
+                        ${appointments.map(a => `
+                            <tr>
+                                <td style="font-family:monospace;">${a.booking_code || a.id}</td>
+                                <td><strong>${a.patient_name || a.patient?.full_name || ''}</strong></td>
+                                <td style="font-family:monospace;">${a.patient_phone || ''}</td>
+                                <td>${a.exam_doctor || a.doctor_name || ''}</td>
+                                <td>${a.supervising_doctor || ''}</td>
+                                <td>${a.procedure_name || a.procedure_notes || 'جلسة'}</td>
+                                <td style="font-family:monospace;font-weight:bold;">${a.amount || 0} ج.م</td>
+                                <td style="font-family:monospace;">${a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0} ج.م</td>
+                                <td style="font-family:monospace;color:${(a.remaining_balance || 0) > 0 ? '#be123c' : '#475569'};">${a.remaining_balance || 0} ج.م</td>
+                                <td>${a.payment_method_label || (a.payment_type === 'corporate' ? 'تعاقد' : 'كاش')}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+                <script>window.onload = function(){ window.print(); }</script>
+            </body>
+            </html>
+        `);
+        win.document.close();
+    }
+
 };
 
 window.ClinicAdminApp = ClinicAdminApp;
