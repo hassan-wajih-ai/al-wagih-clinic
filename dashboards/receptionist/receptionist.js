@@ -11,6 +11,8 @@ const ReceptionistApp = {
     searchQuery: '',
     statusFilter: 'all',
     visibleLimit: 60,
+    sheetBundle: null,
+    _printAfterSave: false,
 
     async init() {
         const authData = await Auth.protectRoute(['receptionist', 'admin', 'superadmin']);
@@ -184,7 +186,7 @@ const ReceptionistApp = {
             try {
                 const parsed = JSON.parse(stored);
                 if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-            } catch (e) {}
+            } catch (e) { }
         }
         const mock = this.getMockAppointments();
         localStorage.setItem('alwagih_appointments', JSON.stringify(mock));
@@ -206,40 +208,164 @@ const ReceptionistApp = {
         this.renderAppointmentsTable();
         this.updateShiftSummaryKPIs();
 
-        // قراءة حية مباشرة من شيت جوجل في كل فتح للوحة (لضمان أحدث بيانات وأسعار صحيحة 100%)
+        // قراءة حية شاملة مباشرة من شيت جوجل (الحالات + المصروفات + الإيرادات اليومية + الإجراءات + اسم العيادة)
         if (typeof SheetsSync !== 'undefined') {
             try {
-                const sheetCases = await SheetsSync.fetchCasesFromSheet(1000);
-                if (sheetCases && sheetCases.length > 0) {
+                const bundle = await SheetsSync.fetchAllClinicData();
+                this.sheetBundle = bundle;
+                this.applyLiveBundleToUI(bundle);
+                if (bundle && bundle.cases && bundle.cases.length > 0) {
                     const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-                    this.appointments = [...localUnsynced, ...sheetCases];
+                    this.appointments = [...localUnsynced, ...bundle.cases];
                     this.saveStoredAppointments();
                     this.renderAppointmentsTable();
                     this.updateShiftSummaryKPIs();
                     this.updateSheetStatusBadge();
-                    Utils.showToast(`✅ تم قراءة ${sheetCases.length} حالة حقيقية بدقة من شيت جوجل`, 'success');
+                    this.populateQuickReceiptSelect();
+                    Utils.showToast(`✅ تم قراءة ${bundle.cases.length} حالة و ${bundle.procedures.length} إجراء من شيت (${bundle.clinicInfo.name})`, 'success');
                 }
             } catch (e) {
                 console.warn('Live sheet auto-pull error:', e);
             }
         }
+        this.populateQuickReceiptSelect();
+    },
+
+    applyLiveBundleToUI(bundle) {
+        if (!bundle) return;
+        // 1. تحديث قوائم الأطباء والإجراءات الحقيقية من الشيت
+        const examSelect = document.getElementById('modal-doctor-select');
+        const supSelect = document.getElementById('modal-supervising-doctor-select');
+        const procSelect = document.getElementById('modal-procedure-select');
+
+        if (examSelect && bundle.examDoctorNames && bundle.examDoctorNames.length > 0) {
+            examSelect.innerHTML = bundle.examDoctorNames.map(d => `<option value="${d}">${d}</option>`).join('');
+        }
+        if (supSelect && bundle.supervisingDoctorNames && bundle.supervisingDoctorNames.length > 0) {
+            supSelect.innerHTML = bundle.supervisingDoctorNames.map(d => `<option value="${d}">${d}</option>`).join('');
+        }
+        if (procSelect && bundle.procedures && bundle.procedures.length > 0) {
+            procSelect.innerHTML = bundle.procedures.map(p =>
+                `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)${p.fromSheet ? ' ★' : ''}</option>`
+            ).join('');
+        }
+
+        // 2. تحديث بطاقة الإيرادات والمصروفات اليومية
+        const day = bundle.latestDaySummary || { date: '—', revenue: 0, expenses: 0, net: 0 };
+        const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        setEl('rec-daily-date-label', day.date || 'اليوم');
+        setEl('rec-daily-rev', `${(day.revenue || 0).toLocaleString()} ج.م`);
+        setEl('rec-daily-exp', `${(day.expenses || 0).toLocaleString()} ج.م`);
+        setEl('rec-daily-net', `${(day.net || 0).toLocaleString()} ج.م`);
+        if (bundle.kpis) {
+            setEl('rec-sheet-tot-rev', `${(bundle.kpis.totalRevenue || 0).toLocaleString()} ج.م`);
+            setEl('rec-sheet-tot-exp', `${(bundle.kpis.totalExpenses || 0).toLocaleString()} ج.م`);
+        }
     },
 
     async pullFromGoogleSheet() {
         if (typeof SheetsSync === 'undefined') return;
-        Utils.showToast('🔄 جاري سحب كافة الحالات الحقيقية من شيت جوجل (phyiso vist — الورقة1)...', 'info');
-        const sheetCases = await SheetsSync.fetchCasesFromSheet(1000);
-        if (sheetCases && sheetCases.length > 0) {
+        Utils.showToast('🔄 جاري سحب كافة الحالات والإجراءات والإيرادات اليومية من شيت جوجل...', 'info');
+        const bundle = await SheetsSync.fetchAllClinicData();
+        this.sheetBundle = bundle;
+        this.applyLiveBundleToUI(bundle);
+        if (bundle && bundle.cases && bundle.cases.length > 0) {
             const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-            this.appointments = [...localUnsynced, ...sheetCases];
+            this.appointments = [...localUnsynced, ...bundle.cases];
             this.saveStoredAppointments();
             this.renderAppointmentsTable();
             this.updateShiftSummaryKPIs();
             this.updateSheetStatusBadge();
-            Utils.showToast(`✅ تم سحب ${sheetCases.length} حالة حقيقية مباشرة من شيت جوجل!`, 'success');
+            this.populateQuickReceiptSelect();
+            Utils.showToast(`✅ تم سحب ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف مباشرة من شيت جوجل!`, 'success');
         } else {
             Utils.showToast('تعذر سحب الحالات حالياً — تأكد من الاتصال بالإنترنت', 'warning');
         }
+    },
+
+    scrollToReceiptBox() {
+        const box = document.getElementById('rec-instant-receipt-box');
+        if (box && typeof box.scrollIntoView === 'function') {
+            box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    },
+
+    populateQuickReceiptSelect(selectedId) {
+        const sel = document.getElementById('rec-quick-receipt-select');
+        if (!sel) return;
+        const list = (this.appointments || []).slice(0, 60);
+        sel.innerHTML = list.map(a => {
+            const name = a.patient ? a.patient.full_name : a.patient_name;
+            const proc = a.procedure_name || a.procedure_notes || 'جلسة';
+            return `<option value="${a.id}">${a.booking_code || ''} — ${name} (${proc} • ${a.amount || 0} ج.م)</option>`;
+        }).join('');
+        if (selectedId) sel.value = selectedId;
+    },
+
+    printSelectedQuickReceipt() {
+        const sel = document.getElementById('rec-quick-receipt-select');
+        const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
+        if (!sel || !sel.value) {
+            Utils.showToast('اختر حالة المريض أولاً لطباعة الإيصال', 'warning');
+            return;
+        }
+        this.printReceipt(sel.value, fmt);
+    },
+
+    openCheckoutModal(apptId) {
+        const apt = this.appointments.find(a => a.id === apptId);
+        if (!apt) return;
+        const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        document.getElementById('checkout-appt-id').value = apt.id;
+        setEl('checkout-patient-name', apt.patient ? apt.patient.full_name : apt.patient_name);
+        setEl('checkout-proc-name', apt.procedure_name || apt.procedure_notes || 'جلسة');
+        setEl('checkout-total-amount', Utils.formatCurrency(apt.amount || 0));
+        setEl('checkout-patient-subtitle', `كود الحجز: ${apt.booking_code || apt.id}`);
+        const paidInput = document.getElementById('checkout-paid-input');
+        if (paidInput) paidInput.value = apt.amount || 0;
+        const methodSel = document.getElementById('checkout-pay-method');
+        if (methodSel && apt.payment_method_label) {
+            const found = Array.from(methodSel.options).find(o => o.value === apt.payment_method_label);
+            if (found) methodSel.value = found.value;
+        }
+        document.getElementById('rec-checkout-modal')?.classList.remove('hidden');
+    },
+
+    async confirmCheckoutAndPrint(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        const apptId = document.getElementById('checkout-appt-id')?.value;
+        const paidVal = parseFloat(document.getElementById('checkout-paid-input')?.value || '0') || 0;
+        const payMethod = document.getElementById('checkout-pay-method')?.value || 'كاش';
+
+        const apt = this.appointments.find(a => a.id === apptId);
+        if (!apt) return;
+
+        apt.patient_paid_amount = paidVal;
+        apt.remaining_balance = Math.max(0, Number(apt.amount || 0) - paidVal);
+        apt.payment_method_label = payMethod;
+        apt.payment_type = payMethod.includes('تعاقد') ? 'corporate' : 'cash';
+        apt.status = 'completed';
+        apt.paid_at = new Date().toLocaleTimeString('ar-EG');
+        apt.admin_notes = `تمت المحاسبة (${paidVal} ج.م - ${payMethod}) بواسطة ${this.currentStaff?.full_name || 'الريسبشن'}`;
+        this.saveStoredAppointments();
+
+        if (typeof SheetsSync !== 'undefined') {
+            await SheetsSync.syncCaseToSheet(apt, 'upsert_booking');
+            this.saveStoredAppointments();
+        }
+
+        document.getElementById('rec-checkout-modal')?.classList.add('hidden');
+        const badge = document.getElementById('rec-last-paid-badge');
+        if (badge) badge.textContent = `✅ آخر محاسبة: ${apt.patient_name} (${paidVal} ج.م)`;
+
+        this.populateQuickReceiptSelect(apt.id);
+        this.renderAppointmentsTable();
+        this.updateShiftSummaryKPIs();
+        this.updateSheetStatusBadge();
+
+        Utils.showToast(`✅ تمت المحاسبة وتسميع الحساب في الشيت — جاري طباعة الإيصال الآن 🧾`, 'success');
+        const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
+        this.printReceipt(apt.id, fmt);
     },
 
     openGoogleSheetSettings() {
@@ -351,6 +477,7 @@ const ReceptionistApp = {
                     <td class="py-3 px-3">${Utils.renderStatusBadge(apt.status)}</td>
                     <td class="py-3 px-3 text-center">
                         <div class="flex items-center justify-center gap-1 flex-wrap">
+                            <button onclick="ReceptionistApp.openCheckoutModal('${apt.id}')" title="محاسبة المريض وطباعة الإيصال الفوري" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">💰🧾 محاسبة وإيصال</button>
                             <button onclick="ReceptionistApp.sendWhatsAppConfirmation('${apt.id}')" title="إرسال واتساب يدوي" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">💬 واتساب</button>
                             ${remaining > 0 && apt.status !== 'cancelled' ? `
                                 <button onclick="ReceptionistApp.settlePatientBalance('${apt.id}')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 transition">💰 سداد المتبقي</button>
@@ -419,37 +546,41 @@ const ReceptionistApp = {
         }
     },
 
-    printReceipt(apptId) {
+    printReceipt(apptId, format = 'thermal') {
         const apt = this.appointments.find(a => a.id === apptId);
         if (!apt) return;
         const patientName = apt.patient ? apt.patient.full_name : apt.patient_name;
         const paid = apt.patient_paid_amount !== undefined ? Number(apt.patient_paid_amount) : Number(apt.amount || 0);
         const rem = Number(apt.remaining_balance || 0);
         const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+        const timeNow = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+        const maxW = format === 'a4' ? '680px' : '380px';
 
         const html = `
-        <div dir="rtl" style="max-width: 420px; margin: 0 auto; padding: 20px; background: white; color: #0f172a; border: 2px solid #0d9488; border-radius: 14px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; font-size: 12px;">
+        <div dir="rtl" style="max-width: ${maxW}; margin: 0 auto; padding: ${format === 'a4' ? '28px' : '18px'}; background: white; color: #0f172a; border: 2px solid #0d9488; border-radius: 14px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; font-size: ${format === 'a4' ? '13px' : '12px'};">
             <div style="text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 12px; margin-bottom: 12px;">
-                <img src="../../assets/logo-mark.svg" style="width: 48px; height: 48px; margin: 0 auto 6px; border-radius: 10px;" alt="شعار الوجيه">
-                <h2 style="margin: 0; font-size: 16px; color: #0f766e;">مركز الوجيه / فيزيو إكسبيرت التخصصي</h2>
-                <div style="font-size: 11px; color: #64748b;">إيصال حجز وحساب مريض رسمي</div>
-                <div style="font-family: monospace; font-weight: bold; margin-top: 4px; color: #0369a1;">كود الحجز: ${apt.booking_code || apt.id}</div>
+                <img src="../../assets/logo-mark.svg" style="width: 52px; height: 52px; margin: 0 auto 6px; border-radius: 10px;" alt="شعار المركز">
+                <h2 style="margin: 0; font-size: ${format === 'a4' ? '18px' : '15px'}; color: #0f766e;">${clinic.name}</h2>
+                <div style="font-size: 10px; color: #475569; margin-top: 2px;">📍 ${clinic.address} • 📞 ${clinic.phone}</div>
+                <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-top: 6px; background: #f0fdfa; display: inline-block; padding: 3px 12px; border-radius: 8px; border: 1px solid #99f6e4;">إيصال سداد ومحاسبة مريض رسمي</div>
+                <div style="font-family: monospace; font-weight: bold; margin-top: 5px; color: #0369a1;">كود الحجز: ${apt.booking_code || apt.id}</div>
             </div>
-            <div style="line-height: 1.9;">
-                <div><strong>التاريخ:</strong> ${dateStr} | <strong>الموعد:</strong> ${Utils.formatTime(apt.time_slot)}</div>
+            <div style="line-height: 1.95;">
+                <div><strong>تاريخ الإيصال:</strong> ${dateStr} — ${timeNow}</div>
                 <div><strong>اسم المريض:</strong> ${patientName}</div>
-                <div><strong>الهاتف:</strong> ${apt.patient_phone || '—'}</div>
+                <div><strong>الهاتف / واتساب:</strong> ${apt.patient_phone || '—'}</div>
                 <div><strong>طبيب الكشف:</strong> ${apt.exam_doctor || apt.doctor_name || '—'}</div>
                 <div><strong>الطبيب المشرف:</strong> ${apt.supervising_doctor || '—'}</div>
-                <div><strong>الإجراء / الجلسة:</strong> ${apt.procedure_name || apt.procedure_notes || 'جلسة'}</div>
-                <div><strong>طريقة الدفع:</strong> ${apt.payment_type === 'corporate' ? ('تعاقد - ' + (apt.contract_name || '')) : (apt.payment_method_label || 'كاش')}</div>
+                <div><strong>نوع الإجراء / الجلسة:</strong> ${apt.procedure_name || apt.procedure_notes || 'جلسة'}</div>
+                <div><strong>طريقة السداد:</strong> ${apt.payment_type === 'corporate' ? ('تعاقد - ' + (apt.contract_name || '')) : (apt.payment_method_label || 'كاش')}</div>
             </div>
-            <div style="margin-top: 12px; padding: 10px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; font-family: monospace;">
-                <div style="display: flex; justify-content: space-between;"><span>إجمالي قيمة الإجراء:</span><strong>${Utils.formatCurrency(apt.amount)}</strong></div>
-                <div style="display: flex; justify-content: space-between; color: #047857;"><span>المدفوع فعلياً:</span><strong>${Utils.formatCurrency(paid)}</strong></div>
-                <div style="display: flex; justify-content: space-between; color: ${rem > 0 ? '#be123c' : '#475569'};"><span>المتبقي على المريض:</span><strong>${Utils.formatCurrency(rem)}</strong></div>
+            <div style="margin-top: 14px; padding: 12px; background: #f0fdfa; border: 1.5px solid #14b8a6; border-radius: 10px; font-family: monospace;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;"><span>إجمالي قيمة الإجراء:</span><strong>${Utils.formatCurrency(apt.amount)}</strong></div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px; color: #047857; font-size: 13px;"><span>المبلغ المدفوع الآن:</span><strong>${Utils.formatCurrency(paid)}</strong></div>
+                <div style="display: flex; justify-content: space-between; color: ${rem > 0 ? '#be123c' : '#475569'};"><span>المتبقي على المريض:</span><strong>${rem > 0 ? Utils.formatCurrency(rem) : '0 ج.م (خالص السداد ✓)'}</strong></div>
             </div>
-            <div style="text-align: center; margin-top: 14px; font-size: 10px; color: #64748b;">
+            <div style="text-align: center; margin-top: 14px; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 10px; color: #64748b;">
                 أصدر بواسطة: ${this.currentStaff?.full_name || 'الاستقبال'} • نتمنى لكم دوام الصحة والعافية
             </div>
         </div>`;
@@ -722,9 +853,19 @@ const ReceptionistApp = {
                 const dateReset = document.getElementById('modal-date');
                 if (dateReset) dateReset.value = new Date().toISOString().split('T')[0];
                 if (corpContainer) corpContainer.classList.add('hidden');
+                this.populateQuickReceiptSelect(newApt.id);
                 this.renderAppointmentsTable();
                 this.updateShiftSummaryKPIs();
                 this.updateSheetStatusBadge();
+
+                // إذا اختار موظف الاستقبال «حفظ ومحاسبة وطباعة الإيصال فوراً»
+                if (this._printAfterSave) {
+                    this._printAfterSave = false;
+                    const badge = document.getElementById('rec-last-paid-badge');
+                    if (badge) badge.textContent = `✅ آخر محاسبة: ${newApt.patient_name} (${newApt.patient_paid_amount} ج.م)`;
+                    const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
+                    this.printReceipt(newApt.id, fmt);
+                }
             };
         }
     },
