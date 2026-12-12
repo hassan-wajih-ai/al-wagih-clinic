@@ -189,30 +189,30 @@ function doPost(e) {
       });
     }
 
-    // تسجيل مصروف يومي (لمدير العيادة فقط — الأعمدة Q إلى T)
+    // تسجيل مصروف يومي (لمدير العيادة والمدير المالي — الأعمدة R(18) إلى U(21))
     if (action === 'add_expense') {
-      if (actorRole !== 'admin' && actorRole !== 'superadmin') {
-        return jsonResponse({ ok: false, error: 'تسجيل المصروفات مسموح لمدير العيادة فقط.' });
+      if (actorRole !== 'admin' && actorRole !== 'superadmin' && actorRole !== 'accountant') {
+        return jsonResponse({ ok: false, error: 'تسجيل المصروفات مسموح لمدير العيادة والمدير المالي فقط.' });
       }
       var maxRows = Math.max(sheet.getLastRow(), DATA_START_ROW);
-      var colR = sheet.getRange(DATA_START_ROW, 18, maxRows - DATA_START_ROW + 1, 1).getDisplayValues();
+      var colS = sheet.getRange(DATA_START_ROW, 19, maxRows - DATA_START_ROW + 1, 1).getDisplayValues();
       var expRow = -1;
-      for (var k = 0; k < colR.length; k++) {
-        if (!(colR[k][0] || '').trim()) {
+      for (var k = 0; k < colS.length; k++) {
+        if (!(colS[k][0] || '').trim()) {
           expRow = DATA_START_ROW + k;
           break;
         }
       }
       if (expRow === -1) expRow = maxRows + 1;
 
-      sheet.getRange(expRow, 17, 1, 4).setValues([[
+      sheet.getRange(expRow, 18, 1, 4).setValues([[
         rec.date || todayStr,
         rec.description || '',
         Number(rec.amount || 0),
         rec.notes || ('بواسطة: ' + (payload.actorName || 'مدير العيادة'))
       ]]);
 
-      return jsonResponse({ ok: true, rowNumber: expRow, message: 'تم تسجيل المصروف بنجاح في الشيت' });
+      return jsonResponse({ ok: true, rowNumber: expRow, message: 'تم تسجيل المصروف بنجاح في الأعمدة R:U بالشيت' });
     }
 
     return jsonResponse({ ok: false, error: 'Unknown action: ' + action });
