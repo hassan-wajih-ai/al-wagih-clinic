@@ -74,7 +74,7 @@
                     <span class="font-bold text-purple-600">EN</span>
                 </button>
 
-                <button type="button" onclick="DoctorApp.openMyCommissionsModal()" class="btn-press flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition shadow-sm">
+                <button type="button" id="doc-commissions-nav-btn" onclick="DoctorApp.openMyCommissionsModal()" class="btn-press hidden flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition shadow-sm">
                     <span>💰</span>
                     <span>مستحقاتي وعمولاتي</span>
                 </button>
@@ -95,10 +95,12 @@
         <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
             <div class="flex items-center justify-between border-b pb-3">
                 <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-                    <span>قائمة انتظار اليوم</span>
+                    <span>قائمة حجوزات وانتظار اليوم</span>
                     <span id="waiting-count-badge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700">0 مرضى بالانتظار</span>
                 </h3>
-                <span class="text-xs text-slate-400">تحديث فوري</span>
+                <button type="button" onclick="DoctorApp.refreshBookingsFromSheet()" class="btn-press px-2.5 py-1 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold transition">
+                    🔄 تحديث الحجوزات
+                </button>
             </div>
             <div id="waiting-list" class="space-y-2">
                 <!-- يُملأ بواسطة doctor.js -->
@@ -149,25 +151,33 @@
                     <span>🖨️</span>
                     <span>طباعة الروشتة (A4 / حراري)</span>
                 </button>
+                <button type="button" onclick="DoctorApp.switchClinicMode('report')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5">
+                    <span>📄</span>
+                    <span>كتابة وطباعة تقرير طبي</span>
+                </button>
                 <button type="button" onclick="DoctorApp.openPatientHistoryResultsModal()" class="btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white shadow-sm flex items-center gap-1.5">
                     <span>📑</span>
                     <span>نتائج الفحوصات السابقة</span>
                 </button>
             </div>
 
-            <!-- Clinic Mode Subtabs (General, Dental, Day Surgery) -->
-            <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+            <!-- Clinic Mode Subtabs (General, Medical Report, Dental, Day Surgery) -->
+            <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
                 <button type="button" id="doc-mode-btn-general" onclick="DoctorApp.switchClinicMode('general')" class="btn-press px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white shadow-sm transition flex items-center gap-1.5">
                     <span>🩺</span>
                     <span>الكشف العام والروشتة</span>
                 </button>
+                <button type="button" id="doc-mode-btn-report" onclick="DoctorApp.switchClinicMode('report')" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
+                    <span>📄</span>
+                    <span>التقارير الطبية الرسمية وطباعتها</span>
+                </button>
                 <button type="button" id="doc-mode-btn-dental" onclick="DoctorApp.switchClinicMode('dental')" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
                     <span>🦷</span>
-                    <span>مخطط الأسنان التفاعلي (Odontogram)</span>
+                    <span>مخطط الأسنان التفاعلي</span>
                 </button>
                 <button type="button" id="doc-mode-btn-surgery" onclick="DoctorApp.switchClinicMode('surgery')" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
                     <span>🏥</span>
-                    <span>جراحة اليوم الواحد والعمليات (Day Surgery)</span>
+                    <span>جراحة اليوم الواحد</span>
                 </button>
             </div>
 
@@ -271,6 +281,91 @@
                         </button>
                     </div>
                 </form>
+            </div>
+
+            <!-- 1.5 نمط كتابة وطباعة التقارير الطبية الرسمية (Official Medical Report Writer) -->
+            <div id="doc-mode-report-container" class="hidden space-y-4">
+                <div class="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                        <div>
+                            <h4 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+                                <span>📄</span>
+                                <span>كتابة وطباعة التقرير الطبي الرسمي (Official Medical Report)</span>
+                            </h4>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">إصدار التقارير الطبية المعتمدة وتقارير العلاج الطبيعي والإجازات المرضية والتحويلات وطباعتها مباشرة</p>
+                        </div>
+                        <button type="button" onclick="DoctorApp.applyMedicalReportTemplate()" class="btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">
+                            ✨ تعبئة قالب تلقائي حسب النوع
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نوع التقرير الطبي</label>
+                            <select id="med-report-type" onchange="DoctorApp.applyMedicalReportTemplate()" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold">
+                                <option value="comprehensive">📋 تقرير طبي شامل لحالة المريض</option>
+                                <option value="physio">🏃‍♂️ تقرير علاج طبيعي وتأهيل حركي</option>
+                                <option value="sick_leave">🛌 تقرير طبي وتوصية بإجازة مرضية</option>
+                                <option value="referral">🏥 تقرير تحويل لاستشاري / مستشفى</option>
+                                <option value="fitness">✅ شهادة لياقة وخلو من الأمراض</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المريض</label>
+                            <input type="text" id="med-report-patient-name" placeholder="اسم المريض الكامل" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">السن</label>
+                                <input type="text" id="med-report-patient-age" placeholder="مثال: 38 سنة" class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الراحة (أيام)</label>
+                                <input type="number" id="med-report-rest-days" value="0" min="0" max="90" class="w-full px-2.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono font-bold">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الشكوى الرئيسية والتاريخ المرضي</label>
+                            <textarea id="med-report-complaint" rows="2" placeholder="يشتكي المريض من..." class="w-full p-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نتائج الفحص الإكلينيكي والفحوصات</label>
+                            <textarea id="med-report-findings" rows="2" placeholder="بالفحص السريري تبين..." class="w-full p-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"></textarea>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">التشخيص الطبي النهائي (Final Diagnosis)</label>
+                        <input type="text" id="med-report-diagnosis" placeholder="التشخيص المعتمد..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">التوصيات الطبية وخطة العلاج والجلسات</label>
+                        <textarea id="med-report-recommendations" rows="3" placeholder="يوصى بـ... ومتابعة العيادة بعد..." class="w-full p-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                        <button type="button" onclick="DoctorApp.saveMedicalReport(false)" class="btn-press px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition flex items-center gap-1.5">
+                            <span>💾</span> <span>حفظ في سجل التقارير</span>
+                        </button>
+                        <button type="button" onclick="DoctorApp.saveMedicalReport(true)" class="btn-press px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-600/25 transition flex items-center gap-1.5">
+                            <span>🖨️</span> <span>حفظ وطباعة التقرير الطبي الرسمي (A4)</span>
+                        </button>
+                    </div>
+
+                    <!-- أرشيف التقارير الطبية المحفوظة -->
+                    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                        <h5 class="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                            <span>🗂️</span> <span>أرشيف التقارير الطبية الصادرة (إعادة طباعة في أي وقت):</span>
+                        </h5>
+                        <div id="doc-saved-reports-list" class="space-y-2 max-h-48 overflow-y-auto">
+                            <!-- يملأ بواسطة doctor.js -->
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- 2. نمط عيادة ومخطط الأسنان التفاعلي (Dental Odontogram) -->
@@ -564,9 +659,10 @@
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">ملاحظات الطبيب لفني المعمل</label>
                     <input type="text" id="doc-lab-notes" placeholder="مطلوب بصفة عاجلة، المريض صائم 12 ساعة..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100">
                 </div>
-                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                     <button type="button" onclick="document.getElementById('doctor-lab-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">إلغاء</button>
-                    <button type="button" onclick="DoctorApp.submitOrderLab()" class="btn-press px-5 py-2 rounded-xl text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-700 shadow-md">إرسال الطلب للمعمل</button>
+                    <button type="button" onclick="DoctorApp.submitOrderLab(false)" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-white bg-cyan-600 hover:bg-cyan-700 shadow-md">إرسال الطلب للمعمل</button>
+                    <button type="button" onclick="DoctorApp.submitOrderLab(true)" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 shadow-md flex items-center gap-1"><span>🖨️</span><span>إرسال وطباعة طلب التحاليل</span></button>
                 </div>
             </div>
         </div>
@@ -635,9 +731,10 @@
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">الدواعي الإكلينيكية (Clinical Indication)</label>
                     <input type="text" id="doc-rad-notes" placeholder="ألم أسفل الظهر مع تنميل، استبعاد التهاب رئوي..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100">
                 </div>
-                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                     <button type="button" onclick="document.getElementById('doctor-rad-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">إلغاء</button>
-                    <button type="button" onclick="DoctorApp.submitOrderRad()" class="btn-press px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md">إرسال الطلب لمركز الأشعة</button>
+                    <button type="button" onclick="DoctorApp.submitOrderRad(false)" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md">إرسال الطلب لمركز الأشعة</button>
+                    <button type="button" onclick="DoctorApp.submitOrderRad(true)" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 shadow-md flex items-center gap-1"><span>🖨️</span><span>إرسال وطباعة طلب الأشعة</span></button>
                 </div>
             </div>
         </div>
@@ -1045,6 +1142,7 @@
     <script src="../../js/config.js"></script>
     <script src="../../js/utils.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/medical_catalog.js"></script>
     <script src="doctor.js"></script>
 </body>
