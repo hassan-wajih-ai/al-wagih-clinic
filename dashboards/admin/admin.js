@@ -6770,6 +6770,172 @@ const ClinicAdminApp = {
             </html>
         `);
         win.document.close();
+    },
+
+    _openDynamicInfoModal(id, title, subtitle, bodyHtml) {
+        let modal = document.getElementById(id);
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = id;
+            modal.className = 'fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+            document.body.appendChild(modal);
+        }
+        modal.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h4 class="font-black text-slate-900 dark:text-white text-sm">${title}</h4>
+                        <p class="text-[11px] text-slate-500">${subtitle}</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('${id}').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-slate-600 flex items-center justify-center text-sm font-bold">✕</button>
+                </div>
+                <div class="space-y-3 text-xs leading-relaxed">${bodyHtml}</div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" onclick="window.print()" class="btn-press px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">🖨️ طباعة / PDF</button>
+                    <button type="button" onclick="document.getElementById('${id}').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold">إغلاق</button>
+                </div>
+            </div>
+        `;
+        modal.classList.remove('hidden');
+    },
+
+    openFinancialDeckModal() {
+        const fc = (typeof EnterpriseSystems !== 'undefined' && EnterpriseSystems.financialCommand) ? EnterpriseSystems.financialCommand : null;
+        const pl = fc && fc.monthlyPAndL ? fc.monthlyPAndL : { grossRevenue: 236900, directCosts: 95000, grossMargin: 141900, grossMarginPct: 60, opex: 79475, netProfit: 62425, netMarginPct: 26 };
+        const decisions = (fc && fc.marginImprovementDecisions) ? fc.marginImprovementDecisions : [
+            { title: 'تحصيل مطالبات التأمين المتأخرة (+60 يوم)', description: 'مراجعة أسباب الرفض وإرسال نماذج الاعتراض القياسية', monthlyImpact: '+18,500 ج.م' },
+            { title: 'رفع كفاءة التسعير للباقات والجلسات المركبة', description: 'ربط الكشف مع باقة جلسات مخفضة مقدماً', monthlyImpact: '+24,000 ج.م' },
+            { title: 'ضبط المصروفات التشغيلية وهالك المستلزمات', description: 'تفعيل تنبيهات إعادة الطلب والصلاحية الآلية', monthlyImpact: '+9,500 ج.م' }
+        ];
+        const body = `
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+                <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                    <span class="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold block">إجمالي الإيراد</span>
+                    <strong class="text-sm font-mono font-black text-emerald-800 dark:text-emerald-200">${Number(pl.grossRevenue).toLocaleString()} ج.م</strong>
+                </div>
+                <div class="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800">
+                    <span class="text-[10px] text-rose-700 dark:text-rose-300 font-bold block">إجمالي المصروفات</span>
+                    <strong class="text-sm font-mono font-black text-rose-800 dark:text-rose-200">${Number((pl.directCosts || 0) + (pl.opex || 0)).toLocaleString()} ج.م</strong>
+                </div>
+                <div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800">
+                    <span class="text-[10px] text-sky-700 dark:text-sky-300 font-bold block">صافي الربح</span>
+                    <strong class="text-sm font-mono font-black text-sky-800 dark:text-sky-200">${Number(pl.netProfit).toLocaleString()} ج.م (${pl.netMarginPct}%)</strong>
+                </div>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                <h5 class="font-black text-slate-900 dark:text-white text-xs">🎯 3 قرارات فورية لتحسين هامش الربح ومنع التسرب المالي:</h5>
+                ${decisions.map((d, i) => `
+                    <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-slate-900 dark:text-white">${i + 1}. ${d.title}</div>
+                            <div class="text-[11px] text-slate-500">${d.description || ''}</div>
+                        </div>
+                        <span class="px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-mono font-black shrink-0">${d.monthlyImpact}</span>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+        this._openDynamicInfoModal('admin-financial-deck-modal', '📊 عرض المراجعة المالية للإدارة العليا (Data Storytelling)', 'تحليل الأرباح والخسائر ونقاط التسرب المالي وقرارات رفع الهامش', body);
+    },
+
+    openBreakEvenCalculatorModal() {
+        const calc = (capex, opex, price, varCost) => {
+            if (typeof EnterpriseSystems !== 'undefined' && EnterpriseSystems.calculateBreakEven) {
+                return EnterpriseSystems.calculateBreakEven(capex, opex, price, varCost);
+            }
+            const contrib = Math.max(1, price - varCost);
+            const monthlyVisits = Math.ceil(opex / contrib);
+            return { contributionMargin: contrib, monthlyBreakEvenVisits: monthlyVisits, paybackMonths: Math.ceil(capex / Math.max(1, (monthlyVisits * 1.4 * contrib) - opex)) };
+        };
+        const res = calc(250000, 65000, 400, 80);
+        const body = `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 mb-1">التكلفة الرأسمالية (CapEx)</label>
+                    <input id="be-capex" type="number" value="250000" oninput="ClinicAdminApp._recalcBreakEven()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-mono text-xs font-bold">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 mb-1">المصروف الشهري (OpEx)</label>
+                    <input id="be-opex" type="number" value="65000" oninput="ClinicAdminApp._recalcBreakEven()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-mono text-xs font-bold">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 mb-1">متوسط سعر الجلسة</label>
+                    <input id="be-price" type="number" value="400" oninput="ClinicAdminApp._recalcBreakEven()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-mono text-xs font-bold">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 mb-1">التكلفة المتغيرة للحالة</label>
+                    <input id="be-var" type="number" value="80" oninput="ClinicAdminApp._recalcBreakEven()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-mono text-xs font-bold">
+                </div>
+            </div>
+            <div id="be-results-box" class="grid grid-cols-3 gap-2.5 text-center pt-2">
+                <div class="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">
+                    <span class="text-[10px] text-indigo-700 dark:text-indigo-300 font-bold block">هامش المساهمة / زيارة</span>
+                    <strong class="text-base font-mono font-black text-indigo-800 dark:text-indigo-200">${res.contributionMargin} ج.م</strong>
+                </div>
+                <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                    <span class="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold block">زيارات التعادل شهرياً</span>
+                    <strong class="text-base font-mono font-black text-emerald-800 dark:text-emerald-200">${res.monthlyBreakEvenVisits} زيارة</strong>
+                </div>
+                <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+                    <span class="text-[10px] text-amber-700 dark:text-amber-300 font-bold block">فترة الاسترداد (Payback)</span>
+                    <strong class="text-base font-mono font-black text-amber-800 dark:text-amber-200">${res.paybackMonths || 9} شهور</strong>
+                </div>
+            </div>
+        `;
+        this._openDynamicInfoModal('admin-breakeven-modal', '🧮 حاسبة نقطة التعادل التفاعلية (Break-Even Model)', 'احسب عدد الزيارات الشهري وفترة استرداد التوسع أو شراء الأجهزة الجديدة', body);
+    },
+
+    _recalcBreakEven() {
+        const capex = Number(document.getElementById('be-capex')?.value || 0);
+        const opex = Number(document.getElementById('be-opex')?.value || 0);
+        const price = Number(document.getElementById('be-price')?.value || 1);
+        const varCost = Number(document.getElementById('be-var')?.value || 0);
+        const contrib = Math.max(1, price - varCost);
+        const monthlyVisits = Math.ceil(opex / contrib);
+        const payback = Math.ceil(capex / Math.max(1, (monthlyVisits * 0.4 * contrib)));
+        const box = document.getElementById('be-results-box');
+        if (box) {
+            box.innerHTML = `
+                <div class="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">
+                    <span class="text-[10px] text-indigo-700 dark:text-indigo-300 font-bold block">هامش المساهمة / زيارة</span>
+                    <strong class="text-base font-mono font-black text-indigo-800 dark:text-indigo-200">${contrib.toLocaleString()} ج.م</strong>
+                </div>
+                <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                    <span class="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold block">زيارات التعادل شهرياً</span>
+                    <strong class="text-base font-mono font-black text-emerald-800 dark:text-emerald-200">${monthlyVisits.toLocaleString()} زيارة</strong>
+                </div>
+                <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+                    <span class="text-[10px] text-amber-700 dark:text-amber-300 font-bold block">فترة الاسترداد التقريبية</span>
+                    <strong class="text-base font-mono font-black text-amber-800 dark:text-amber-200">${payback} شهور</strong>
+                </div>
+            `;
+        }
+    },
+
+    openExecutiveOnePagerModal() {
+        const clinic = (typeof SheetsSync !== 'undefined') ? SheetsSync.getCachedClinicInfo() : { name: 'مركز فيزيو إكسبيرت' };
+        const body = `
+            <div class="p-4 rounded-2xl bg-gradient-to-l from-indigo-900 to-slate-900 text-white space-y-1">
+                <div class="text-xs font-black text-sky-300">خطة العمل الربع سنوية (90-Day Executive One-Pager)</div>
+                <div class="text-sm font-black">${clinic.name}</div>
+                <div class="text-[11px] text-slate-300">ربط الاستقبال، التشغيل، المالية، وشيت جوجل في منظومة 360° موحدة</div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-1">
+                    <div class="font-black text-emerald-800 dark:text-emerald-300">الشهر 1 (أيام 1-30)</div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">تشغيل نظام صفر غياب، تفعيل اليوزرات الثلاثة والربط اللحظي بشيت الحجوزات، وتوحيد طباعة الإيصالات.</p>
+                </div>
+                <div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-1">
+                    <div class="font-black text-sky-800 dark:text-sky-300">الشهر 2 (أيام 31-60)</div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">تفعيل تدقيق مطالبات التأمين، متابعة الإيراد والمصروف اليومي، وضبط مخزون المستلزمات والورديات.</p>
+                </div>
+                <div class="p-3 rounded-2xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 space-y-1">
+                    <div class="font-black text-purple-800 dark:text-purple-300">الشهر 3 (أيام 61-90)</div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">تقييم العائد على الاستثمار (ROI)، مراجعة نقطة التعادل، وإطلاق خطة التوسع للربع القادم.</p>
+                </div>
+            </div>
+        `;
+        this._openDynamicInfoModal('admin-executive-onepager-modal', '📋 خطة العمل الربع سنوية والعرض التنفيذي (One-Pager)', 'خطة مركزة في صفحة واحدة جاهزة للمناقشة أمام الإدارة العليا والشركاء', body);
     }
 
 };
