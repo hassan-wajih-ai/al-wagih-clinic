@@ -19,8 +19,8 @@ const DoctorApp = {
         if (!authData) return;
 
         this.currentDoctor = authData.profile;
-        document.getElementById('user-display-name').textContent = this.currentDoctor.full_name || 'د. الطبيب المعالج';
-        document.getElementById('doctor-title').textContent = `عيادة: ${this.currentDoctor.full_name || 'الكشف الطبي'}`;
+        const displayNameEl = document.getElementById('user-display-name');
+        if (displayNameEl) displayNameEl.textContent = this.currentDoctor.full_name || 'الطبيب';
 
         this.applyDoctorRoleRestrictions();
         this.populateDrugSelect();
