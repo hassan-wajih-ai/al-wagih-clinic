@@ -47,8 +47,8 @@
                     <img src="../../assets/logo-mark.svg" alt="شعار نظام الوجيه الطبي" class="w-10 h-10 rounded-2xl shadow-md shadow-teal-500/20 object-contain hover:scale-105 transition-transform duration-300">
                 </a>
                 <div>
-                    <h1 class="text-base font-bold text-slate-800 dark:text-white" data-i18n="role_receptionist">مكتب الاستقبال والريسبشن والحجوزات</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">الحجز والإجراءات • عمل العيادة • حساب المرضى • الربط المباشر بشيت جوجل</p>
+                    <h1 class="text-base font-bold text-slate-800 dark:text-white live-clinic-name">مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 live-clinic-meta">📍 الإسكندرية، سموحة • مكتب الاستقبال والحجوزات وحساب المرضى وطباعة الإيصالات</p>
                 </div>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
@@ -99,6 +99,99 @@
                 <a href="https://docs.google.com/spreadsheets/d/1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0/edit?usp=sharing" target="_blank" class="btn-press px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold border border-slate-700 transition">
                     🔗 فتح الشيت ↗
                 </a>
+            </div>
+        </div>
+
+        <!-- Reception Quick-Icons Bar (8 Rich Action Icons) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-center">
+            <button type="button" onclick="document.getElementById('btn-open-booking-modal').click()" class="btn-press p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 border border-teal-200 dark:border-teal-800 flex flex-col items-center gap-1 transition">
+                <span class="text-xl">➕</span>
+                <span class="text-[11px] font-black text-teal-900 dark:text-teal-200">حجز وإجراء جديد</span>
+            </button>
+            <button type="button" onclick="ReceptionistApp.scrollToReceiptBox()" class="btn-press p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 flex flex-col items-center gap-1 transition">
+                <span class="text-xl">🧾</span>
+                <span class="text-[11px] font-black text-emerald-900 dark:text-emerald-200">طباعة إيصال فوري</span>
+            </button>
+            <button type="button" onclick="document.getElementById('rec-filter-select').value='balance_due'; ReceptionistApp.onSearchChanged();" class="btn-press p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 border border-rose-200 dark:border-rose-800 flex flex-col items-center gap-1 transition">
+                <span class="text-xl">💳</span>
+                <span class="text-[11px] font-black text-rose-900 dark:text-rose-200">عليهم متبقي مالي</span>
+            </button>
+            <button type="button" onclick="ReceptionistApp.pullFromGoogleSheet()" class="btn-press p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 border border-sky-200 dark:border-sky-800 flex flex-col items-center gap-1 transition">
+                <span class="text-xl">🔄</span>
+                <span class="text-[11px] font-black text-sky-900 dark:text-sky-200">تحديث من الشيت</span>
+            </button>
+            <button type="button" onclick="ReceptionistApp.openGoogleSheetSettings()" class="btn-press p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 flex flex-col items-center gap-1 transition">
+                <span class="text-xl">📊</span>
+                <span class="text-[11px] font-black text-indigo-900 dark:text-indigo-200">إعداد الشيت</span>
+            </button>
+            <button type="button" onclick="ReceptionistApp.printDailySchedule()" class="btn-press p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 border border-amber-200 dark:border-amber-800 flex flex-col items-center gap-1 transition">
+                <span class="text-xl">🖨️</span>
+                <span class="text-[11px] font-black text-amber-900 dark:text-amber-200">طباعة كشف اليوم</span>
+            </button>
+            <button type="button" onclick="ReceptionistApp.openShiftCloseoutModal()" class="btn-press p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-1 transition">
+                <span class="text-xl">📗</span>
+                <span class="text-[11px] font-black text-slate-800 dark:text-slate-100">تقفيل الوردية</span>
+            </button>
+            <a href="../queue/index.html" target="_blank" class="btn-press p-3 rounded-2xl bg-cyan-50 dark:bg-cyan-950/40 hover:bg-cyan-100 border border-cyan-200 dark:border-cyan-800 flex flex-col items-center gap-1 transition">
+                <span class="text-xl">📺</span>
+                <span class="text-[11px] font-black text-cyan-900 dark:text-cyan-200">شاشة الانتظار TV</span>
+            </a>
+        </div>
+
+        <!-- Instant Post-Payment Receipt Station (خانة طباعة الإيصال بعد المحاسبة) + Today's Daily Revenue/Expense Summary -->
+        <div id="rec-instant-receipt-box" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-8 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border-2 border-emerald-200 dark:border-emerald-800 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base font-bold">🧾</span>
+                        <div>
+                            <h3 class="text-sm font-black text-slate-900 dark:text-white">خانة طباعة الإيصال الفوري للريسبشن بعد محاسبة المريض</h3>
+                            <p class="text-[11px] text-slate-500">اختر الحالة التي حاسبت للتو أو اضغط زر «💰🧾 محاسبة وإيصال» من الجدول لطباعة الإيصال فوراً</p>
+                        </div>
+                    </div>
+                    <span id="rec-last-paid-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">جاهز للطباعة</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                    <div class="sm:col-span-6">
+                        <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">اختر المريض / آخر مريض قام بالمحاسبة:</label>
+                        <select id="rec-quick-receipt-select" class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"></select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">حجم ورق الإيصال:</label>
+                        <select id="rec-receipt-format" class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white">
+                            <option value="thermal">🧾 إيصال حراري 80mm</option>
+                            <option value="a4">📄 إيصال رسمي A4</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <button type="button" onclick="ReceptionistApp.printSelectedQuickReceipt()" class="btn-press w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-600/20 flex items-center justify-center gap-1.5">
+                            <span>🖨️</span> <span>طباعة الإيصال الآن</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Daily Revenue & Expenses Card from Sheet -->
+            <div class="lg:col-span-4 bg-gradient-to-br from-slate-900 to-sky-950 text-white p-4 sm:p-5 rounded-3xl border border-sky-700/40 shadow-md flex flex-col justify-between space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-black text-sky-300">📅 ملخص الإيرادات والمصروفات اليومية</span>
+                    <span id="rec-daily-date-label" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-sky-200">—</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center pt-1">
+                    <div class="p-2 rounded-xl bg-white/10">
+                        <span class="text-[10px] text-emerald-300 block">إيراد اليوم</span>
+                        <strong id="rec-daily-rev" class="text-xs sm:text-sm font-mono font-black text-emerald-200">0 ج.م</strong>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white/10">
+                        <span class="text-[10px] text-rose-300 block">مصروفات اليوم</span>
+                        <strong id="rec-daily-exp" class="text-xs sm:text-sm font-mono font-black text-rose-200">0 ج.م</strong>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white/10">
+                        <span class="text-[10px] text-sky-300 block">صافي اليوم</span>
+                        <strong id="rec-daily-net" class="text-xs sm:text-sm font-mono font-black text-white">0 ج.م</strong>
+                    </div>
+                </div>
+                <div class="text-[10px] text-slate-300 text-center">إجمالي الشيت: إيراد <strong id="rec-sheet-tot-rev" class="font-mono text-emerald-300">0</strong> • مصروف <strong id="rec-sheet-tot-exp" class="font-mono text-rose-300">0</strong></div>
             </div>
         </div>
 
@@ -314,10 +407,13 @@
                     <div id="modal-calc-preview" class="hidden p-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800"></div>
                 </div>
 
-                <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                     <button type="button" onclick="document.getElementById('booking-modal').classList.add('hidden')" class="btn-press px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">إلغاء</button>
-                    <button type="submit" class="btn-press px-5 py-2.5 rounded-xl text-xs font-black text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-500/20 flex items-center gap-1.5">
-                        <span>💾</span> <span>حفظ الحالة وتسميعها في شيت جوجل</span>
+                    <button type="submit" onclick="ReceptionistApp._printAfterSave = false" class="btn-press px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md flex items-center gap-1.5">
+                        <span>💾</span> <span>حفظ وتسميع بالشيت</span>
+                    </button>
+                    <button type="submit" onclick="ReceptionistApp._printAfterSave = true" class="btn-press px-5 py-2.5 rounded-xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/25 flex items-center gap-1.5">
+                        <span>🧾</span> <span>حفظ ومحاسبة وطباعة الإيصال فوراً</span>
                     </button>
                 </div>
             </form>
@@ -363,6 +459,51 @@
                     <span>📗 تصدير تقرير الوردية التفصيلي (Excel)</span>
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal: Patient Payment Checkout & Instant Receipt Print -->
+    <div id="rec-checkout-modal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 text-slate-800 dark:text-slate-100">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base font-bold">💰</span>
+                    <div>
+                        <h4 class="font-black text-sm">محاسبة المريض وطباعة الإيصال الفوري</h4>
+                        <p class="text-[11px] text-slate-500" id="checkout-patient-subtitle">تأكيد التحصيل وتسميع الحساب في الشيت</p>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('rec-checkout-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">✕</button>
+            </div>
+            <form id="rec-checkout-form" onsubmit="ReceptionistApp.confirmCheckoutAndPrint(event)" class="space-y-3">
+                <input type="hidden" id="checkout-appt-id">
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+                    <div>المريض: <strong id="checkout-patient-name">—</strong></div>
+                    <div>الإجراء / الجلسة: <strong id="checkout-proc-name">—</strong></div>
+                    <div>قيمة الإجراء الإجمالية: <strong id="checkout-total-amount" class="font-mono text-sky-600">0 ج.م</strong></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold mb-1">المبلغ المدفوع (ج.م) *</label>
+                        <input type="number" id="checkout-paid-input" required min="0" class="w-full px-3 py-2 text-xs rounded-xl border border-emerald-400 bg-white dark:bg-slate-950 font-mono font-black text-emerald-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold mb-1">طريقة السداد</label>
+                        <select id="checkout-pay-method" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="كاش">💵 كاش</option>
+                            <option value="فودافون كاش / إنستاباي">📱 فودافون كاش / إنستاباي</option>
+                            <option value="فيزا">💳 فيزا</option>
+                            <option value="تعاقد">🏢 تعاقد</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <button type="button" onclick="document.getElementById('rec-checkout-modal').classList.add('hidden')" class="px-4 py-2 text-xs font-bold rounded-xl text-slate-600 hover:bg-slate-100">إلغاء</button>
+                    <button type="submit" class="btn-press px-5 py-2.5 text-xs font-black rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-md flex items-center gap-1.5">
+                        <span>🧾</span> <span>تأكيد المحاسبة وطباعة الإيصال</span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
