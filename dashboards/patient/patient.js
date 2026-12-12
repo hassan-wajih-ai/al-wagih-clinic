@@ -12,8 +12,14 @@ const PatientApp = {
     activePrepFilter: 'all',
 
     async init() {
-        const authData = await Auth.protectRoute(['patient', 'admin', 'superadmin']);
-        if (!authData) return;
+        let authData = null;
+        const currentProfile = typeof Auth !== 'undefined' ? Auth.getCurrentProfile() : null;
+        if (currentProfile) {
+            authData = { profile: currentProfile };
+        } else {
+            // السماح للمريض الجديد بالحجز المباشر كبوابة عامة دون الحاجة لكلمة مرور موظف
+            authData = { profile: { id: 'guest_patient', full_name: '', role: 'patient' } };
+        }
 
         const displayNameEl = document.getElementById('user-display-name');
         if (displayNameEl) {
