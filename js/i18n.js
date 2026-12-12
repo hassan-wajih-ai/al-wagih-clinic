@@ -1,5 +1,5 @@
 /**
- * نظام الترجمة واللغات (i18n) والوضع الليلي (Dark Mode) وخدمة تأكيد الواتساب
+ * نظام الترجمة واللغات المتكامل (i18n Engine v2.0 — عربي ↔ إنجليزي) والوضع الليلي وخدمة الواتساب
  * نظام الوجيه لإدارة العيادات والمراكز الطبية - Al Wagih Clinic Management
  */
 
@@ -9,13 +9,14 @@ const I18N_DICTIONARY = {
         app_title: "نظام الوجيه لإدارة العيادات والمستشفيات",
         app_subtitle: "نظام سحابي متكامل 100% لإدارة العيادات والمراكز الطبية",
         demo_tag: "نظام المؤسسات متعدد العيادات والفروع",
-        login_title: "تسجيل الدخول للنظام",
-        login_desc: "أدخل بيانات حسابك أو اختر أحد الأدوار للتجربة الفورية",
-        email_label: "البريد الإلكتروني",
-        email_placeholder: "admin@alwagih-clinic.com",
+        login_title: "تسجيل الدخول إلى النظام الطبي",
+        login_desc: "أدخل بيانات اعتماد حسابك للدخول إلى لوحة التحكم المخصصة لصلاحياتك",
+        email_label: "البريد الإلكتروني أو اسم المستخدم",
+        email_placeholder: "manager@alwagih.com أو reception أو doctor",
         password_label: "كلمة المرور",
-        password_placeholder: "••••••••",
-        login_btn: "تسجيل الدخول",
+        password_placeholder: "أدخل كلمة المرور (الريسبشن بدون باسورد)",
+        show_hide_pass: "👁️ إظهار / إخفاء",
+        login_btn: "تسجيل الدخول للنظام",
         demo_roles_title: "أدوار الدخول السريع (تجربة النظام بضغطة زر واحدة)",
         demo_roles_desc: "اختر أي رتبة للدخول الفوري وتجربة كافة وظائف النظام بدون كلمة مرور:",
         logout: "تسجيل الخروج",
@@ -35,6 +36,37 @@ const I18N_DICTIONARY = {
         search: "بحث...",
         loading: "جاري التحميل...",
         confirm: "تأكيد",
+        patient_name: "اسم المريض",
+        phone: "رقم هاتف المريض (الواتساب)",
+
+        // صفحة الدخول الرئيسية (index.html)
+        hero_badge: "منظومة المجمعات الطبية والعيادات والمعامل والأشعة",
+        hero_heading: "إدارة شاملة: المعامل (LIS)، الأشعة (RIS)، CRM، HR بالبصمة، والمحاسبة",
+        hero_desc: "نظام متكامل يدعم عينات المعمل بالباركود الحراري والقيم المرجعية، قوالب تقارير الأشعة وعارض الصور الرقمية، تعاقدات التأمين (Co-Pay)، وبصمة الحضور والتقارير المالية.",
+        feat_lis_title: "المعمل (LIS) والأشعة التشخيصية (RIS)",
+        feat_lis_desc: "باركود حراري، قيم حرجة (Panic alerts)، قوالب أشعة جاهزة، وعارض صور رقمي مع إرسال النتيجة بواتساب.",
+        feat_acc_title: "إدارة محاسبية حصرية وتدقيق مالي (Audit Trail)",
+        feat_acc_desc: "صلاحية تعديل وإلغاء الحركات محصورة بالمحاسب والمدير العام مع توثيق السبب رقابياً.",
+        feat_corp_title: "تعاقدات الشركات ونسب التحمل (Co-Pay)",
+        feat_corp_desc: "احتساب حصة المريض نقداً ومطالبات الشركات الآجلة وإصدار الفواتير الشهرية.",
+        feat_hr_title: "HR بالبصمة، الجزاءات، والمشتريات",
+        feat_hr_desc: "حضور وانصراف البصمة الإلكتروني، جزاءات المدير المباشر، وجرد كارت الصنف والموردين.",
+        active_users_heading: "المستخدمون الثلاثة المفعّلون للعمل (اضغط لاختيار الحساب):",
+        active_users_ready: "مفعّل وجاهز",
+        user_manager_title: "1. مدير العيادة (كافة الصلاحيات)",
+        user_manager_desc: "رؤية كافة الأسعار • طباعة كل شيء • الكتابة على شيت الحجز • إدارة اليوزرات",
+        user_rec_title: "2. الاستقبال / الريسبشن",
+        user_rec_nopass: "⚡ دخول مباشر بدون باسورد",
+        user_rec_desc: "الحجز والإجراءات • عمل العيادة • حساب المرضى والإيصالات • الكتابة على شيت الحجز",
+        user_doc_title: "3. الطبيب المعالج",
+        user_doc_desc: "عرض الحجوزات • كتابة وطباعة العلاج والتحاليل والأشعة • كتابة وطباعة التقارير الطبية",
+        sheet_linked_label: "مربوط بشيت الحجز المباشر:",
+        open_sheet_link: "فتح الشيت ↗",
+        new_patient_prompt: "مريض جديد؟",
+        new_patient_book_link: "حجز كشف جديد وتأكيد واتساب فوري",
+        tv_queue_btn: "شاشة صالة الانتظار والنداء الذكي (TV Queue)",
+        pharmacy_pos_btn: "صيدلية المجمع ونقطة البيع (Pharmacy POS)",
+        footer_text: "نظام الوجيه لإدارة العيادات والمراكز الطبية (Al Wagih Clinic & Hospital ERP) © 2026 — سحابي متكامل 100%",
 
         // الأدوار
         role_superadmin: "المدير العام",
@@ -190,22 +222,23 @@ const I18N_DICTIONARY = {
     en: {
         // General & Navigation
         app_title: "Al Wagih Hospital & Clinic ERP System",
-        app_subtitle: "100% Free Cloud Multi-Tenant Healthcare & Clinic Suite",
+        app_subtitle: "100% Cloud Multi-Tenant Healthcare & Clinic Suite",
         demo_tag: "Enterprise Multi-Tenant Healthcare System",
-        login_title: "System Login Portal",
-        login_desc: "Sign in with your credentials or select an instant demo role below",
-        email_label: "Email Address",
-        email_placeholder: "admin@alwagih-clinic.com",
+        login_title: "Medical System Login Portal",
+        login_desc: "Enter your account credentials or choose an active role below",
+        email_label: "Email Address or Username",
+        email_placeholder: "manager@alwagih.com, reception, or doctor",
         password_label: "Password",
-        password_placeholder: "••••••••",
-        login_btn: "Sign In",
-        demo_roles_title: "Instant 1-Click Demo Roles (No Password Required)",
-        demo_roles_desc: "Click any role below for instant unrestricted access to all features:",
+        password_placeholder: "Enter password (Reception requires no password)",
+        show_hide_pass: "👁️ Show / Hide",
+        login_btn: "Sign In to System",
+        demo_roles_title: "Instant 1-Click Roles",
+        demo_roles_desc: "Click any role below for instant access:",
         logout: "Sign Out",
         dark_mode: "Dark Mode",
         light_mode: "Light Mode",
         language: "Language",
-        switch_lang_btn: "عربي",
+        switch_lang_btn: "العربية",
         close: "Close",
         save: "Save",
         cancel: "Cancel",
@@ -218,11 +251,42 @@ const I18N_DICTIONARY = {
         search: "Search...",
         loading: "Loading...",
         confirm: "Confirm",
+        patient_name: "Patient Name",
+        phone: "Patient WhatsApp / Phone",
+
+        // Login Portal (index.html)
+        hero_badge: "Medical Polyclinics, Clinics, Labs & Radiology Suite",
+        hero_heading: "All-in-One ERP: Lab (LIS), Radiology (RIS), CRM, Biometric HR & Finance",
+        hero_desc: "Integrated cloud platform supporting thermal barcode lab sampling, reference ranges, radiology templates & viewer, insurance co-pay contracts, biometric attendance, and live financial reporting.",
+        feat_lis_title: "Laboratory (LIS) & Diagnostic Radiology (RIS)",
+        feat_lis_desc: "Thermal barcodes, critical panic alerts, structured radiology templates, digital scan viewer, and WhatsApp result delivery.",
+        feat_acc_title: "Exclusive Financial Control & Audit Trail",
+        feat_acc_desc: "Overrides and cancellations are strictly restricted to Accountant & Clinic Manager with full audit logging.",
+        feat_corp_title: "Corporate Contracts & Insurance Co-Pay",
+        feat_corp_desc: "Automatic patient cash split, corporate deferred claims, and monthly billing statements.",
+        feat_hr_title: "Biometric HR, Penalties & Procurement",
+        feat_hr_desc: "Electronic fingerprint attendance, manager penalties, stock cards, and supplier payables.",
+        active_users_heading: "3 Activated Production Users (Click to select):",
+        active_users_ready: "Active & Ready",
+        user_manager_title: "1. Clinic Manager (Full Access)",
+        user_manager_desc: "View all prices • Print everything • Write to Google Sheet • Manage users & passwords",
+        user_rec_title: "2. Receptionist / Front Desk",
+        user_rec_nopass: "⚡ Direct Login — No Password",
+        user_rec_desc: "Bookings & procedures • Clinic operations • Patient billing & receipts • Write to Google Sheet",
+        user_doc_title: "3. Attending Physician (Doctor)",
+        user_doc_desc: "View bookings • Write & print prescriptions, labs & radiology • Official Medical Reports",
+        sheet_linked_label: "Connected to Live Booking Sheet:",
+        open_sheet_link: "Open Sheet ↗",
+        new_patient_prompt: "New patient?",
+        new_patient_book_link: "Book a new visit with instant WhatsApp confirmation",
+        tv_queue_btn: "Waiting Room Smart TV Queue",
+        pharmacy_pos_btn: "Clinic Pharmacy & POS",
+        footer_text: "Al Wagih Clinic & Hospital ERP System © 2026 — 100% Cloud Integrated",
 
         // Roles
         role_superadmin: "Super Admin",
-        role_admin: "Clinic Admin",
-        role_accountant: "Financial Accountant",
+        role_admin: "Clinic Manager",
+        role_accountant: "Financial Manager",
         role_doctor: "Doctor",
         role_pharmacist: "Pharmacist",
         role_receptionist: "Receptionist",
@@ -373,14 +437,272 @@ const I18N_DICTIONARY = {
 };
 
 /**
- * مدير الترجمة واللغات (I18n Manager)
+ * قاموس الترجمة التلقائية الشاملة لكل شاشات ولوحات النظام (عربي → إنجليزي)
+ * يضمن ترجمة 100% من الأزرار، العناوين، الجداول، النوافذ، والبيانات الحية عند التحويل للإنجليزية
+ */
+const AR_TO_EN_PHRASES = [
+    // أسماء العيادة والعناوين الرئيسية
+    ["مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي", "Physio Expert Center — Physical Therapy & Sports Rehab"],
+    ["مركز فيزيو إكسبيرت", "Physio Expert Center"],
+    ["مجمع الوجيه الطبي التخصصي", "Al Wagih Specialized Medical Center"],
+    ["نظام الوجيه لإدارة العيادات والمراكز الطبية", "Al Wagih Clinic & Medical Center ERP"],
+    ["نظام الوجيه الطبي", "Al Wagih Medical System"],
+    ["بوابة تسجيل الدخول", "Login Portal"],
+    ["لوحة الاستقبال والريسبشن", "Receptionist Dashboard"],
+    ["لوحة المحاسب المالي والرقابة", "Financial Manager & Audit Dashboard"],
+    ["لوحة الطبيب", "Doctor Dashboard"],
+    ["لوحة مدير العيادة", "Clinic Manager Dashboard"],
+    ["شاشة الانتظار والنداء الآلي الذكي", "Smart Waiting Queue & Voice Call Display"],
+    ["الإسكندرية، سموحة", "Alexandria, Smouha"],
+
+    // شريط وأزرار مدير العيادة والريسبشن والمدير المالي
+    ["صلاحيات مدير العيادة الشاملة — مربوط مباشرة بشيت جوجل (phyiso vist)", "Clinic Manager Full Command — Live Google Sheet Sync (phyiso vist)"],
+    ["رؤية كافة الأسعار • طباعة شاملة • الكتابة والتسميع المباشر على شيت الحجز • إدارة اليوزرات الـ 3", "Full Pricing Visibility • Master Printing • Direct Google Sheet Write • Manage 3 Active Users"],
+    ["الربط المباشر بشيت الحجوزات (Google Sheet — phyiso vist)", "Live Google Sheet Booking Sync (phyiso vist)"],
+    ["أي حجز حالة أو إجراء أو تحديث حساب مريض تقومين به هنا يتم تسميعه في", "Any booking, procedure, or patient balance update recorded here syncs directly to"],
+    ["بشيت جوجل (صلاحية الريسبشن ومدير العيادة فقط).", "in Google Sheets (Receptionist & Clinic Manager only)."],
+    ["مركز القيادة للمدير المالي — مربوط لحظياً بشيت جوجل", "Financial Manager Command Center — Live Google Sheet Sync"],
+    ["شاملة كافة الإيرادات والمصروفات اليومية والتفصيلية من شيت جوجل", "Includes all daily & itemized revenues and expenses from Google Sheets"],
+    ["مكتب الاستقبال والحجوزات وحساب المرضى وطباعة الإيصالات", "Reception, Bookings, Patient Billing & Receipt Printing"],
+    ["عيادة الكشف الطبي والروشتة والتقارير الرسمية", "Clinical Examination, Prescriptions & Official Medical Reports"],
+    ["نظام شاشات الانتظار والنداء الصوتي الذكي (Smart TV Queue Display)", "Smart TV Waiting Queue & Voice Call System"],
+
+    // أزرار سريعة وأيقونات لوحة المدير (12 أيقونة)
+    ["حجز حالة على الشيت", "Book Case to Sheet"],
+    ["تسجيل مصروف يومي", "Record Daily Expense"],
+    ["إدارة اليوزرات الـ 3", "Manage 3 Users"],
+    ["إعداد شيت جوجل", "Google Sheet Setup"],
+    ["شاشة الريسبشن", "Reception Screen"],
+    ["شاشة الطبيب", "Doctor Screen"],
+    ["المدير المالي", "Financial Manager"],
+    ["الـ 5 أنظمة الذكية", "5 Enterprise Systems"],
+    ["التحاليل (200+)", "Lab Tests (200+)"],
+    ["الأشعة (170+)", "Radiology (170+)"],
+    ["إجراءات الشيت", "Sheet Procedures"],
+    ["طباعة شاملة", "Master Print"],
+    ["لوحة مدير العيادة", "Clinic Manager Panel"],
+    ["مدير العيادة", "Clinic Manager"],
+    ["لوحة الإدارة", "Admin Panel"],
+
+    // أزرار سريعة وأيقونات لوحة الريسبشن (8 أيقونات)
+    ["حجز وإجراء جديد", "New Booking & Procedure"],
+    ["طباعة إيصال فوري", "Instant Receipt Print"],
+    ["عليهم متبقي مالي", "Balance Due"],
+    ["تحديث من الشيت", "Refresh from Sheet"],
+    ["سحب الحالات من الشيت", "Pull Cases from Sheet"],
+    ["مزامنة وإعداد الكتابة على الشيت", "Sync & Sheet Write Setup"],
+    ["إعداد الشيت", "Sheet Setup"],
+    ["طباعة كشف اليوم", "Print Daily Schedule"],
+    ["تقفيل الوردية", "Close Shift"],
+    ["شاشة الانتظار TV", "TV Queue Display"],
+    ["شاشة صالة الانتظار", "Waiting Room TV"],
+    ["إغلاق الوردية (Excel)", "Close Shift (Excel)"],
+    ["تقفيل الوردية والطباعة", "Shift Closeout & Print"],
+    ["مطابقة الخزينة وحساب المرضى", "Treasury & Patient Accounts Reconciliation"],
+    ["إضافة حجز جديد", "Add New Booking"],
+    ["فتح الشيت ↗", "Open Sheet ↗"],
+    ["فتح الشيت", "Open Sheet"],
+    ["متصل بالقراءة الحية", "Live Read Connected"],
+
+    // خانة طباعة الإيصال الفوري للريسبشن
+    ["خانة طباعة الإيصال الفوري للريسبشن بعد محاسبة المريض", "Instant Post-Payment Receipt Printing Station"],
+    ["اختر الحالة التي حاسبت للتو أو اضغط زر «💰🧾 محاسبة وإيصال» من الجدول لطباعة الإيصال فوراً", "Select a paid patient or click 'Checkout & Receipt' in the table to print immediately"],
+    ["اختر المريض / آخر مريض قام بالمحاسبة:", "Select Patient / Last Paid Case:"],
+    ["حجم ورق الإيصال:", "Receipt Paper Format:"],
+    ["إيصال حراري 80mm", "80mm Thermal Receipt"],
+    ["إيصال رسمي A4", "Official A4 Receipt"],
+    ["طباعة الإيصال الآن", "Print Receipt Now"],
+    ["جاهز للطباعة", "Ready to Print"],
+    ["محاسبة وإيصال", "Checkout & Receipt"],
+    ["حفظ ومحاسبة وطباعة الإيصال فوراً", "Save, Checkout & Print Receipt Now"],
+    ["تأكيد المحاسبة وطباعة الإيصال الآن", "Confirm Payment & Print Receipt Now"],
+
+    // الإيرادات والمصروفات اليومية والمالية
+    ["ملخص الإيرادات والمصروفات اليومية", "Daily Revenue & Expenses Summary"],
+    ["إجمالي الإيرادات والمصروفات يومياً (من الشيت)", "Daily Total Revenues & Expenses (Live from Sheet)"],
+    ["متابعة يومية دقيقة للإيراد والمصروف وصافي الربح لكل يوم عمل", "Accurate daily tracking of revenue, expenses, and net profit"],
+    ["سجل المصروفات التفصيلية (من الورقة1 R:U)", "Itemized Expenses Ledger (Sheet1 R:U)"],
+    ["شامل المرتبات، السبونسر، المستلزمات، الصيانة، وكافة المصروفات المسجلة", "Includes salaries, ads, supplies, maintenance & all recorded expenses"],
+    ["إيراد اليوم", "Today's Revenue"],
+    ["مصروفات اليوم", "Today's Expenses"],
+    ["صافي اليوم", "Today's Net"],
+    ["إجمالي الشيت:", "Sheet Totals:"],
+    ["إجمالي الإيرادات", "Total Revenues"],
+    ["إجمالي المصروفات", "Total Expenses"],
+    ["صافي الربح الشهري", "Monthly Net Profit"],
+    ["صافي الربح", "Net Profit"],
+    ["رصيد الخزنة الحالي", "Current Treasury Balance"],
+    ["رصيد الخزنة", "Treasury Balance"],
+    ["مطالبات التعاقدات", "Corporate Claims"],
+    ["الحالات / المتوسط", "Cases / Avg"],
+    ["المحصل نقداً (الخزينة)", "Cash Collected (Treasury)"],
+    ["المدفوع الفعلي من المرضى", "Actual Patient Payments"],
+    ["متبقي على المرضى", "Patient Balance Due"],
+    ["أرصدة آجلة بحساب المرضى", "Deferred Patient Balances"],
+    ["فواتير الشركات والتأمين", "Insurance & Corporate Invoices"],
+    ["عمل العيادة والحالات", "Clinic Operations & Cases"],
+    ["حالات مؤكدة ومنفذة / الإجمالي", "Confirmed & Completed / Total"],
+    ["الإيراد اليومي", "Daily Revenue"],
+    ["المصروف اليومي", "Daily Expense"],
+    ["بيان المصروف", "Expense Description"],
+    ["طباعة التقرير المالي", "Print Financial Report"],
+    ["مزامنة الشيت", "Sync Sheet"],
+    ["+ مصروف", "+ Expense"],
+    ["اليومية المالية", "Financial Journal"],
+    ["التقرير المالي الشامل", "Full Financial Report"],
+    ["الاستقبال مقفل من التعديل المالي", "Reception locked from financial overrides"],
+    ["دفتر الحركات المالية اليومية وسلطة التعديل والإلغاء", "Daily Financial Ledger & Override Authority"],
+    ["صلاحية حصرية للمحاسب والمدير العام لتعديل قيمة أو إلغاء كشف مع توثيق السبب رقابياً", "Exclusive Accountant & Manager authority to adjust or cancel with audit logging"],
+    ["إصدار الفواتير التعاقدية ومطالبات الشركات للتحصيل", "Corporate Claims & Contract Invoicing"],
+    ["تجميع مطالبات كشوفات أي شركة بنهاية الشهر أو اليوم واستخراج كشف حساب رسمي معتمد للتسليم والتحصيل", "Aggregate corporate claims and generate official billing statements"],
+    ["استخراج مطالبة Excel", "Export Claim Excel"],
+    ["طباعة فاتورة رسمية PDF", "Print Official Invoice PDF"],
+    ["سجل التدقيق والرقابة المالية (Financial Audit Trail)", "Financial Audit Trail"],
+    ["سجل غير قابل للتعديل يوثق كل حركة إلغاء أو تعديل مالي واسم المصرح بها وسبب الإلغاء", "Immutable audit log recording every override, cancellation, actor, and reason"],
+    ["تصدير السجل الرقابي (Excel)", "Export Audit Log (Excel)"],
+
+    // لوحة الطبيب (Doctor)
+    ["قائمة حجوزات وانتظار اليوم", "Today's Bookings & Waiting List"],
+    ["مرضى بالانتظار", "Patients Waiting"],
+    ["تحديث الحجوزات", "Refresh Bookings"],
+    ["غرفة الفحص والملاحظات الطبية", "Examination Chamber & Clinical Notes"],
+    ["تحديث حالة الزيارة وتسجيل التشخيص والروشتة", "Update visit status, record diagnosis & prescriptions"],
+    ["المريض الحالي في غرفة الكشف:", "Current Patient in Exam Room:"],
+    ["— لم يتم استدعاء مريض بعد —", "— No Patient Called Yet —"],
+    ["اختر مريضاً من قائمة الانتظار لبدء الكشف", "Select a patient from the waiting list to begin exam"],
+    ["نداء المريض صوتياً وشاشة TV", "Voice Call Patient & TV Display"],
+    ["فحوصات وخدمات العيادة:", "Clinical Orders & Services:"],
+    ["طلب تحاليل طبية (200 فحص)", "Order Lab Tests (200+)"],
+    ["طلب أشعة (170 فحص صبغة/عادي)", "Order Radiology (170+ Contrast/Plain)"],
+    ["إجراءات العيادات (82 إجراء)", "Clinic Procedures (82)"],
+    ["سحب العينات وباركود الأنابيب", "Sample Collection & Tube Barcodes"],
+    ["طباعة الروشتة (A4 / حراري)", "Print Prescription (A4 / Thermal)"],
+    ["كتابة وطباعة تقرير طبي", "Write & Print Medical Report"],
+    ["نتائج الفحوصات السابقة", "Previous Test Results"],
+    ["الكشف العام والروشتة", "General Exam & Rx"],
+    ["التقارير الطبية الرسمية وطباعتها", "Official Medical Reports & Print"],
+    ["مخطط الأسنان التفاعلي", "Interactive Dental Chart"],
+    ["جراحة اليوم الواحد", "Day Surgery"],
+    ["التشخيص الطبي (Diagnosis)", "Clinical Diagnosis"],
+    ["سجل التشخيص والأعراض الملاحظة...", "Record clinical diagnosis & observed symptoms..."],
+    ["الروشتة الإلكترونية وفاحص التداخلات الدوائية", "E-Prescription & Drug Interaction Checker"],
+    ["متصل بصيدلية المجمع لحظياً", "Live Synced with Clinic Pharmacy"],
+    ["مستحقاتي وعمولاتي", "My Commissions"],
+    ["د. طبيب العيادة", "Dr. Attending Physician"],
+    ["مسؤول الاستقبال", "Receptionist"],
+
+    // جدول الحالات والفلاتر والبحث
+    ["بحث فوري باسم المريض أو الهاتف أو كود الحجز أو الإجراء...", "Instant search by patient name, phone, booking code, or procedure..."],
+    ["عرض كافة الحالات", "Show All Cases"],
+    ["حالات الشيت", "Sheet Cases"],
+    ["إيراد ومصروف يومي", "Daily Rev & Exp"],
+    ["سجل المصروفات", "Expenses Log"],
+    ["الأطباء والإجراءات", "Doctors & Procedures"],
+    ["رقم الحركة", "Ref #"],
+    ["كود الحجز", "Booking Code"],
+    ["اسم المريض", "Patient Name"],
+    ["المريض", "Patient"],
+    ["الهاتف", "Phone"],
+    ["الطبيب", "Doctor"],
+    ["طبيب الكشف", "Exam Doctor"],
+    ["الطبيب المشرف", "Supervising Doctor"],
+    ["الإجراء", "Procedure"],
+    ["التاريخ", "Date"],
+    ["الوقت", "Time"],
+    ["طريقة السداد", "Payment Method"],
+    ["القيمة الأصلية", "Original Amount"],
+    ["الخصم", "Discount"],
+    ["المدفوع كاش", "Paid Cash"],
+    ["المدفوع", "Paid"],
+    ["المتبقي", "Balance Due"],
+    ["مطالبة الشركة", "Corporate Claim"],
+    ["المبلغ", "Amount"],
+    ["ملاحظات", "Notes"],
+    ["الحالة", "Status"],
+    ["إجراء المحاسب", "Accountant Action"],
+    ["إجراءات", "Actions"],
+    ["الإجراءات", "Actions"],
+
+    // شاشة الانتظار TV
+    ["الآن في غرف الكشف (Now Serving)", "Now Serving in Exam Rooms"],
+    ["تحديث نداء آلي فوري", "Instant Live Auto-Refresh"],
+    ["تحكم شاشة الصالة:", "TV Hall Controls:"],
+    ["نداء صوتي للحالة التالية", "Voice Call Next Patient"],
+    ["متبقي من الوردية:", "Shift Remaining:"],
+
+    // المساعد الذكي العائم (Chatbot)
+    ["المساعد الطبي الذكي", "Smart Medical Assistant"],
+    ["مساعد الوجيه الذكي", "Al Wagih AI Assistant"],
+    ["متصل 24/7 للرد الفوري", "Online 24/7 Instant Reply"],
+    ["مساعد الاستقبال", "Reception AI Assistant"],
+    ["أسئلة شائعة وسريعة:", "Quick FAQ Prompts:"],
+    ["مواعيد العيادات", "Clinic Hours"],
+    ["شروط صيام التحاليل", "Lab Fasting Rules"],
+    ["تعليمات أشعة الصبغة", "Contrast Scan Prep"],
+    ["تأكيد الحجز (صفر غياب)", "Confirm Booking (Zero No-Show)"],
+    ["اكتب استفسارك هنا...", "Type your question here..."],
+
+    // الأنظمة الـ 5 الإدارية المتقدمة
+    ["نظام تدفق المرضى وأتمتة الاستقبال «صفر غياب»", "Zero No-Show Patient Flow & Reception Automation"],
+    ["مركز القيادة المالية ودورة الإيرادات", "Financial Command Center & Revenue Cycle (RCM)"],
+    ["محرك المخزون الذكي وجدولة الموظفين", "Smart Inventory Engine & Demand-Based Staffing"],
+    ["المخطط الاستراتيجي للتوسع والنمو السنوي", "Annual Strategic Expansion & Growth Masterplan"],
+    ["نظام التشغيل الرقمي الشامل للعيادة 360°", "Clinic 360° Digital Operating System"],
+    ["بروتوكول خصوصية البيانات", "Data Privacy Protocol (PII)"],
+    ["عرض العائد على الاستثمار", "ROI Executive Deck"],
+    ["عرض المراجعة المالية", "Financial Review Deck"],
+    ["حاسبة نقطة التعادل", "Break-Even Calculator"],
+    ["خطة العمل الربع سنوية", "Quarterly Executive Plan"],
+    ["خريطة حوكمة الذكاء الاصطناعي", "AI Governance Map"],
+    ["تجهيز خطاب اعتراض", "Generate Appeal Letter"],
+    ["جاري تحميل الإيرادات والمصروفات اليومية...", "Loading daily revenues & expenses..."],
+    ["جاري تحميل المصروفات من الشيت...", "Loading expenses from Sheet..."],
+    ["جاري قراءة كافة الإيرادات والمصروفات من الشيت...", "Syncing all revenues & expenses from Google Sheet..."],
+    ["قيد الانتظار", "Pending"],
+    ["مؤكد / بالعيادة", "Confirmed / In Clinic"],
+    ["مؤكد", "Confirmed"],
+    ["مكتمل", "Completed"],
+    ["ملغي", "Cancelled"],
+    ["ملغى", "Cancelled"],
+    ["جاري الكشف", "In Progress"],
+    ["تسجيل الخروج", "Sign Out"],
+    ["خروج", "Sign Out"],
+    ["إغلاق", "Close"],
+    ["حفظ", "Save"],
+    ["إلغاء", "Cancel"],
+    ["طباعة", "Print"],
+    ["ليلي", "Dark"],
+    ["نهاري", "Light"],
+    ["ج.م", "EGP"]
+];
+
+// ترتيب العبارات من الأطول للأقصر لضمان دقة الترجمة وعدم التداخل
+AR_TO_EN_PHRASES.sort((a, b) => b[0].length - a[0].length);
+
+/**
+ * مدير الترجمة واللغات (I18n Manager v2.0)
  */
 const I18n = {
     currentLang: 'ar',
+    _origTextNodes: typeof WeakMap !== 'undefined' ? new WeakMap() : null,
+    _origPlaceholders: typeof WeakMap !== 'undefined' ? new WeakMap() : null,
+    _origTitles: typeof WeakMap !== 'undefined' ? new WeakMap() : null,
+    _origDocTitle: '',
+    _observer: null,
+    _isApplying: false,
+    _mutationTimer: null,
 
     init() {
-        this.currentLang = localStorage.getItem('alwagih_lang') || 'ar';
+        try {
+            this.currentLang = localStorage.getItem('alwagih_lang') || 'ar';
+        } catch (e) {
+            this.currentLang = 'ar';
+        }
+        if (typeof document !== 'undefined' && document.title && !this._origDocTitle) {
+            this._origDocTitle = document.title;
+        }
         this.applyLanguage(this.currentLang);
+        this.startObserver();
     },
 
     t(key, fallback = '') {
@@ -388,56 +710,193 @@ const I18n = {
         return dict[key] || fallback || key;
     },
 
-    applyLanguage(lang) {
-        this.currentLang = lang;
-        localStorage.setItem('alwagih_lang', lang);
+    translateTextToEn(str) {
+        if (!str || typeof str !== 'string') return str;
+        // إذا لم يكن هناك أي حرف عربي نعيد النص كما هو فوراً
+        if (!/[\u0600-\u06FF]/.test(str)) return str;
 
-        const html = document.documentElement;
-        if (html) {
-            html.lang = lang;
-            html.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        let out = str;
+        for (let i = 0; i < AR_TO_EN_PHRASES.length; i++) {
+            const ar = AR_TO_EN_PHRASES[i][0];
+            if (out.indexOf(ar) !== -1) {
+                out = out.split(ar).join(AR_TO_EN_PHRASES[i][1]);
+                if (!/[\u0600-\u06FF]/.test(out)) break;
+            }
+        }
+        return out;
+    },
+
+    _shouldSkipNode(node) {
+        if (!node || !node.parentElement) return true;
+        const parent = node.parentElement;
+        const tag = parent.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'CODE' || tag === 'PRE') return true;
+        if (parent.closest && (parent.closest('[data-i18n]') || parent.closest('.lang-toggle-btn') || parent.closest('.no-auto-i18n'))) return true;
+        return false;
+    },
+
+    _applyAutoTranslationToRoot(rootEl, lang) {
+        if (typeof document === 'undefined' || !rootEl || !document.createTreeWalker) return;
+
+        // 1. ترجمة أو استعادة جميع Text Nodes
+        const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while ((node = walker.nextNode())) {
+            if (this._shouldSkipNode(node)) continue;
+            const currentVal = node.nodeValue;
+            if (!currentVal || !currentVal.trim()) continue;
+
+            if (lang === 'en') {
+                if (this._origTextNodes && !this._origTextNodes.has(node)) {
+                    this._origTextNodes.set(node, currentVal);
+                }
+                const orig = (this._origTextNodes && this._origTextNodes.get(node)) || currentVal;
+                if (/[\u0600-\u06FF]/.test(orig)) {
+                    const translated = this.translateTextToEn(orig);
+                    if (translated !== currentVal) {
+                        node.nodeValue = translated;
+                    }
+                }
+            } else {
+                if (this._origTextNodes && this._origTextNodes.has(node)) {
+                    const orig = this._origTextNodes.get(node);
+                    if (orig !== currentVal) {
+                        node.nodeValue = orig;
+                    }
+                }
+            }
         }
 
-        // تحديث النصوص ذات السمة data-i18n
-        if (document.querySelectorAll) {
-            document.querySelectorAll('[data-i18n]').forEach(el => {
-                const key = el.getAttribute('data-i18n');
-                const translation = this.t(key);
-                if (translation) {
-                    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-                        el.placeholder = translation;
-                    } else {
-                        el.textContent = translation;
+        // 2. ترجمة أو استعادة placeholder و title للعناصر التي لا تحتوي على data-i18n-placeholder / data-i18n-title
+        if (rootEl.querySelectorAll) {
+            rootEl.querySelectorAll('input[placeholder]:not([data-i18n-placeholder]), textarea[placeholder]:not([data-i18n-placeholder])').forEach(el => {
+                if (lang === 'en') {
+                    if (this._origPlaceholders && !this._origPlaceholders.has(el)) {
+                        this._origPlaceholders.set(el, el.placeholder);
                     }
+                    const orig = (this._origPlaceholders && this._origPlaceholders.get(el)) || el.placeholder;
+                    if (/[\u0600-\u06FF]/.test(orig)) {
+                        el.placeholder = this.translateTextToEn(orig);
+                    }
+                } else if (this._origPlaceholders && this._origPlaceholders.has(el)) {
+                    el.placeholder = this._origPlaceholders.get(el);
                 }
             });
 
-            // تحديث data-i18n-placeholder
-            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
-                const key = el.getAttribute('data-i18n-placeholder');
-                const translation = this.t(key);
-                if (translation) el.placeholder = translation;
-            });
-
-            // تحديث data-i18n-title
-            document.querySelectorAll('[data-i18n-title]').forEach(el => {
-                const key = el.getAttribute('data-i18n-title');
-                const translation = this.t(key);
-                if (translation) el.title = translation;
-            });
-
-            // تحديث زر تبديل اللغة
-            const toggleBtns = document.querySelectorAll('.lang-toggle-btn');
-            toggleBtns.forEach(btn => {
-                btn.innerHTML = lang === 'ar' 
-                    ? '<span class="font-bold text-sky-600">EN</span> <span class="text-xs">English</span>' 
-                    : '<span class="font-bold text-emerald-600">ع</span> <span class="text-xs">عربي</span>';
+            rootEl.querySelectorAll('[title]:not([data-i18n-title])').forEach(el => {
+                if (lang === 'en') {
+                    if (this._origTitles && !this._origTitles.has(el)) {
+                        this._origTitles.set(el, el.title);
+                    }
+                    const orig = (this._origTitles && this._origTitles.get(el)) || el.title;
+                    if (/[\u0600-\u06FF]/.test(orig)) {
+                        el.title = this.translateTextToEn(orig);
+                    }
+                } else if (this._origTitles && this._origTitles.has(el)) {
+                    el.title = this._origTitles.get(el);
+                }
             });
         }
+    },
 
-        // إطلاق حدث تغيير اللغة لتحديث الجداول والرسوم البيانية
+    startObserver() {
+        if (typeof MutationObserver === 'undefined' || typeof document === 'undefined' || !document.body || this._observer) return;
+        this._observer = new MutationObserver(() => {
+            if (this._isApplying || this.currentLang !== 'en') return;
+            clearTimeout(this._mutationTimer);
+            this._mutationTimer = setTimeout(() => {
+                if (this.currentLang === 'en' && !this._isApplying) {
+                    this._isApplying = true;
+                    try {
+                        this._applyAutoTranslationToRoot(document.body, 'en');
+                    } finally {
+                        this._isApplying = false;
+                    }
+                }
+            }, 60);
+        });
+        this._observer.observe(document.body, { childList: true, subtree: true });
+    },
+
+    applyLanguage(lang) {
+        const normalizedLang = (lang === 'en') ? 'en' : 'ar';
+        this.currentLang = normalizedLang;
+        try {
+            localStorage.setItem('alwagih_lang', normalizedLang);
+        } catch (e) {}
+
+        const html = typeof document !== 'undefined' ? document.documentElement : null;
+        if (html) {
+            html.lang = normalizedLang;
+            html.dir = normalizedLang === 'ar' ? 'rtl' : 'ltr';
+        }
+
+        if (typeof document === 'undefined') return;
+
+        this._isApplying = true;
+        try {
+            // تحديث عنوان المتصفح (document.title)
+            if (document.title) {
+                if (!this._origDocTitle) this._origDocTitle = document.title;
+                document.title = normalizedLang === 'en'
+                    ? this.translateTextToEn(this._origDocTitle)
+                    : this._origDocTitle;
+            }
+
+            // 1. تحديث العناصر ذات السمة data-i18n
+            if (document.querySelectorAll) {
+                document.querySelectorAll('[data-i18n]').forEach(el => {
+                    const key = el.getAttribute('data-i18n');
+                    const translation = this.t(key);
+                    if (translation && translation !== key) {
+                        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                            el.placeholder = translation;
+                        } else {
+                            el.textContent = translation;
+                        }
+                    }
+                });
+
+                // 2. تحديث data-i18n-placeholder
+                document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                    const key = el.getAttribute('data-i18n-placeholder');
+                    const translation = this.t(key);
+                    if (translation && translation !== key) el.placeholder = translation;
+                });
+
+                // 3. تحديث data-i18n-title
+                document.querySelectorAll('[data-i18n-title]').forEach(el => {
+                    const key = el.getAttribute('data-i18n-title');
+                    const translation = this.t(key);
+                    if (translation && translation !== key) el.title = translation;
+                });
+
+                // 4. تحديث زر تبديل اللغة في كل الصفحات
+                const toggleBtns = document.querySelectorAll('.lang-toggle-btn');
+                toggleBtns.forEach(btn => {
+                    btn.innerHTML = normalizedLang === 'ar'
+                        ? '<span class="font-black text-sky-600 dark:text-sky-400">EN</span> <span class="text-xs">English</span>'
+                        : '<span class="font-black text-emerald-600 dark:text-emerald-400">ع</span> <span class="text-xs">العربية</span>';
+                    btn.title = normalizedLang === 'ar' ? 'Switch to English' : 'التحويل إلى اللغة العربية';
+                });
+            }
+
+            // 5. الترجمة التلقائية الشاملة لباقي عناصر الصفحة (أو استعادة العربية بدقة)
+            if (document.body) {
+                this._applyAutoTranslationToRoot(document.body, normalizedLang);
+            }
+
+            // 6. تحديث أزرار الثيم لتعكس اللغة الجديدة
+            if (typeof ThemeManager !== 'undefined' && ThemeManager.updateToggleButtons) {
+                ThemeManager.updateToggleButtons();
+            }
+        } finally {
+            this._isApplying = false;
+        }
+
+        // إطلاق حدث تغيير اللغة لتحديث الجداول والرسوم البيانية وهوية العيادة
         if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('alwagih_language_changed', { detail: { lang } }));
+            window.dispatchEvent(new CustomEvent('alwagih_language_changed', { detail: { lang: normalizedLang } }));
         }
     },
 
@@ -449,7 +908,10 @@ const I18n = {
         const newLang = this.currentLang === 'ar' ? 'en' : 'ar';
         this.applyLanguage(newLang);
         if (typeof Utils !== 'undefined' && Utils.showToast) {
-            Utils.showToast(newLang === 'ar' ? 'تم تحويل الواجهة إلى اللغة العربية' : 'Switched to English interface', 'info');
+            Utils.showToast(
+                newLang === 'ar' ? '✅ تم تحويل النظام بالكامل إلى اللغة العربية' : '✅ Switched entire system to English',
+                'info'
+            );
         }
     }
 };
@@ -472,13 +934,27 @@ const ThemeManager = {
         this.applyTheme(this.currentTheme);
     },
 
+    updateToggleButtons() {
+        if (typeof document === 'undefined' || !document.querySelectorAll) return;
+        const isDark = this.currentTheme === 'dark';
+        const label = isDark
+            ? (typeof I18n !== 'undefined' ? I18n.t('light_mode', 'نهاري') : 'نهاري')
+            : (typeof I18n !== 'undefined' ? I18n.t('dark_mode', 'ليلي') : 'ليلي');
+        const themeBtns = document.querySelectorAll('.theme-toggle-btn');
+        themeBtns.forEach(btn => {
+            btn.innerHTML = isDark
+                ? `<span class="text-amber-400 text-sm">☀️</span> <span class="text-xs font-semibold hidden sm:inline" data-i18n="light_mode">${label}</span>`
+                : `<span class="text-slate-600 dark:text-slate-300 text-sm">🌙</span> <span class="text-xs font-semibold hidden sm:inline" data-i18n="dark_mode">${label}</span>`;
+        });
+    },
+
     applyTheme(theme) {
         this.currentTheme = theme;
         if (typeof localStorage !== 'undefined' && localStorage.setItem) {
             localStorage.setItem('alwagih_theme', theme);
         }
 
-        const html = document.documentElement;
+        const html = typeof document !== 'undefined' ? document.documentElement : null;
         if (html && html.classList) {
             if (theme === 'dark') {
                 html.classList.add('dark');
@@ -487,15 +963,7 @@ const ThemeManager = {
             }
         }
 
-        // تحديث أزرار تبديل الثيم
-        if (document.querySelectorAll) {
-            const themeBtns = document.querySelectorAll('.theme-toggle-btn');
-            themeBtns.forEach(btn => {
-                btn.innerHTML = theme === 'dark' 
-                    ? '<span class="text-amber-400 text-sm">☀️</span> <span class="text-xs font-semibold hidden sm:inline" data-i18n="light_mode">نهاري</span>' 
-                    : '<span class="text-slate-600 dark:text-slate-300 text-sm">🌙</span> <span class="text-xs font-semibold hidden sm:inline" data-i18n="dark_mode">ليلي</span>';
-            });
-        }
+        this.updateToggleButtons();
 
         if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent !== 'undefined') {
             window.dispatchEvent(new CustomEvent('alwagih_theme_changed', { detail: { theme } }));
@@ -506,7 +974,11 @@ const ThemeManager = {
         const newTheme = this.currentTheme === 'dark' ? 'light' : 'dark';
         this.applyTheme(newTheme);
         if (typeof Utils !== 'undefined' && Utils.showToast) {
-            Utils.showToast(newTheme === 'dark' ? 'تم تفعيل الوضع الليلي 🌙' : 'تم تفعيل الوضع النهاري ☀️', 'info');
+            const isEn = typeof I18n !== 'undefined' && I18n.currentLang === 'en';
+            const msg = newTheme === 'dark'
+                ? (isEn ? 'Dark Mode enabled 🌙' : 'تم تفعيل الوضع الليلي 🌙')
+                : (isEn ? 'Light Mode enabled ☀️' : 'تم تفعيل الوضع النهاري ☀️');
+            Utils.showToast(msg, 'info');
         }
     }
 };
@@ -515,21 +987,18 @@ const ThemeManager = {
  * خدمة إرسال وتأكيد رسائل الواتساب للحجوزات (WhatsApp Confirmation Engine)
  */
 const WhatsAppService = {
-    /**
-     * تجهيز نص رسالة تأكيد الحجز (عربي وإنجليزي)
-     */
     generateConfirmationText(details) {
         const lang = I18n.currentLang;
-        const patientName = details.patient_name || details.patientName || 'المريض الكريم';
-        const doctorName = details.doctor_name || details.doctorName || 'طبيب العيادة';
-        const clinicName = details.clinic_name || details.clinicName || 'عيادات الوجيه التخصصية';
-        const branchName = details.branch_name || details.branchName || 'الفرع الرئيسي';
+        const patientName = details.patient_name || details.patientName || (lang === 'en' ? 'Valued Patient' : 'المريض الكريم');
+        const doctorName = details.doctor_name || details.doctorName || (lang === 'en' ? 'Clinic Doctor' : 'طبيب العيادة');
+        const clinicName = details.clinic_name || details.clinicName || (lang === 'en' ? 'Physio Expert Center — Al Wagih Clinics' : 'مركز فيزيو إكسبيرت — عيادات الوجيه');
+        const branchName = details.branch_name || details.branchName || (lang === 'en' ? 'Smouha Main Branch' : 'الفرع الرئيسي — سموحة');
         const date = details.date || new Date().toISOString().split('T')[0];
         const time = details.time_slot || details.time || '14:00';
         const refId = details.id || ('REF-' + Math.floor(100000 + Math.random() * 900000));
-        const payType = details.payment_type === 'corporate' 
-            ? `تعاقد شركة (${details.contract_name || 'تأمين طبي'})` 
-            : 'سداد نقدي مباشر (Cash)';
+        const payType = details.payment_type === 'corporate'
+            ? (lang === 'en' ? `Corporate Insurance (${details.contract_name || 'Insurance'})` : `تعاقد شركة (${details.contract_name || 'تأمين طبي'})`)
+            : (lang === 'en' ? 'Direct Cash at Clinic' : 'سداد نقدي مباشر (Cash)');
 
         if (lang === 'en') {
             return `*${I18n.t('wa_confirm_greeting')} ${patientName}*,
@@ -560,18 +1029,14 @@ ${I18n.t('wa_confirm_note')}`;
         }
     },
 
-    /**
-     * فتح رابط واتساب مباشرة بالرسالة المجهزة
-     */
     openWhatsApp(phone, messageText) {
         let cleanPhone = (phone || '').replace(/[^0-9]/g, '');
         if (cleanPhone.startsWith('01')) {
-            cleanPhone = '2' + cleanPhone; // إضافة كود مصر إذا كان 01xxxxxxxxx
+            cleanPhone = '2' + cleanPhone;
         }
         const encoded = encodeURIComponent(messageText);
         const url = cleanPhone ? `https://wa.me/${cleanPhone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
-        
-        // تسجيل الحركة في سجل الـ CRM
+
         this.logToCRM({
             patient_phone: phone || 'غير محدد',
             message: messageText,
@@ -582,9 +1047,6 @@ ${I18n.t('wa_confirm_note')}`;
         window.open(url, '_blank');
     },
 
-    /**
-     * حفظ سجل رسائل الواتساب المشترك
-     */
     logToCRM(entry) {
         try {
             const key = 'alwagih_crm_communications';
@@ -596,9 +1058,6 @@ ${I18n.t('wa_confirm_note')}`;
         }
     },
 
-    /**
-     * إظهار نافذة منبثقة تأكيدية تفاعلية فور إتمام الحجز
-     */
     showBookingConfirmationModal(details) {
         let modal = document.getElementById('booking-whatsapp-modal');
         if (!modal) {
@@ -608,9 +1067,9 @@ ${I18n.t('wa_confirm_note')}`;
             document.body.appendChild(modal);
         }
 
-        const patientName = details.patient_name || details.patientName || 'المريض الكريم';
+        const patientName = details.patient_name || details.patientName || (I18n.currentLang === 'en' ? 'Valued Patient' : 'المريض الكريم');
         const phone = details.patient_phone || details.patientPhone || '';
-        const doctorName = details.doctor_name || details.doctorName || 'طبيب العيادة';
+        const doctorName = details.doctor_name || details.doctorName || (I18n.currentLang === 'en' ? 'Clinic Doctor' : 'طبيب العيادة');
         const date = details.date || new Date().toISOString().split('T')[0];
         const time = details.time_slot || details.time || '14:00';
         const refId = details.id || ('REF-' + Math.floor(100000 + Math.random() * 900000));
@@ -618,10 +1077,8 @@ ${I18n.t('wa_confirm_note')}`;
 
         modal.innerHTML = `
             <div class="bg-white dark:bg-slate-800 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in relative text-slate-800 dark:text-slate-100">
-                <!-- Close Button -->
                 <button onclick="document.getElementById('booking-whatsapp-modal').classList.add('hidden')" class="absolute top-4 left-4 sm:top-5 sm:left-5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl font-bold w-8 h-8 rounded-full flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-700 transition">✕</button>
 
-                <!-- Header Icon & Title -->
                 <div class="text-center space-y-2">
                     <div class="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center text-3xl mx-auto shadow-inner">
                         ✓
@@ -630,7 +1087,6 @@ ${I18n.t('wa_confirm_note')}`;
                     <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="booking_wa_confirm_prompt">${I18n.t('booking_wa_confirm_prompt')}</p>
                 </div>
 
-                <!-- Booking Summary Card -->
                 <div class="mt-5 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
                     <div class="flex justify-between items-center py-1 border-b border-slate-200 dark:border-slate-700">
                         <span class="text-slate-500 dark:text-slate-400" data-i18n="booking_ref">${I18n.t('booking_ref')}</span>
@@ -650,13 +1106,11 @@ ${I18n.t('wa_confirm_note')}`;
                     </div>
                 </div>
 
-                <!-- Phone input if needed -->
                 <div class="mt-4">
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="phone">رقم هاتف المريض (الواتساب)</label>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="phone">${I18n.t('phone')}</label>
                     <input type="tel" id="wa-modal-phone" value="${phone}" placeholder="010xxxxxxxx" class="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500">
                 </div>
 
-                <!-- Action Buttons -->
                 <div class="mt-6 flex flex-col sm:flex-row gap-3">
                     <button id="btn-confirm-send-wa" class="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs shadow-lg shadow-emerald-600/20 transition-all">
                         <span class="text-base">💬</span>
@@ -682,15 +1136,26 @@ ${I18n.t('wa_confirm_note')}`;
     }
 };
 
-// تشغيل فوري لإعداد الوضع الليلي واللغة قبل اكتمال تحميل الصفحة لتجنب الوميض (No flicker)
+// تشغيل فوري لإعداد اتجاه اللغة (RTL/LTR) والوضع الليلي قبل اكتمال تحميل الصفحة لتجنب أي وميض
 if (typeof window !== 'undefined') {
+    try {
+        const earlyLang = localStorage.getItem('alwagih_lang') || 'ar';
+        I18n.currentLang = earlyLang;
+        if (typeof document !== 'undefined' && document.documentElement) {
+            document.documentElement.lang = earlyLang;
+            document.documentElement.dir = earlyLang === 'en' ? 'ltr' : 'rtl';
+        }
+    } catch (e) {}
+
     ThemeManager.init();
     window.I18n = I18n;
     window.ThemeManager = ThemeManager;
     window.WhatsAppService = WhatsAppService;
 
-    document.addEventListener('DOMContentLoaded', () => {
-        I18n.init();
-        ThemeManager.init();
-    });
+    if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('DOMContentLoaded', () => {
+            ThemeManager.init();
+            I18n.init();
+        });
+    }
 }
