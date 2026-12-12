@@ -100,44 +100,86 @@ const DoctorApp = {
     },
 
     /**
-     * رسم قائمة الانتظار الحية
+     * تحديث فلاتر البحث بالاسم أو ID المريض والقائمة واليوم
+     */
+    onDoctorFilterChange() {
+        this.renderWaitingList();
+    },
+
+    getActivePatientId(apt) {
+        const target = apt || this.activeAppointment;
+        if (!target) return '—';
+        return target.patient_id || target.booking_code || target.id || '—';
+    },
+
+    /**
+     * رسم قائمة الانتظار الحية (مع البحث بالاسم أو الـ ID وفلتر قوائم العيادات الأسبوعية)
      */
     renderWaitingList() {
         const container = document.getElementById('waiting-list');
         const countBadge = document.getElementById('waiting-count-badge');
-        
-        const activeList = this.appointments.filter(a => a.status !== 'completed' && a.status !== 'cancelled');
+
+        const query = (document.getElementById('doc-patient-search-input')?.value || '').toLowerCase().trim();
+        const typeFilter = document.getElementById('doc-list-type-filter')?.value || 'all';
+        const dayFilter = document.getElementById('doc-day-filter')?.value || 'all';
+
+        const activeList = this.appointments.filter(a => {
+            if (a.status === 'cancelled') return false;
+            if (!query && a.status === 'completed') return false;
+            if (typeFilter !== 'all' && a.list_type && a.list_type !== typeFilter) return false;
+            if (typeFilter === 'exam_followup' && !a.list_type && (a.procedure_name || '').includes('جلسة') && !(a.procedure_name || '').includes('كشف')) return false;
+            if (typeFilter === 'sessions' && !a.list_type && !(a.procedure_name || '').includes('جلس')) return false;
+            if (dayFilter !== 'all' && a.clinic_day_key !== dayFilter) return false;
+            if (query) {
+                const name = (a.patient ? a.patient.full_name : a.patient_name || '').toLowerCase();
+                const phone = (a.patient ? a.patient.phone : a.patient_phone || '').toLowerCase();
+                const pid = String(a.patient_id || '').toLowerCase();
+                const code = String(a.booking_code || '').toLowerCase();
+                const doc = String(a.doctor_name || a.exam_doctor || '').toLowerCase();
+                return name.includes(query) || phone.includes(query) || pid.includes(query) || code.includes(query) || doc.includes(query);
+            }
+            return true;
+        });
+
         if (countBadge) countBadge.textContent = `${activeList.length} مرضى بالانتظار`;
 
         if (!activeList || activeList.length === 0) {
             container.innerHTML = `
                 <div class="p-8 text-center bg-slate-50 dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
                     <div class="text-2xl mb-1">🎉</div>
-                    <div class="text-xs font-bold text-slate-700 dark:text-slate-300">لا توجد حالات انتظار حالياً</div>
-                    <div class="text-[11px] text-slate-400 mt-1">تمت معاينة جميع المرضى المسجلين اليوم.</div>
+                    <div class="text-xs font-bold text-slate-700 dark:text-slate-300">لا توجد حالات مطابقة للبحث أو الفلتر المحدد</div>
+                    <div class="text-[11px] text-slate-400 mt-1">جرّب البحث باسم المريض أو رقم الـ ID أو اختر «كل القوائم».</div>
                 </div>
             `;
             return;
         }
 
-        container.innerHTML = activeList.map((apt, index) => {
+        container.innerHTML = activeList.slice(0, 80).map((apt) => {
             const isCurrent = this.activeAppointment && this.activeAppointment.id === apt.id;
             const patientName = apt.patient ? apt.patient.full_name : apt.patient_name;
             const patientPhone = apt.patient ? apt.patient.phone : apt.patient_phone;
+            const pid = this.getActivePatientId(apt);
+            const clinicTag = apt.clinic_title
+                ? `<div class="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold mt-1">🗓️ ${apt.clinic_day_label || ''} • ${apt.clinic_title}</div>`
+                : '';
 
             return `
-                <div class="card-hover p-4 rounded-2xl border transition-all ${isCurrent ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-300 dark:border-purple-700 shadow-sm' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-purple-200'}">
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="font-bold text-xs text-slate-900 dark:text-white">${patientName}</span>
-                        <span class="font-mono text-xs font-semibold text-purple-700 dark:text-purple-300">${Utils.formatTime(apt.time_slot)}</span>
+                <div class="card-hover p-3.5 rounded-2xl border transition-all ${isCurrent ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-400 dark:border-purple-600 shadow-sm' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-purple-200'}">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="font-bold text-xs text-slate-900 dark:text-white">${patientName}</span>
+                            <span class="px-1.5 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 font-mono text-[10px] font-black">ID: ${pid}</span>
+                        </div>
+                        <span class="font-mono text-[11px] font-semibold text-purple-700 dark:text-purple-300 shrink-0">${Utils.formatTime(apt.time_slot)}</span>
                     </div>
                     <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                        <span>هاتف: ${patientPhone}</span>
+                        <span>📞 ${patientPhone || '—'}${apt.procedure_name ? ' • ' + apt.procedure_name : ''}</span>
                         ${Utils.renderStatusBadge(apt.status)}
                     </div>
-                    <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+                    ${clinicTag}
+                    <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
                         <button onclick="DoctorApp.selectPatient('${apt.id}')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 transition flex items-center gap-1 shadow-sm">
-                            <span>🩺 استدعاء وفحص</span>
+                            <span>🩺 اختيار المريض وبدء الكشف</span>
                         </button>
                     </div>
                 </div>
@@ -153,14 +195,17 @@ const DoctorApp = {
         if (!apt) return;
 
         this.activeAppointment = apt;
-        apt.status = 'in_progress';
+        if (apt.status === 'pending' || apt.status === 'confirmed') apt.status = 'in_progress';
 
-        // تحديث واجهة غرفة الفحص
+        // تحديث واجهة غرفة الفحص باسم المريض ورقم الـ ID
         const patientName = apt.patient ? apt.patient.full_name : apt.patient_name;
         const patientPhone = apt.patient ? apt.patient.phone : apt.patient_phone;
+        const pid = this.getActivePatientId(apt);
 
         document.getElementById('current-patient-name').textContent = patientName;
-        document.getElementById('current-patient-info').textContent = `الهاتف: ${patientPhone} | وقت الحجز: ${Utils.formatTime(apt.time_slot)}${apt.procedure_name ? ' | الإجراء: ' + apt.procedure_name : ''}`;
+        const pidBadge = document.getElementById('current-patient-id-badge');
+        if (pidBadge) pidBadge.textContent = `ID: ${pid}`;
+        document.getElementById('current-patient-info').textContent = `ID: ${pid} | الهاتف: ${patientPhone || '—'} | الموعد: ${Utils.formatTime(apt.time_slot)}${apt.procedure_name ? ' | ' + apt.procedure_name : ''}${apt.clinic_title ? ' | ' + apt.clinic_title : ''}`;
         document.getElementById('diagnosis-input').value = apt.diagnosis || '';
         document.getElementById('prescription-input').value = apt.prescription || '';
         document.getElementById('notes-input').value = apt.doctor_notes || '';
@@ -1497,7 +1542,8 @@ const DoctorApp = {
             <div class="max-w-[360px] mx-auto p-4 bg-white text-slate-900 font-mono text-xs rounded-xl shadow border border-slate-200">
                 <div class="text-center pb-2 border-b-2 border-dashed border-slate-300 space-y-1">
                     <img src="../../assets/logo-mark.svg" alt="شعار الوجيه" class="w-10 h-10 mx-auto object-contain">
-                    <div class="text-base font-black tracking-wider">مجمع الوجيه الطبي التخصصي</div>
+                    <div class="text-base font-black tracking-wider">مركز فيزيو إكسبيرت / الوجيه الطبي</div>
+                    <div class="text-[11px] font-bold text-purple-800">ID المريض: ${this.getActivePatientId(apt)}</div>
                     <div class="text-[11px] font-bold text-slate-600">${clinicName}</div>
                     <div class="text-[10px] text-slate-500">${docName} — ترخيص مزاولة: 94812</div>
                     <div class="text-[9px] text-slate-400">رقم الروشتة: ${rxNumber}</div>
@@ -1560,9 +1606,9 @@ const DoctorApp = {
             <!-- بيانات المريض والعلامات الحيوية -->
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div><span class="text-slate-400 block text-[10px]">اسم المريض:</span><span class="font-bold text-slate-900">${patientName}</span></div>
+                <div><span class="text-slate-400 block text-[10px]">رقم ID المريض:</span><span class="font-mono font-black text-purple-700">${this.getActivePatientId()}</span></div>
                 <div><span class="text-slate-400 block text-[10px]">الهاتف:</span><span class="font-mono text-slate-700">${patientPhone}</span></div>
                 <div><span class="text-slate-400 block text-[10px]">التشخيص السريري:</span><span class="font-bold text-purple-800">${diagnosis}</span></div>
-                <div><span class="text-slate-400 block text-[10px]">العلامات الحيوية:</span><span class="font-mono text-slate-700">BP: 120/80 • Pulse: 75</span></div>
             </div>
 
             <!-- علامة وقائمة الأدوية ℞ -->
@@ -1903,10 +1949,10 @@ const DoctorApp = {
                 </div>
             </div>
 
-            <div style="background: #f8fafc; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 9pt; display: flex; justify-content: space-between;">
+            <div style="background: #f8fafc; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 9pt; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
                 <div><strong>المريض:</strong> ${patientName}</div>
-                <div><strong>الطبيب المحول:</strong> ${this.doctor?.full_name || 'د. استشاري الكشف'}</div>
-                <div><strong>العيادة:</strong> ${this.doctor?.clinic_name || 'الباطنة العامة'}</div>
+                <div><strong>رقم ID المريض:</strong> <span style="font-family:monospace;font-weight:bold;color:#6b21a8;">${this.getActivePatientId()}</span></div>
+                <div><strong>الطبيب المحول:</strong> ${this.currentDoctor?.full_name || 'الطبيب'}</div>
             </div>
 
             <table style="width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 15px;">
@@ -2026,8 +2072,9 @@ const DoctorApp = {
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f0f9ff; border: 1px solid #bae6fd; padding: 12px; border-radius: 10px; font-size: 12px; margin-bottom: 18px;">
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #f0f9ff; border: 1px solid #bae6fd; padding: 12px; border-radius: 10px; font-size: 12px; margin-bottom: 18px;">
                 <div><strong>اسم المريض:</strong> ${order.patient_name}</div>
+                <div><strong>رقم ID المريض:</strong> <span style="font-family:monospace;font-weight:900;color:#6b21a8;">${order.patient_id || this.getActivePatientId()}</span></div>
                 <div><strong>رقم الهاتف:</strong> ${order.patient_phone || '—'}</div>
             </div>
 
@@ -2085,8 +2132,9 @@ const DoctorApp = {
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #eef2ff; border: 1px solid #c7d2fe; padding: 12px; border-radius: 10px; font-size: 12px; margin-bottom: 18px;">
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #eef2ff; border: 1px solid #c7d2fe; padding: 12px; border-radius: 10px; font-size: 12px; margin-bottom: 18px;">
                 <div><strong>اسم المريض:</strong> ${order.patient_name}</div>
+                <div><strong>رقم ID المريض:</strong> <span style="font-family:monospace;font-weight:900;color:#4338ca;">${order.patient_id || this.getActivePatientId()}</span></div>
                 <div><strong>رقم الهاتف:</strong> ${order.patient_phone || '—'}</div>
             </div>
 
@@ -2263,8 +2311,9 @@ const DoctorApp = {
             </div>
 
             <!-- Patient Info Box -->
-            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; background: #f8fafc; border: 1px solid #cbd5e1; padding: 14px; border-radius: 12px; font-size: 12px; margin-bottom: 18px;">
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; background: #f8fafc; border: 1px solid #cbd5e1; padding: 14px; border-radius: 12px; font-size: 12px; margin-bottom: 18px;">
                 <div><span style="color: #64748b;">اسم المريض:</span><br><strong style="font-size: 13px;">${report.patient_name}</strong></div>
+                <div><span style="color: #64748b;">رقم ID المريض:</span><br><strong style="font-family: monospace; color: #6b21a8;">${report.patient_id || this.getActivePatientId()}</strong></div>
                 <div><span style="color: #64748b;">السن:</span><br><strong>${report.patient_age || '—'}</strong></div>
                 <div><span style="color: #64748b;">رقم الهاتف:</span><br><strong style="font-family: monospace;">${report.patient_phone || '—'}</strong></div>
             </div>
