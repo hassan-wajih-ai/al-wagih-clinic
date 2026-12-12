@@ -109,7 +109,7 @@ const ClinicAdminApp = {
         this.financialReportData = this.getMockFinancialReportData();
         this.procurementOrders = this.getMockProcurementOrders();
         this.analyticsStatsData = this.getMockAnalyticsStatsData();
-        this.labCatalog = this.getMockLabCatalog();
+        this.labCatalog = (typeof CatalogManager !== 'undefined') ? CatalogManager.getLabTests() : this.getMockLabCatalog();
         this.labOrders = this.getMockLabOrders();
         this.radiologyTemplates = this.getMockRadiologyTemplates();
         this.radiologyStudies = this.getMockRadiologyStudies();
@@ -123,7 +123,7 @@ const ClinicAdminApp = {
         this.branches = this.getMockBranches();
         this.branchTransfers = this.getMockBranchTransfers();
         this.medicalPackages = this.getMockMedicalPackages();
-        this.clinicProcedures = window.MedicalCatalog ? [...MedicalCatalog.clinicProcedures] : [];
+        this.clinicProcedures = (typeof CatalogManager !== 'undefined') ? CatalogManager.getClinicProcedures() : (window.MedicalCatalog ? [...MedicalCatalog.clinicProcedures] : []);
         this.diagnosticCenters = window.MedicalCatalog ? [...MedicalCatalog.diagnosticCenters] : [];
 
         this.renderCRM();
@@ -4077,10 +4077,10 @@ const ClinicAdminApp = {
                         ${Utils.formatCurrency(proc.fee)}
                     </td>
                     <td class="py-3 px-3">
-                        <div class="flex items-center gap-1.5 justify-center">
+                        <div class="flex items-center gap-1.5 justify-center flex-wrap">
                             <span class="text-[10px] font-bold text-slate-600 dark:text-slate-300">عيادة ${Utils.formatCurrency(clinicShareVal)}</span>
-                            <span class="text-[10px] text-slate-400">/</span>
-                            <span class="text-[10px] font-bold text-amber-600 dark:text-amber-400">طبيب ${Utils.formatCurrency(docCommissionVal)}</span>
+                            <button type="button" onclick="ClinicAdminApp.openPricingCatalogManagerModal('clinic_procs', '${proc.id || proc.code}')" class="px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-bold">✏️ تعديل</button>
+                            <button type="button" onclick="ClinicAdminApp.deletePricingCatalogRow('clinic_procs', '${proc.id || proc.code}')" class="px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🗑️ حذف</button>
                         </div>
                     </td>
                 </tr>
@@ -6945,6 +6945,528 @@ const ClinicAdminApp = {
             </div>
         `;
         this._openDynamicInfoModal('admin-executive-onepager-modal', '📋 خطة العمل الربع سنوية والعرض التنفيذي (One-Pager)', 'خطة مركزة في صفحة واحدة جاهزة للمناقشة أمام الإدارة العليا والشركاء', body);
+    },
+
+    // =========================================================================
+    // مركز إدارة الأسعار والإجراءات والفحوصات (إضافة / تعديل / حذف / حفظ)
+    // =========================================================================
+    _pcmActiveTab: 'sheet_procs',
+
+    openPricingCatalogManagerModal(tab = 'sheet_procs', editItemId = null) {
+        this._pcmActiveTab = tab || 'sheet_procs';
+        const modal = document.getElementById('admin-pricing-catalog-modal');
+        if (modal) modal.classList.remove('hidden');
+        this.switchPricingCatalogTab(this._pcmActiveTab);
+        if (editItemId) {
+            this.editPricingCatalogRowDetailed(this._pcmActiveTab, editItemId);
+        }
+    },
+
+    _refreshAllCatalogCountsAndViews() {
+        if (typeof CatalogManager === 'undefined') return;
+        const sheetProcs = CatalogManager.getSheetProcedures();
+        const clinicProcs = CatalogManager.getClinicProcedures();
+        const labTests = CatalogManager.getLabTests();
+        const radExams = CatalogManager.getRadiologyExams();
+
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        setTxt('pcm-count-sheet_procs', sheetProcs.length);
+        setTxt('pcm-count-clinic_procs', clinicProcs.length);
+        setTxt('pcm-count-lab_tests', labTests.length);
+        setTxt('pcm-count-rad_exams', radExams.length);
+
+        // تحديث الجداول داخل لوحة المدير لحظياً
+        this.clinicProcedures = clinicProcs;
+        this.labCatalog = labTests;
+        if (typeof MedicalCatalog !== 'undefined') {
+            MedicalCatalog.clinicProcedures = clinicProcs;
+            MedicalCatalog.labTests = labTests;
+            MedicalCatalog.radiologyExams = radExams;
+        }
+        if (typeof this.renderClinicProcedures === 'function') this.renderClinicProcedures();
+        if (typeof this.renderLabCatalog === 'function') this.renderLabCatalog();
+        if (typeof this.renderRadCatalog === 'function') this.renderRadCatalog();
+        if (this._gsBundle && typeof this.renderAdminSheetDoctorsAndProcs === 'function') {
+            const customMap = new Map(sheetProcs.map(p => [p.label, p]));
+            this._gsBundle.procedures = sheetProcs.map(sp => {
+                const existing = (this._gsBundle.procedures || []).find(x => x.label === sp.label);
+                return {
+                    ...sp,
+                    count: existing ? existing.count : 0,
+                    totalRevenue: existing ? existing.totalRevenue : 0
+                };
+            });
+            this.renderAdminSheetDoctorsAndProcs();
+        }
+    },
+
+    switchPricingCatalogTab(tab) {
+        this._pcmActiveTab = tab;
+        const tabs = ['sheet_procs', 'clinic_procs', 'lab_tests', 'rad_exams'];
+        tabs.forEach(t => {
+            const btn = document.getElementById(`pcm-tab-${t}`);
+            if (!btn) return;
+            if (t === tab) {
+                btn.className = 'btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm';
+            } else {
+                btn.className = 'btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200';
+            }
+        });
+        const addLabels = {
+            sheet_procs: 'إضافة إجراء وسعر جديد للعيادة',
+            clinic_procs: 'إضافة إجراء تخصصي جديد',
+            lab_tests: 'إضافة فحص تحليل طبي جديد',
+            rad_exams: 'إضافة فحص أشعة جديد'
+        };
+        const lbl = document.getElementById('pcm-add-btn-label');
+        if (lbl) lbl.textContent = addLabels[tab] || 'إضافة بند جديد';
+
+        const searchEl = document.getElementById('pcm-search-input');
+        if (searchEl) searchEl.value = '';
+        this.cancelPricingForm();
+        this._refreshAllCatalogCountsAndViews();
+        this.renderPricingCatalogTable();
+    },
+
+    _buildPricingFormFields(tab, item = null) {
+        const esc = (v) => String(v ?? '').replace(/"/g, '&quot;');
+        if (tab === 'sheet_procs') {
+            return `
+                <div class="sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">اسم الإجراء / الجلسة *</label>
+                    <input id="pcm-f-label" type="text" required value="${esc(item?.label || '')}" placeholder="مثال: جلسة علاج طبيعي / كشف استشاري / ليزر..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">السعر (ج.م) *</label>
+                    <input id="pcm-f-price" type="number" min="0" required value="${esc(item?.defaultPrice ?? 400)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-black">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">التصنيف / القسم</label>
+                    <input id="pcm-f-cat" type="text" value="${esc(item?.category || 'إجراء عيادة')}" placeholder="علاج طبيعي / كشف / متابعة" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                </div>
+                <div class="sm:col-span-2 lg:col-span-4">
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">ملاحظات / تفاصيل الإجراء</label>
+                    <input id="pcm-f-notes" type="text" value="${esc(item?.notes || '')}" placeholder="أي تعليمات أو تفاصيل تظهر للريسبشن..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                </div>
+            `;
+        }
+        if (tab === 'clinic_procs') {
+            const specs = [
+                ['orthopedic', 'عظام وعلاج طبيعي'], ['internal', 'باطنة ومناظير'], ['cardiology', 'قلب وأوعية'],
+                ['pediatric', 'أطفال'], ['dental', 'أسنان'], ['obgyn', 'نساء وتوليد'],
+                ['ent', 'أنف وأذن'], ['ophthalmology', 'عيون'], ['dermatology', 'جلدية وليزر'],
+                ['surgery', 'جراحة عامة'], ['neurology', 'مخ وأعصاب'], ['pulmonology', 'صدرية']
+            ];
+            return `
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">الكود</label>
+                    <input id="pcm-f-code" type="text" value="${esc(item?.code || '')}" placeholder="PROC-099" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">اسم الإجراء بالعربي *</label>
+                    <input id="pcm-f-name-ar" type="text" required value="${esc(item?.name_ar || '')}" placeholder="مثال: حقن مفصل الركبة..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">الاسم بالإنجليزي</label>
+                    <input id="pcm-f-name-en" type="text" value="${esc(item?.name_en || '')}" placeholder="Knee Joint Injection" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">التخصص</label>
+                    <select id="pcm-f-spec" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold">
+                        ${specs.map(([k, v]) => `<option value="${k}" ${(item?.specialty === k) ? 'selected' : ''}>${v}</option>`).join('')}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">السعر (ج.م) *</label>
+                    <input id="pcm-f-price" type="number" min="0" required value="${esc(item?.fee ?? 500)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-black">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">نسبة الطبيب (%)</label>
+                    <input id="pcm-f-comm" type="number" min="0" max="100" value="${esc(item?.doctor_commission_rate ?? 35)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">المدة (دقيقة)</label>
+                    <input id="pcm-f-dur" type="number" min="5" value="${esc(item?.duration_min ?? 20)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">الجهاز / المستلزمات</label>
+                    <input id="pcm-f-equip" type="text" value="${esc(item?.equipment || '')}" placeholder="أدوات غرفة الكشف" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                </div>
+            `;
+        }
+        if (tab === 'lab_tests') {
+            const cats = [
+                ['hematology', 'أمراض الدم'], ['biochemistry', 'كيمياء حيوية'], ['endocrinology', 'هرمونات وفيتامينات'],
+                ['immunology', 'مناعة وأمصال'], ['microbiology', 'مزارع وميكروبيولوجي'], ['tumor_markers', 'دلالات أورام'],
+                ['toxicology', 'سموم وأدوية'], ['genetics_molecular', 'جينات وPCR']
+            ];
+            return `
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">كود التحليل</label>
+                    <input id="pcm-f-code" type="text" value="${esc(item?.code || '')}" placeholder="LAB-201" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">اسم التحليل بالعربي *</label>
+                    <input id="pcm-f-name-ar" type="text" required value="${esc(item?.name_ar || item?.name || '')}" placeholder="مثال: فيتامين د / صورة دم..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">الاسم بالإنجليزي</label>
+                    <input id="pcm-f-name-en" type="text" value="${esc(item?.name_en || '')}" placeholder="Vitamin D (25-OH)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">القسم المعملي</label>
+                    <select id="pcm-f-cat" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold">
+                        ${cats.map(([k, v]) => `<option value="${k}" ${(item?.category === k) ? 'selected' : ''}>${v}</option>`).join('')}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">السعر (ج.م) *</label>
+                    <input id="pcm-f-price" type="number" min="0" required value="${esc(item?.price ?? 250)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-black">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">نوع الأنبوبة</label>
+                    <input id="pcm-f-tube" type="text" value="${esc(item?.tube || 'أنبوبة صفراء (Serum Gel) 🟡')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">شروط التحضير والصيام</label>
+                    <input id="pcm-f-prep" type="text" value="${esc(item?.prep || 'لا يشترط الصيام')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                </div>
+            `;
+        }
+        // rad_exams
+        const mods = ['X-Ray', 'CT', 'MRI', 'Ultrasound', 'Fluoroscopy', 'Mammography', 'DEXA', 'PET-CT', 'Nuclear Medicine', 'Dental X-Ray', 'Specialized'];
+        return `
+            <div>
+                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">كود الفحص</label>
+                <input id="pcm-f-code" type="text" value="${esc(item?.code || '')}" placeholder="RAD-175" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">اسم فحص الأشعة بالعربي *</label>
+                <input id="pcm-f-name-ar" type="text" required value="${esc(item?.name_ar || item?.name || '')}" placeholder="مثال: رنين مغناطيسي على الفقرات القطنية..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">الاسم بالإنجليزي</label>
+                <input id="pcm-f-name-en" type="text" value="${esc(item?.name_en || '')}" placeholder="MRI Lumbar Spine" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">الجهاز (Modality)</label>
+                <select id="pcm-f-mod" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold">
+                    ${mods.map(m => `<option value="${m}" ${(item?.modality === m) ? 'selected' : ''}>${m}</option>`).join('')}
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">السعر (ج.م) *</label>
+                <input id="pcm-f-price" type="number" min="0" required value="${esc(item?.price ?? 850)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-black">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">الصبغة (Contrast)</label>
+                <select id="pcm-f-contrast" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold">
+                    <option value="no" ${!item?.contrast ? 'selected' : ''}>بدون صبغة (Plain)</option>
+                    <option value="yes" ${item?.contrast ? 'selected' : ''}>💉 بالصبغة (With Contrast)</option>
+                </select>
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">تعليمات التحضير</label>
+                <input id="pcm-f-prep" type="text" value="${esc(item?.prep || 'لا يشترط تحضير خاص')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+            </div>
+        `;
+    },
+
+    togglePricingAddForm() {
+        const form = document.getElementById('pcm-add-form');
+        const fields = document.getElementById('pcm-form-fields');
+        const editIdEl = document.getElementById('pcm-edit-id');
+        const titleEl = document.getElementById('pcm-form-title');
+        if (!form || !fields) return;
+        if (editIdEl) editIdEl.value = '';
+        if (titleEl) titleEl.textContent = '➕ إضافة إجراء / فحص جديد';
+        fields.innerHTML = this._buildPricingFormFields(this._pcmActiveTab, null);
+        form.classList.remove('hidden');
+    },
+
+    cancelPricingForm() {
+        const form = document.getElementById('pcm-add-form');
+        const editIdEl = document.getElementById('pcm-edit-id');
+        if (editIdEl) editIdEl.value = '';
+        if (form) form.classList.add('hidden');
+    },
+
+    editPricingCatalogRowDetailed(tab, id) {
+        if (typeof CatalogManager === 'undefined') return;
+        this._pcmActiveTab = tab;
+        let item = null;
+        if (tab === 'sheet_procs') item = CatalogManager.getSheetProcedures().find(x => x.id === id);
+        else if (tab === 'clinic_procs') item = CatalogManager.getClinicProcedures().find(x => x.id === id || x.code === id);
+        else if (tab === 'lab_tests') item = CatalogManager.getLabTests().find(x => x.key === id || x.code === id);
+        else if (tab === 'rad_exams') item = CatalogManager.getRadiologyExams().find(x => x.key === id || x.id === id || x.code === id);
+        if (!item) return;
+
+        const form = document.getElementById('pcm-add-form');
+        const fields = document.getElementById('pcm-form-fields');
+        const editIdEl = document.getElementById('pcm-edit-id');
+        const titleEl = document.getElementById('pcm-form-title');
+        if (!form || !fields) return;
+        if (editIdEl) editIdEl.value = id;
+        if (titleEl) titleEl.textContent = `✏️ تعديل بيانات وسعر: ${item.label || item.name_ar || item.name}`;
+        fields.innerHTML = this._buildPricingFormFields(tab, item);
+        form.classList.remove('hidden');
+        form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    },
+
+    submitPricingCatalogForm(e) {
+        if (e) e.preventDefault();
+        if (typeof CatalogManager === 'undefined') return;
+        const tab = this._pcmActiveTab;
+        const editId = (document.getElementById('pcm-edit-id')?.value || '').trim();
+
+        if (tab === 'sheet_procs') {
+            CatalogManager.upsertSheetProcedure({
+                id: editId || undefined,
+                label: document.getElementById('pcm-f-label')?.value || '',
+                defaultPrice: Number(document.getElementById('pcm-f-price')?.value || 0),
+                category: document.getElementById('pcm-f-cat')?.value || 'إجراء عيادة',
+                notes: document.getElementById('pcm-f-notes')?.value || ''
+            });
+        } else if (tab === 'clinic_procs') {
+            CatalogManager.upsertClinicProcedure({
+                id: editId || undefined,
+                code: document.getElementById('pcm-f-code')?.value || '',
+                name_ar: document.getElementById('pcm-f-name-ar')?.value || '',
+                name_en: document.getElementById('pcm-f-name-en')?.value || '',
+                specialty: document.getElementById('pcm-f-spec')?.value || 'orthopedic',
+                fee: Number(document.getElementById('pcm-f-price')?.value || 0),
+                doctor_commission_rate: Number(document.getElementById('pcm-f-comm')?.value || 35),
+                duration_min: Number(document.getElementById('pcm-f-dur')?.value || 20),
+                equipment: document.getElementById('pcm-f-equip')?.value || ''
+            });
+        } else if (tab === 'lab_tests') {
+            CatalogManager.upsertLabTest({
+                key: editId || undefined,
+                code: document.getElementById('pcm-f-code')?.value || '',
+                name_ar: document.getElementById('pcm-f-name-ar')?.value || '',
+                name_en: document.getElementById('pcm-f-name-en')?.value || '',
+                category: document.getElementById('pcm-f-cat')?.value || 'biochemistry',
+                price: Number(document.getElementById('pcm-f-price')?.value || 0),
+                tube: document.getElementById('pcm-f-tube')?.value || '',
+                prep: document.getElementById('pcm-f-prep')?.value || ''
+            });
+        } else if (tab === 'rad_exams') {
+            CatalogManager.upsertRadiologyExam({
+                key: editId || undefined,
+                id: editId || undefined,
+                code: document.getElementById('pcm-f-code')?.value || '',
+                name_ar: document.getElementById('pcm-f-name-ar')?.value || '',
+                name_en: document.getElementById('pcm-f-name-en')?.value || '',
+                modality: document.getElementById('pcm-f-mod')?.value || 'X-Ray',
+                price: Number(document.getElementById('pcm-f-price')?.value || 0),
+                contrast: document.getElementById('pcm-f-contrast')?.value === 'yes',
+                prep: document.getElementById('pcm-f-prep')?.value || ''
+            });
+        }
+
+        this.cancelPricingForm();
+        this._refreshAllCatalogCountsAndViews();
+        this.renderPricingCatalogTable();
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast(editId ? '✅ تم تعديل وحفظ البند بنجاح وتعميمه على النظام' : '✅ تمت إضافة البند وحفظه بنجاح في النظام', 'success');
+        }
+    },
+
+    renderPricingCatalogTable() {
+        if (typeof CatalogManager === 'undefined') return;
+        const thead = document.getElementById('pcm-table-head');
+        const tbody = document.getElementById('pcm-table-body');
+        if (!thead || !tbody) return;
+
+        const tab = this._pcmActiveTab;
+        const q = (document.getElementById('pcm-search-input')?.value || '').toLowerCase().trim();
+        const esc = (v) => String(v ?? '').replace(/"/g, '&quot;');
+
+        if (tab === 'sheet_procs') {
+            thead.innerHTML = `<tr><th class="py-2.5 px-3">اسم الإجراء / الجلسة</th><th class="py-2.5 px-3">التصنيف</th><th class="py-2.5 px-3 w-32">السعر (ج.م)</th><th class="py-2.5 px-3 text-center w-52">حفظ / تعديل / حذف</th></tr>`;
+            const list = CatalogManager.getSheetProcedures().filter(p => !q || p.label.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q));
+            tbody.innerHTML = list.map(p => `
+                <tr data-pcm-id="${esc(p.id)}" class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="py-2 px-3"><input type="text" data-field="label" value="${esc(p.label)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold text-xs"></td>
+                    <td class="py-2 px-3"><input type="text" data-field="category" value="${esc(p.category || '')}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"></td>
+                    <td class="py-2 px-3"><input type="number" min="0" data-field="price" value="${Number(p.defaultPrice || 0)}" class="w-full px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-slate-950 font-mono font-black text-emerald-700 dark:text-emerald-300 text-xs"></td>
+                    <td class="py-2 px-3 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            <button type="button" onclick="ClinicAdminApp.savePricingCatalogRow('sheet_procs', '${esc(p.id)}')" class="btn-press px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">💾 حفظ</button>
+                            <button type="button" onclick="ClinicAdminApp.editPricingCatalogRowDetailed('sheet_procs', '${esc(p.id)}')" class="btn-press px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[11px] font-bold">✏️</button>
+                            <button type="button" onclick="ClinicAdminApp.deletePricingCatalogRow('sheet_procs', '${esc(p.id)}')" class="btn-press px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-bold">🗑️</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('') || `<tr><td colspan="4" class="py-8 text-center text-slate-400">لا توجد إجراءات مطابقة للبحث</td></tr>`;
+            return;
+        }
+
+        if (tab === 'clinic_procs') {
+            thead.innerHTML = `<tr><th class="py-2.5 px-3 w-24">الكود</th><th class="py-2.5 px-3">اسم الإجراء التخصصي</th><th class="py-2.5 px-3 w-28">السعر (ج.م)</th><th class="py-2.5 px-3 w-24">نسبة الطبيب %</th><th class="py-2.5 px-3 text-center w-48">حفظ / تعديل / حذف</th></tr>`;
+            const list = CatalogManager.getClinicProcedures().filter(p => !q || (p.name_ar || '').toLowerCase().includes(q) || (p.name_en || '').toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q));
+            tbody.innerHTML = list.map(p => {
+                const rid = p.id || p.code;
+                return `
+                <tr data-pcm-id="${esc(rid)}" class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="py-2 px-3 font-mono font-bold text-indigo-600">${esc(p.code || rid)}</td>
+                    <td class="py-2 px-3"><input type="text" data-field="name_ar" value="${esc(p.name_ar || '')}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold text-xs"></td>
+                    <td class="py-2 px-3"><input type="number" min="0" data-field="price" value="${Number(p.fee || 0)}" class="w-full px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-slate-950 font-mono font-black text-emerald-700 dark:text-emerald-300 text-xs"></td>
+                    <td class="py-2 px-3"><input type="number" min="0" max="100" data-field="comm" value="${Number(p.doctor_commission_rate ?? 35)}" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-xs"></td>
+                    <td class="py-2 px-3 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            <button type="button" onclick="ClinicAdminApp.savePricingCatalogRow('clinic_procs', '${esc(rid)}')" class="btn-press px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">💾 حفظ</button>
+                            <button type="button" onclick="ClinicAdminApp.editPricingCatalogRowDetailed('clinic_procs', '${esc(rid)}')" class="btn-press px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[11px] font-bold">✏️</button>
+                            <button type="button" onclick="ClinicAdminApp.deletePricingCatalogRow('clinic_procs', '${esc(rid)}')" class="btn-press px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-bold">🗑️</button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('') || `<tr><td colspan="5" class="py-8 text-center text-slate-400">لا توجد إجراءات مطابقة للبحث</td></tr>`;
+            return;
+        }
+
+        if (tab === 'lab_tests') {
+            thead.innerHTML = `<tr><th class="py-2.5 px-3 w-24">الكود</th><th class="py-2.5 px-3">اسم التحليل الطبي</th><th class="py-2.5 px-3 w-36">القسم</th><th class="py-2.5 px-3 w-28">السعر (ج.م)</th><th class="py-2.5 px-3 text-center w-48">حفظ / تعديل / حذف</th></tr>`;
+            const list = CatalogManager.getLabTests().filter(t => !q || (t.name_ar || t.name || '').toLowerCase().includes(q) || (t.name_en || '').toLowerCase().includes(q) || (t.code || '').toLowerCase().includes(q)).slice(0, 120);
+            tbody.innerHTML = list.map(t => {
+                const rid = t.key || t.code;
+                return `
+                <tr data-pcm-id="${esc(rid)}" class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="py-2 px-3 font-mono font-bold text-cyan-600">${esc(t.code || rid)}</td>
+                    <td class="py-2 px-3"><input type="text" data-field="name_ar" value="${esc(t.name_ar || t.name || '')}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold text-xs"></td>
+                    <td class="py-2 px-3 text-[11px] text-slate-500">${esc(t.category_name || t.category || '')}</td>
+                    <td class="py-2 px-3"><input type="number" min="0" data-field="price" value="${Number(t.price || 0)}" class="w-full px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-slate-950 font-mono font-black text-emerald-700 dark:text-emerald-300 text-xs"></td>
+                    <td class="py-2 px-3 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            <button type="button" onclick="ClinicAdminApp.savePricingCatalogRow('lab_tests', '${esc(rid)}')" class="btn-press px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">💾 حفظ</button>
+                            <button type="button" onclick="ClinicAdminApp.editPricingCatalogRowDetailed('lab_tests', '${esc(rid)}')" class="btn-press px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[11px] font-bold">✏️</button>
+                            <button type="button" onclick="ClinicAdminApp.deletePricingCatalogRow('lab_tests', '${esc(rid)}')" class="btn-press px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-bold">🗑️</button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('') || `<tr><td colspan="5" class="py-8 text-center text-slate-400">لا توجد تحاليل مطابقة للبحث</td></tr>`;
+            return;
+        }
+
+        // rad_exams
+        thead.innerHTML = `<tr><th class="py-2.5 px-3 w-24">الكود</th><th class="py-2.5 px-3">اسم فحص الأشعة</th><th class="py-2.5 px-3 w-28">الجهاز</th><th class="py-2.5 px-3 w-28">الصبغة</th><th class="py-2.5 px-3 w-28">السعر (ج.م)</th><th class="py-2.5 px-3 text-center w-48">حفظ / تعديل / حذف</th></tr>`;
+        const list = CatalogManager.getRadiologyExams().filter(r => !q || (r.name_ar || r.name || '').toLowerCase().includes(q) || (r.name_en || '').toLowerCase().includes(q) || (r.code || '').toLowerCase().includes(q) || (r.modality || '').toLowerCase().includes(q)).slice(0, 120);
+        tbody.innerHTML = list.map(r => {
+            const rid = r.key || r.id || r.code;
+            return `
+            <tr data-pcm-id="${esc(rid)}" class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="py-2 px-3 font-mono font-bold text-purple-600">${esc(r.code || rid)}</td>
+                <td class="py-2 px-3"><input type="text" data-field="name_ar" value="${esc(r.name_ar || r.name || '')}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold text-xs"></td>
+                <td class="py-2 px-3 font-mono text-[11px] font-bold text-slate-600 dark:text-slate-300">${esc(r.modality || 'X-Ray')}</td>
+                <td class="py-2 px-3">
+                    <select data-field="contrast" class="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-bold">
+                        <option value="no" ${!r.contrast ? 'selected' : ''}>بدون صبغة</option>
+                        <option value="yes" ${r.contrast ? 'selected' : ''}>💉 بصبغة</option>
+                    </select>
+                </td>
+                <td class="py-2 px-3"><input type="number" min="0" data-field="price" value="${Number(r.price || 0)}" class="w-full px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-slate-950 font-mono font-black text-emerald-700 dark:text-emerald-300 text-xs"></td>
+                <td class="py-2 px-3 text-center">
+                    <div class="flex items-center justify-center gap-1">
+                        <button type="button" onclick="ClinicAdminApp.savePricingCatalogRow('rad_exams', '${esc(rid)}')" class="btn-press px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">💾 حفظ</button>
+                        <button type="button" onclick="ClinicAdminApp.editPricingCatalogRowDetailed('rad_exams', '${esc(rid)}')" class="btn-press px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[11px] font-bold">✏️</button>
+                        <button type="button" onclick="ClinicAdminApp.deletePricingCatalogRow('rad_exams', '${esc(rid)}')" class="btn-press px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-bold">🗑️</button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">لا توجد فحوصات أشعة مطابقة للبحث</td></tr>`;
+    },
+
+    savePricingCatalogRow(tab, id, silent = false) {
+        if (typeof CatalogManager === 'undefined') return false;
+        const row = document.querySelector(`#pcm-table-body tr[data-pcm-id="${CSS && CSS.escape ? CSS.escape(id) : id}"]`);
+        if (!row) return false;
+
+        const getVal = (field) => { const el = row.querySelector(`[data-field="${field}"]`); return el ? el.value : null; };
+
+        if (tab === 'sheet_procs') {
+            const list = CatalogManager.getSheetProcedures();
+            const existing = list.find(x => x.id === id);
+            if (!existing) return false;
+            CatalogManager.upsertSheetProcedure({
+                ...existing,
+                label: getVal('label') || existing.label,
+                category: getVal('category') ?? existing.category,
+                defaultPrice: Number(getVal('price') ?? existing.defaultPrice)
+            });
+        } else if (tab === 'clinic_procs') {
+            const list = CatalogManager.getClinicProcedures();
+            const existing = list.find(x => x.id === id || x.code === id);
+            if (!existing) return false;
+            CatalogManager.upsertClinicProcedure({
+                ...existing,
+                name_ar: getVal('name_ar') || existing.name_ar,
+                fee: Number(getVal('price') ?? existing.fee),
+                doctor_commission_rate: Number(getVal('comm') ?? existing.doctor_commission_rate)
+            });
+        } else if (tab === 'lab_tests') {
+            const list = CatalogManager.getLabTests();
+            const existing = list.find(x => x.key === id || x.code === id);
+            if (!existing) return false;
+            CatalogManager.upsertLabTest({
+                ...existing,
+                name_ar: getVal('name_ar') || existing.name_ar,
+                price: Number(getVal('price') ?? existing.price)
+            });
+        } else if (tab === 'rad_exams') {
+            const list = CatalogManager.getRadiologyExams();
+            const existing = list.find(x => x.key === id || x.id === id || x.code === id);
+            if (!existing) return false;
+            CatalogManager.upsertRadiologyExam({
+                ...existing,
+                name_ar: getVal('name_ar') || existing.name_ar,
+                contrast: getVal('contrast') === 'yes',
+                price: Number(getVal('price') ?? existing.price)
+            });
+        }
+
+        if (!silent) {
+            this._refreshAllCatalogCountsAndViews();
+            if (typeof Utils !== 'undefined') Utils.showToast('💾 تم حفظ التعديل وتحديث السعر في النظام بنجاح', 'success');
+        }
+        return true;
+    },
+
+    saveAllVisiblePricingRows() {
+        const rows = document.querySelectorAll('#pcm-table-body tr[data-pcm-id]');
+        let saved = 0;
+        rows.forEach(tr => {
+            const id = tr.getAttribute('data-pcm-id');
+            if (id && this.savePricingCatalogRow(this._pcmActiveTab, id, true)) saved++;
+        });
+        this._refreshAllCatalogCountsAndViews();
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast(`✅ تم حفظ كافة التعديلات بنجاح (${saved} بند) وتعميم الأسعار على الريسبشن والطبيب`, 'success');
+        }
+    },
+
+    deletePricingCatalogRow(tab, id) {
+        if (typeof CatalogManager === 'undefined') return;
+        if (typeof confirm === 'function' && !confirm('هل أنت متأكد من حذف هذا الإجراء / الفحص نهائياً من قائمة العيادة؟')) return;
+
+        if (tab === 'sheet_procs') CatalogManager.deleteSheetProcedure(id);
+        else if (tab === 'clinic_procs') CatalogManager.deleteClinicProcedure(id);
+        else if (tab === 'lab_tests') CatalogManager.deleteLabTest(id);
+        else if (tab === 'rad_exams') CatalogManager.deleteRadiologyExam(id);
+
+        this._refreshAllCatalogCountsAndViews();
+        if (document.getElementById('admin-pricing-catalog-modal') && !document.getElementById('admin-pricing-catalog-modal').classList.contains('hidden')) {
+            this.renderPricingCatalogTable();
+        }
+        if (typeof Utils !== 'undefined') Utils.showToast('🗑️ تم حذف البند وحفظ القائمة المحدثة بنجاح', 'warning');
+    },
+
+    resetCurrentPricingTabDefaults() {
+        if (typeof CatalogManager === 'undefined') return;
+        if (typeof confirm === 'function' && !confirm('هل تريد استعادة الأسعار والإجراءات الافتراضية لهذا القسم؟')) return;
+        CatalogManager.resetCategoryToDefaults(this._pcmActiveTab);
+        this._refreshAllCatalogCountsAndViews();
+        this.renderPricingCatalogTable();
+        if (typeof Utils !== 'undefined') Utils.showToast('↺ تمت استعادة القائمة الافتراضية بنجاح', 'info');
     }
 
 };
