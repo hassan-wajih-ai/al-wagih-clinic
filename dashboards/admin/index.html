@@ -29,6 +29,7 @@
     <script src="../../js/i18n.js"></script>
     <script src="../../js/medical_catalog.js"></script>
     <script src="../../js/enterprise_systems.js"></script>
+    <script src="../../js/branch_manager.js"></script>
     <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/catalog_manager.js"></script>
     <script src="../../js/financial_billing.js"></script>
@@ -49,16 +50,13 @@
                 </div>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
-                <!-- Global Multi-Branch Switcher -->
+                <!-- Global Multi-Branch Switcher (Real Isolated Branches Only) -->
                 <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl shadow-sm">
                     <span class="text-sm">🏢</span>
-                    <select id="admin-branch-filter-select" onchange="ClinicAdminApp.changeBranchFilter(this.value)" class="text-xs font-bold bg-transparent border-0 focus:ring-0 text-slate-800 dark:text-slate-100 cursor-pointer pr-1">
-                        <option value="all">كافة الفروع مجمعة (الكل)</option>
-                        <option value="br_maadi">فرع المعادي الرئيسي (HQ)</option>
-                        <option value="br_nasr">فرع مدينة نصر</option>
-                        <option value="br_mohandessin">فرع المهندسين</option>
-                        <option value="br_tagamoa">فرع التجمع الخامس</option>
+                    <select id="admin-branch-filter-select" onchange="BranchManager.setActiveBranch(this.value, true)" class="global-branch-switcher text-xs font-bold bg-transparent border-0 focus:ring-0 text-slate-800 dark:text-slate-100 cursor-pointer pr-1">
+                        <option value="br_main">🏥 الفرع الرئيسي — سموحة</option>
                     </select>
+                    <button type="button" onclick="BranchManager.openBranchesModal()" title="إدارة الفروع وإضافة وتفعيل فرع جديد" class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black transition">➕ فرع</button>
                 </div>
 
                 <!-- Theme Toggle Button -->
@@ -95,6 +93,9 @@
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 justify-end">
+                <button type="button" onclick="BranchManager.openBranchesModal()" class="btn-press px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
+                    <span>🏢</span> <span>إدارة الفروع (إضافة / تفعيل فرع)</span>
+                </button>
                 <button type="button" onclick="ClinicAdminApp.openAdminSheetBookingModal()" class="btn-press px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
                     <span>➕</span> <span>حجز حالة/إجراء للشيت</span>
                 </button>
@@ -2174,8 +2175,8 @@
                         <span class="text-xs font-bold text-slate-500">الفروع النشطة</span>
                         <span class="p-2 rounded-xl bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-300 text-sm">🏢</span>
                     </div>
-                    <div class="text-2xl font-black text-slate-900 dark:text-white mt-2" id="admin-mb-kpi-branches">4 فروع</div>
-                    <div class="text-xs text-slate-400 mt-1">القاهرة الكبرى والمحافظات</div>
+                    <div class="text-2xl font-black text-slate-900 dark:text-white mt-2" id="admin-mb-kpi-branches">1 فرع نشط</div>
+                    <div class="text-xs text-slate-400 mt-1">الفرع الرئيسي والفروع المفعّلة</div>
                 </div>
 
                 <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -2183,17 +2184,17 @@
                         <span class="text-xs font-bold text-slate-500">الإيراد المجمع للفروع</span>
                         <span class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-300 text-sm">💰</span>
                     </div>
-                    <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2" id="admin-mb-kpi-revenue">1,690,000 ج.م</div>
-                    <div class="text-xs text-slate-400 mt-1">الشهر الحالي عبر 4 فروع</div>
+                    <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2" id="admin-mb-kpi-revenue">0 ج.م</div>
+                    <div class="text-xs text-slate-400 mt-1">كل فرع بحسابات منفصلة تماماً</div>
                 </div>
 
                 <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-slate-500">أعلى الفروع إشغالاً</span>
+                        <span class="text-xs font-bold text-slate-500">الفرع النشط حالياً</span>
                         <span class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-300 text-sm">⚡</span>
                     </div>
-                    <div class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2" id="admin-mb-kpi-top-branch">التجمع (91%)</div>
-                    <div class="text-xs text-slate-400 mt-1">معدل الإشغال والاستيعاب</div>
+                    <div class="text-lg font-black text-amber-600 dark:text-amber-400 mt-2" id="admin-mb-kpi-top-branch">الفرع الرئيسي — سموحة</div>
+                    <div class="text-xs text-slate-400 mt-1">بيانات وحسابات معزولة 100%</div>
                 </div>
 
                 <div class="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -2201,8 +2202,8 @@
                         <span class="text-xs font-bold text-slate-500">مبيعات الباقات الطبية</span>
                         <span class="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-sm">🎁</span>
                     </div>
-                    <div class="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-2" id="admin-mb-kpi-pkg-sales">337 باقة</div>
-                    <div class="text-xs text-slate-400 mt-1">إجمالي: 289,500 ج.م</div>
+                    <div class="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-2" id="admin-mb-kpi-pkg-sales">0 باقة</div>
+                    <div class="text-xs text-slate-400 mt-1">باقات وعروض الفرع</div>
                 </div>
             </div>
 
@@ -2210,12 +2211,15 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <!-- جدول مقارنة الفروع (7 أعمدة) -->
                 <div class="lg:col-span-7 bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                         <h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
                             <span>🏢</span>
-                            <span>مقارنة مؤشرات أداء الفروع (Branch Performance)</span>
+                            <span>الفروع المسجلة وأداؤها المنفصل (Branch Performance)</span>
                         </h3>
-                        <span class="text-xs px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold" id="admin-branch-count-badge">4 فروع مسجلة</span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold" id="admin-branch-count-badge">1 فرع مسجل</span>
+                            <button type="button" onclick="BranchManager.openBranchesModal()" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm">➕ إضافة وتفعيل فرع جديد</button>
+                        </div>
                     </div>
 
                     <div class="table-responsive-wrapper">
