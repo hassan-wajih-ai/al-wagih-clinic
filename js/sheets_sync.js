@@ -108,21 +108,59 @@ const SheetsSync = {
         return s;
     },
 
-    getWebAppUrl() {
-        try {
-            const saved = (localStorage.getItem(this.WEBAPP_STORAGE_KEY) || '').trim();
-            return saved || (this.DEFAULT_WEBAPP_URL || '').trim();
-        } catch (e) {
-            return (this.DEFAULT_WEBAPP_URL || '').trim();
+    _k(baseKey) {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+            ? BranchManager.storageKey(baseKey)
+            : baseKey;
+    },
+
+    getActiveBranch() {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.getActiveBranch === 'function')
+            ? BranchManager.getActiveBranch()
+            : null;
+    },
+
+    getActiveSpreadsheetId() {
+        const b = this.getActiveBranch();
+        if (b) {
+            if (b.isMain) return (b.spreadsheetId || this.SPREADSHEET_ID).trim();
+            return String(b.spreadsheetId || '').trim();
         }
+        return this.SPREADSHEET_ID;
+    },
+
+    getActiveSpreadsheetUrl() {
+        const sid = this.getActiveSpreadsheetId();
+        return sid ? `https://docs.google.com/spreadsheets/d/${sid}/edit?usp=sharing` : '';
+    },
+
+    isSheetLinkedForActiveBranch() {
+        return Boolean(this.getActiveSpreadsheetId());
+    },
+
+    getWebAppUrl() {
+        const b = this.getActiveBranch();
+        try {
+            const saved = (localStorage.getItem(this._k(this.WEBAPP_STORAGE_KEY)) || '').trim();
+            if (saved) return saved;
+        } catch (e) {}
+        if (b && !b.isMain) {
+            return String(b.webAppUrl || '').trim();
+        }
+        return (this.DEFAULT_WEBAPP_URL || '').trim();
     },
 
     setWebAppUrl(url) {
         const clean = (url || '').trim();
         try {
-            if (clean) localStorage.setItem(this.WEBAPP_STORAGE_KEY, clean);
-            else localStorage.removeItem(this.WEBAPP_STORAGE_KEY);
+            const key = this._k(this.WEBAPP_STORAGE_KEY);
+            if (clean) localStorage.setItem(key, clean);
+            else localStorage.removeItem(key);
         } catch (e) {}
+        const b = this.getActiveBranch();
+        if (b && typeof BranchManager !== 'undefined' && BranchManager.updateBranch) {
+            BranchManager.updateBranch(b.id, { webAppUrl: clean });
+        }
         return clean;
     },
 
@@ -150,7 +188,9 @@ const SheetsSync = {
     },
 
     async _gvizQuery(sheetName, range, headers = 1) {
-        const base = `https://docs.google.com/spreadsheets/d/${this.SPREADSHEET_ID}/gviz/tq`;
+        const sid = this.getActiveSpreadsheetId();
+        if (!sid) return null;
+        const base = `https://docs.google.com/spreadsheets/d/${sid}/gviz/tq`;
         const params = `sheet=${encodeURIComponent(sheetName)}&range=${encodeURIComponent(range)}&headers=${headers}`;
 
         if (typeof fetch === 'function' && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
@@ -501,9 +541,136 @@ const SheetsSync = {
     },
 
     /**
-     * الدالة الموحدة الشاملة: تسحب كل بيانات العيادة بالكامل من شيت جوجل في نداء متوازٍ واحد
+     * بناء حزمة بيانات معزولة 100% لفرع غير مربوط بشيت جوجل (يعتمد على تخزينه المحلي المنفصل فقط)
+     */
+    _buildIsolatedLocalBranchBundle(branch) {
+        const b = branch || {
+            id: 'br_local',
+            name: 'فرع مستقل',
+            clinicName: this.DEFAULT_CLINIC_INFO.name,
+            clinicNameEn: this.DEFAULT_CLINIC_INFO.name_en,
+            address: this.DEFAULT_CLINIC_INFO.address,
+            phone: this.DEFAULT_CLINIC_INFO.phone,
+            capacity: this.DEFAULT_CLINIC_INFO.capacity
+        };
+
+        const clinicInfo = {
+            name: b.clinicName || `مركز فيزيو إكسبيرت — ${b.name}`,
+            name_en: b.clinicNameEn || `Physio Expert Center — ${b.name}`,
+            address: b.address || 'الإسكندرية',
+            phone: b.phone || '01000402463',
+            capacity: b.capacity || 'فرع مستقل كامل البيانات',
+            branchId: b.id,
+            branchName: b.name
+        };
+
+        let cases = [];
+        try {
+            const rawC = localStorage.getItem(this._k('alwagih_appointments'));
+            if (rawC) cases = JSON.parse(rawC) || [];
+        } catch (e) {}
+
+        let expenses = [];
+        try {
+            const rawE = localStorage.getItem(this._k('alwagih_local_expenses'));
+            if (rawE) expenses = JSON.parse(rawE) || [];
+        } catch (e) {}
+
+        const activeCases = cases.filter(c => c.status !== 'cancelled' && c.status !== 'voided');
+        const totalRevenue = activeCases.reduce((s, c) => s + Number(c.amount || c.gross_amount || 0), 0);
+        const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+        const confirmedBookings = activeCases.filter(c => c.status === 'confirmed' || c.status === 'completed').length;
+
+        const dailyMap = {};
+        activeCases.forEach(c => {
+            const d = String(c.date || new Date().toISOString().split('T')[0]).slice(0, 10);
+            if (!dailyMap[d]) dailyMap[d] = { date: d, revenue: 0, expenses: 0, net: 0 };
+            dailyMap[d].revenue += Number(c.amount || c.gross_amount || 0);
+        });
+        expenses.forEach(e => {
+            const d = String(e.date || new Date().toISOString().split('T')[0]).slice(0, 10);
+            if (!dailyMap[d]) dailyMap[d] = { date: d, revenue: 0, expenses: 0, net: 0 };
+            dailyMap[d].expenses += Number(e.amount || 0);
+        });
+        const dailyBreakdown = Object.values(dailyMap)
+            .map(row => ({ ...row, net: row.revenue - row.expenses }))
+            .sort((a, b) => b.date.localeCompare(a.date));
+
+        const todayStr = new Date().toISOString().split('T')[0];
+        const todayRow = dailyBreakdown.find(d => d.date === todayStr)
+            || dailyBreakdown[0]
+            || { date: todayStr, revenue: 0, expenses: 0, net: 0 };
+
+        const supMap = {};
+        const examMap = {};
+        activeCases.forEach(c => {
+            const sd = c.supervising_doctor || c.doctor_name;
+            const ed = c.exam_doctor || c.doctor_name;
+            if (sd) supMap[sd] = (supMap[sd] || 0) + 1;
+            if (ed) examMap[ed] = (examMap[ed] || 0) + 1;
+        });
+
+        const topExpMap = {};
+        expenses.forEach(e => {
+            const k = e.description || 'مصروف';
+            topExpMap[k] = (topExpMap[k] || 0) + Number(e.amount || 0);
+        });
+
+        const kpis = {
+            totalRevenue: Math.round(totalRevenue),
+            totalExpenses: Math.round(totalExpenses),
+            netProfit: Math.round(totalRevenue - totalExpenses),
+            totalBookings: activeCases.length,
+            confirmedBookings,
+            avgSessionPrice: activeCases.length > 0 ? Math.round(totalRevenue / activeCases.length) : 0,
+            treasuryBalance: Math.round(totalRevenue - totalExpenses)
+        };
+
+        const procedures = this.extractProceduresFromCases(activeCases);
+        const bundle = {
+            clinicInfo,
+            cases,
+            scheduledBookings: cases.filter(c => c.status === 'pending'),
+            expenses,
+            procedures,
+            kpis,
+            dailyBreakdown,
+            latestDaySummary: todayRow,
+            supervisingDoctors: Object.entries(supMap).map(([name, sessions]) => ({ name, sessions })).sort((a, b) => b.sessions - a.sessions),
+            examDoctors: Object.entries(examMap).map(([name, casesCount]) => ({ name, cases: casesCount })).sort((a, b) => b.cases - a.cases),
+            topExpenses: Object.entries(topExpMap).map(([item, amount]) => ({ item, amount })).sort((a, b) => b.amount - a.amount),
+            examDoctorNames: this.CLINIC_EXAM_DOCTORS,
+            supervisingDoctorNames: this.CLINIC_SUPERVISING_DOCTORS,
+            isolatedLocalBranch: true,
+            branchId: b.id,
+            branchName: b.name,
+            fetchedAt: new Date().toISOString()
+        };
+
+        try {
+            localStorage.setItem(this._k(this.BUNDLE_CACHE_KEY), JSON.stringify({
+                clinicInfo,
+                kpis,
+                procedures,
+                dailyBreakdown: dailyBreakdown.slice(0, 40),
+                latestDaySummary: todayRow,
+                fetchedAt: bundle.fetchedAt
+            }));
+        } catch (e) {}
+
+        this.applyClinicBrandingToDOM(clinicInfo);
+        return bundle;
+    },
+
+    /**
+     * الدالة الموحدة الشاملة: تسحب كل بيانات العيادة بالكامل من شيت جوجل (أو من التخزين المعزول للفرع الجديد)
      */
     async fetchAllClinicData() {
+        const activeBranch = this.getActiveBranch();
+        if (activeBranch && !activeBranch.isMain && !this.isSheetLinkedForActiveBranch()) {
+            return this._buildIsolatedLocalBranchBundle(activeBranch);
+        }
+
         const [clinicInfo, cases, scheduledBookings, expenses, analytics] = await Promise.all([
             this.fetchClinicInfoFromSheet(),
             this.fetchCasesFromSheet(1000),
@@ -512,6 +679,16 @@ const SheetsSync = {
             this.fetchAccountingAnalyticsFromSheet()
         ]);
 
+        if (activeBranch) {
+            clinicInfo.branchId = activeBranch.id;
+            clinicInfo.branchName = activeBranch.name;
+            if (!activeBranch.isMain) {
+                clinicInfo.name = activeBranch.clinicName || clinicInfo.name;
+                clinicInfo.address = activeBranch.address || clinicInfo.address;
+                clinicInfo.phone = activeBranch.phone || clinicInfo.phone;
+            }
+        }
+
         // دمج مواعيد «حجز المواعيد» غير المرحلة بعد مع حالات «الورقة1» بدون تكرار الكود
         const existingCodes = new Set(cases.map(c => c.booking_code).filter(Boolean));
         const pendingScheduled = (scheduledBookings || []).filter(b => !existingCodes.has(b.booking_code));
@@ -519,10 +696,10 @@ const SheetsSync = {
 
         const procedures = this.extractProceduresFromCases(mergedCases);
 
-        // دمج المصروفات المحلية غير المزامنة مع مصروفات الشيت
+        // دمج المصروفات المحلية غير المزامنة مع مصروفات الشيت (معزولة لكل فرع)
         let localExpenses = [];
         try {
-            const rawExp = localStorage.getItem('alwagih_local_expenses');
+            const rawExp = localStorage.getItem(this._k('alwagih_local_expenses'));
             if (rawExp) localExpenses = JSON.parse(rawExp);
         } catch (e) {}
         const allExpenses = [...localExpenses.filter(e => !e.from_google_sheet), ...expenses];
@@ -555,11 +732,13 @@ const SheetsSync = {
             topExpenses: analytics.topExpenses,
             examDoctorNames: Array.from(examSet),
             supervisingDoctorNames: Array.from(supSet),
+            branchId: activeBranch ? activeBranch.id : 'br_main',
+            branchName: activeBranch ? activeBranch.name : 'الفرع الرئيسي — سموحة',
             fetchedAt: new Date().toISOString()
         };
 
         try {
-            localStorage.setItem(this.BUNDLE_CACHE_KEY, JSON.stringify({
+            localStorage.setItem(this._k(this.BUNDLE_CACHE_KEY), JSON.stringify({
                 clinicInfo,
                 kpis: analytics.kpis,
                 procedures,
@@ -575,8 +754,20 @@ const SheetsSync = {
     },
 
     getCachedClinicInfo() {
+        const b = this.getActiveBranch();
+        if (b && !b.isMain) {
+            return {
+                name: b.clinicName || `مركز فيزيو إكسبيرت — ${b.name}`,
+                name_en: b.clinicNameEn || `Physio Expert Center — ${b.name}`,
+                address: b.address || 'الإسكندرية',
+                phone: b.phone || '01000402463',
+                capacity: b.capacity || 'فرع مستقل',
+                branchId: b.id,
+                branchName: b.name
+            };
+        }
         try {
-            const raw = localStorage.getItem(this.BUNDLE_CACHE_KEY);
+            const raw = localStorage.getItem(this._k(this.BUNDLE_CACHE_KEY));
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (parsed && parsed.clinicInfo) return parsed.clinicInfo;
@@ -708,9 +899,15 @@ const SheetsSync = {
         const record = this.buildSheetRecord(apt);
         apt.booking_code = record.booking_code;
 
+        const sid = this.getActiveSpreadsheetId();
+        if (!sid && !this.isWriteEndpointConfigured()) {
+            // فرع مستقل يعمل بالتخزين المحلي المعزول بدون شيت خارجي
+            return { ok: true, localOnly: true, booking_code: record.booking_code };
+        }
+
         const payload = {
             action,
-            spreadsheetId: this.SPREADSHEET_ID,
+            spreadsheetId: sid || this.SPREADSHEET_ID,
             sheetName: this.SHEET_NAME,
             actorRole: profile ? profile.role : 'receptionist',
             actorName: profile ? profile.full_name : 'الاستقبال',
@@ -722,12 +919,12 @@ const SheetsSync = {
     },
 
     /**
-     * تسجيل مصروف جديد وتسميعه مباشرة في شيت جوجل (أعمدة R:U) — لمدير العيادة والمدير المالي
+     * تسجيل مصروف جديد وتسميعه مباشرة في شيت جوجل (أعمدة R:U) أو في المساحة المعزولة للفرع
      */
     async syncExpenseToSheet(expense) {
         const profile = typeof Auth !== 'undefined' ? Auth.getCurrentProfile() : null;
         if (!profile || (profile.role !== 'admin' && profile.role !== 'superadmin' && profile.role !== 'accountant')) {
-            if (typeof Utils !== 'undefined') Utils.showToast('⛔ تسجيل المصروفات على الشيت مسموح فقط لمدير العيادة والمدير المالي', 'error');
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ تسجيل المصروفات مسموح فقط لمدير العيادة والمدير المالي', 'error');
             return { ok: false, forbidden: true };
         }
 
@@ -739,17 +936,23 @@ const SheetsSync = {
             notes: expense.notes || `بواسطة: ${profile.full_name}`
         };
 
-        // حفظ محلي فوري
+        // حفظ محلي فوري معزول لكل فرع
         try {
-            const raw = localStorage.getItem('alwagih_local_expenses');
+            const expKey = this._k('alwagih_local_expenses');
+            const raw = localStorage.getItem(expKey);
             const list = raw ? JSON.parse(raw) : [];
             list.unshift({ id: 'exp_loc_' + Date.now(), ...rec, from_google_sheet: false });
-            localStorage.setItem('alwagih_local_expenses', JSON.stringify(list));
+            localStorage.setItem(expKey, JSON.stringify(list));
         } catch (e) {}
+
+        const sid = this.getActiveSpreadsheetId();
+        if (!sid && !this.isWriteEndpointConfigured()) {
+            return { ok: true, localOnly: true, booking_code: 'EXP' };
+        }
 
         const payload = {
             action: 'add_expense',
-            spreadsheetId: this.SPREADSHEET_ID,
+            spreadsheetId: sid || this.SPREADSHEET_ID,
             sheetName: this.SHEET_NAME,
             actorRole: profile.role,
             actorName: profile.full_name,
@@ -874,21 +1077,21 @@ const SheetsSync = {
     },
 
     getPendingQueue() {
-        try { const raw = localStorage.getItem(this.PENDING_QUEUE_KEY); return raw ? JSON.parse(raw) : []; } catch (e) { return []; }
+        try { const raw = localStorage.getItem(this._k(this.PENDING_QUEUE_KEY)); return raw ? JSON.parse(raw) : []; } catch (e) { return []; }
     },
 
     savePendingQueue(queue) {
-        try { localStorage.setItem(this.PENDING_QUEUE_KEY, JSON.stringify(queue)); } catch (e) {}
+        try { localStorage.setItem(this._k(this.PENDING_QUEUE_KEY), JSON.stringify(queue)); } catch (e) {}
     },
 
     getSyncLog() {
-        try { const raw = localStorage.getItem(this.SYNC_LOG_STORAGE_KEY); return raw ? JSON.parse(raw) : []; } catch (e) { return []; }
+        try { const raw = localStorage.getItem(this._k(this.SYNC_LOG_STORAGE_KEY)); return raw ? JSON.parse(raw) : []; } catch (e) { return []; }
     },
 
     appendSyncLog(entry) {
         const log = this.getSyncLog();
         log.unshift(entry);
-        try { localStorage.setItem(this.SYNC_LOG_STORAGE_KEY, JSON.stringify(log.slice(0, 50))); } catch (e) {}
+        try { localStorage.setItem(this._k(this.SYNC_LOG_STORAGE_KEY), JSON.stringify(log.slice(0, 50))); } catch (e) {}
     },
 
     getAppsScriptTemplate() {
@@ -1133,9 +1336,9 @@ function doPost(e) {
                             • حجز موعد (كشف/استشارة/جلسة) ← يكتب في <strong>«حجز المواعيد»</strong> • تأكيد الحجز/المحاسبة ← يحدّث <strong>«حجز المواعيد»</strong> ويرحّل إلى <strong>«الورقة1»</strong> • بالطابور: <strong class="font-mono">${pending.length}</strong>
                         </div>
                     </div>
-                    <a href="${this.SPREADSHEET_URL}" target="_blank" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
+                    ${this.getActiveSpreadsheetUrl() ? `<a href="${this.getActiveSpreadsheetUrl()}" target="_blank" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
                         🔗 فتح شيت جوجل ↗
-                    </a>
+                    </a>` : '<span class="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs">💾 فرع محلي مستقل (بدون شيت خارجي)</span>'}
                 </div>
 
                 ${!isConfigured ? `
@@ -1240,14 +1443,15 @@ function doPost(e) {
     },
 
     async _pullFromModal() {
-        if (typeof Utils !== 'undefined') Utils.showToast('🔄 جاري التحديث الشامل من شيت جوجل...', 'info');
+        if (typeof Utils !== 'undefined') Utils.showToast('🔄 جاري التحديث الشامل...', 'info');
         const bundle = await this.fetchAllClinicData();
         if (bundle && bundle.cases.length > 0) {
+            const apptKey = this._k('alwagih_appointments');
             let local = [];
-            try { const raw = localStorage.getItem('alwagih_appointments'); if (raw) local = JSON.parse(raw); } catch (e) {}
+            try { const raw = localStorage.getItem(apptKey); if (raw) local = JSON.parse(raw); } catch (e) {}
             const localUnsynced = local.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
             const merged = [...localUnsynced, ...bundle.cases];
-            localStorage.setItem('alwagih_appointments', JSON.stringify(merged));
+            localStorage.setItem(apptKey, JSON.stringify(merged));
             if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم سحب ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف و ${bundle.dailyBreakdown.length} يوم مالي!`, 'success');
             if (typeof this._modalCallback === 'function') this._modalCallback(merged, bundle);
         }
