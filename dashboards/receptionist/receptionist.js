@@ -88,7 +88,9 @@ const ReceptionistApp = {
 
     async loadContractsList() {
         try {
-            if (typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
+            if (typeof CatalogManager !== 'undefined') {
+                this.contracts = CatalogManager.getContracts().filter(c => c.status !== 'inactive');
+            } else if (typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
                 const { data } = await window.db.from('corporate_contracts').select('*').eq('status', 'active');
                 this.contracts = data || this.getMockContracts();
             } else {
@@ -99,8 +101,8 @@ const ReceptionistApp = {
             if (select) {
                 select.innerHTML = '<option value="">اختر الشركة أو جهة التعاقد...</option>' +
                     this.contracts.map(c => `
-                        <option value="${c.id}" data-discount="${c.discount_percentage}">
-                            ${c.name} (خصم ${c.discount_percentage}%)
+                        <option value="${c.id}" data-discount="${c.discount_percentage || 0}" data-copay="${c.patient_copay_percentage || 0}">
+                            ${c.name} (خصم ${c.discount_percentage || 0}% • تحصيل مريض ${c.patient_copay_percentage || 0}%)
                         </option>
                     `).join('');
             }
@@ -167,13 +169,15 @@ const ReceptionistApp = {
         if (isCorp && contractSelect && contractSelect.selectedIndex > 0) {
             const opt = contractSelect.options[contractSelect.selectedIndex];
             const discRate = Number(opt.getAttribute('data-discount') || 0);
-            const discVal = (baseAmount * discRate) / 100;
-            const companyDue = baseAmount - discVal;
-            if (paidInput) paidInput.value = 0;
+            const copayRate = Number(opt.getAttribute('data-copay') || 0);
+            const split = (typeof CatalogManager !== 'undefined')
+                ? CatalogManager.calculateContractSplit(baseAmount, { discount_percentage: discRate, patient_copay_percentage: copayRate })
+                : { discount: Math.round((baseAmount * discRate) / 100), patientPay: 0, companyClaim: baseAmount - Math.round((baseAmount * discRate) / 100) };
+            if (paidInput) paidInput.value = split.patientPay;
             if (remInput) remInput.value = 0;
             if (calcDisplay) {
                 calcDisplay.classList.remove('hidden');
-                calcDisplay.innerHTML = `<div class="text-[11px] text-purple-800 dark:text-purple-200 font-bold">خصم التعاقد (${discRate}%): ${discVal} ج.م | المستحق على الشركة: <strong>${companyDue} ج.م</strong></div>`;
+                calcDisplay.innerHTML = `<div class="text-[11px] text-purple-800 dark:text-purple-200 font-bold">خصم التعاقد (${discRate}%): ${split.discount} ج.م | تحصيل المريض (${copayRate}%): <strong>${split.patientPay} ج.م</strong> | مطالبة الشركة: <strong>${split.companyClaim} ج.م</strong></div>`;
             }
         } else {
             if (calcDisplay) calcDisplay.classList.add('hidden');
@@ -810,9 +814,13 @@ const ReceptionistApp = {
                     const opt = contractSelect.options[contractSelect.selectedIndex];
                     contractName = opt.text.split('(')[0].trim();
                     discRate = Number(opt.getAttribute('data-discount') || 0);
-                    discAmount = (amount * discRate) / 100;
-                    companyClaim = amount - discAmount;
-                    patientPaid = 0;
+                    const copayRate = Number(opt.getAttribute('data-copay') || 0);
+                    const split = (typeof CatalogManager !== 'undefined')
+                        ? CatalogManager.calculateContractSplit(amount, { discount_percentage: discRate, patient_copay_percentage: copayRate })
+                        : { discount: Math.round((amount * discRate) / 100), patientPay: 0, companyClaim: amount - Math.round((amount * discRate) / 100) };
+                    discAmount = split.discount;
+                    patientPaid = split.patientPay;
+                    companyClaim = split.companyClaim;
                     remainingBalance = 0;
                 }
 
