@@ -77,6 +77,9 @@
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="FinancialBilling.openCollectionInvoiceModal({mode:'cash_patient'})" class="btn-press px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md">🧾 فاتورة تحصيل (مريض / كاش)</button>
+                    <button type="button" onclick="FinancialBilling.openCollectionInvoiceModal({mode:'corporate_claim'})" class="btn-press px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-md">🏢 مطالبة وفاتورة شركات</button>
+                    <button type="button" onclick="FinancialBilling.openCustomReportModal('monthly')" class="btn-press px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md">📊 تقرير يومي / شهري مخصص</button>
                     <button type="button" onclick="AccountantApp.loadFinancialData(true)" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">🔄 تحديث من الشيت</button>
                     <button type="button" onclick="AccountantApp.openAddExpenseModal()" class="btn-press px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm">💸 تسجيل مصروف يومي</button>
                     <button type="button" onclick="AccountantApp.printFullFinancialReport()" class="btn-press px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm">🖨️ طباعة التقرير المالي</button>
@@ -190,6 +193,18 @@
                 </div>
             </div>
 
+            <!-- شريط الفلترة باسم المريض أو الشركة والنوع -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+                <input type="text" id="acc-ledger-search-patient" oninput="AccountantApp.renderFinancialTable()" placeholder="🔍 فلتر باسم المريض أو الكود..." class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                <input type="text" id="acc-ledger-search-company" oninput="AccountantApp.renderFinancialTable()" placeholder="🏢 فلتر باسم الشركة / التعاقد..." class="sm:col-span-3 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                <select id="acc-ledger-filter-type" onchange="AccountantApp.renderFinancialTable()" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                    <option value="all">الكل (كاش + شركات)</option>
+                    <option value="cash">💵 كاش فقط</option>
+                    <option value="corporate">🏢 شركات فقط</option>
+                </select>
+                <button type="button" onclick="AccountantApp.printFilteredLedgerCollectionInvoice()" class="sm:col-span-3 btn-press px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">🧾 طباعة فاتورة تحصيل للفلتر الحالي</button>
+            </div>
+
             <div class="overflow-x-auto">
                 <table class="w-full text-right text-xs">
                     <thead>
@@ -246,6 +261,18 @@
                     <span>📗 تصدير السجل الرقابي (Excel)</span>
                 </button>
             </div>
+            <!-- شريط الفلترة باسم المريض أو الشركة والنوع -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+                <input type="text" id="acc-ledger-search-patient" oninput="AccountantApp.renderFinancialTable()" placeholder="🔍 فلتر باسم المريض أو الكود..." class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                <input type="text" id="acc-ledger-search-company" oninput="AccountantApp.renderFinancialTable()" placeholder="🏢 فلتر باسم الشركة / التعاقد..." class="sm:col-span-3 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                <select id="acc-ledger-filter-type" onchange="AccountantApp.renderFinancialTable()" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                    <option value="all">الكل (كاش + شركات)</option>
+                    <option value="cash">💵 كاش فقط</option>
+                    <option value="corporate">🏢 شركات فقط</option>
+                </select>
+                <button type="button" onclick="AccountantApp.printFilteredLedgerCollectionInvoice()" class="sm:col-span-3 btn-press px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-sm">🧾 طباعة فاتورة تحصيل للفلتر الحالي</button>
+            </div>
+
             <div class="overflow-x-auto">
                 <table class="w-full text-right text-xs">
                     <thead>
@@ -362,6 +389,7 @@
     <script src="../../js/auth.js"></script>
     <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/reports.js"></script>
+    <script src="../../js/financial_billing.js"></script>
     <script src="../../js/enterprise_systems.js"></script>
     <script src="accountant.js"></script>
 </body>
