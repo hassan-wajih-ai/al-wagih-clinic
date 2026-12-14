@@ -15,6 +15,12 @@ const ClinicLists = {
     PATIENTS_DIR_KEY: 'alwagih_patient_directory_v1',
     APPOINTMENTS_KEY: 'alwagih_appointments',
 
+    _k(baseKey) {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+            ? BranchManager.storageKey(baseKey)
+            : baseKey;
+    },
+
     WEEK_DAYS: [
         { key: 'sat', label: 'السبت', label_en: 'Saturday', jsDay: 6 },
         { key: 'sun', label: 'الأحد', label_en: 'Sunday', jsDay: 0 },
@@ -124,7 +130,7 @@ const ClinicLists = {
 
     getClinics() {
         try {
-            const raw = localStorage.getItem(this.CLINICS_KEY);
+            const raw = localStorage.getItem(this._k(this.CLINICS_KEY));
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -137,7 +143,7 @@ const ClinicLists = {
 
     saveClinics(list) {
         try {
-            localStorage.setItem(this.CLINICS_KEY, JSON.stringify(list));
+            localStorage.setItem(this._k(this.CLINICS_KEY), JSON.stringify(list));
         } catch (e) {}
         return list;
     },
@@ -177,7 +183,7 @@ const ClinicLists = {
     getPatientDirectory() {
         let dir = [];
         try {
-            const raw = localStorage.getItem(this.PATIENTS_DIR_KEY);
+            const raw = localStorage.getItem(this._k(this.PATIENTS_DIR_KEY));
             if (raw) dir = JSON.parse(raw) || [];
         } catch (e) { dir = []; }
 
@@ -213,9 +219,10 @@ const ClinicLists = {
     getOrCreatePatientId(name, phone, existingPid = '') {
         const cleanName = String(name || '').trim();
         const cleanPhone = String(phone || '').trim();
+        const dirKey = this._k(this.PATIENTS_DIR_KEY);
         let dir = [];
         try {
-            const raw = localStorage.getItem(this.PATIENTS_DIR_KEY);
+            const raw = localStorage.getItem(dirKey);
             if (raw) dir = JSON.parse(raw) || [];
         } catch (e) { dir = []; }
 
@@ -223,7 +230,7 @@ const ClinicLists = {
             const pid = existingPid.trim();
             if (!dir.some(p => p.patient_id === pid)) {
                 dir.unshift({ patient_id: pid, name: cleanName, phone: cleanPhone || '—' });
-                try { localStorage.setItem(this.PATIENTS_DIR_KEY, JSON.stringify(dir)); } catch (e) {}
+                try { localStorage.setItem(dirKey, JSON.stringify(dir)); } catch (e) {}
             }
             return pid;
         }
@@ -241,7 +248,7 @@ const ClinicLists = {
 
         const newPid = 'PID-' + (maxNum + 1);
         dir.unshift({ patient_id: newPid, name: cleanName, phone: cleanPhone || '—' });
-        try { localStorage.setItem(this.PATIENTS_DIR_KEY, JSON.stringify(dir.slice(0, 2000))); } catch (e) {}
+        try { localStorage.setItem(dirKey, JSON.stringify(dir.slice(0, 2000))); } catch (e) {}
         return newPid;
     },
 
@@ -261,7 +268,7 @@ const ClinicLists = {
     // =========================================================================
     getAllAppointments() {
         try {
-            const raw = localStorage.getItem(this.APPOINTMENTS_KEY);
+            const raw = localStorage.getItem(this._k(this.APPOINTMENTS_KEY));
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed)) return parsed;
@@ -272,7 +279,7 @@ const ClinicLists = {
 
     saveAllAppointments(list) {
         try {
-            localStorage.setItem(this.APPOINTMENTS_KEY, JSON.stringify(list));
+            localStorage.setItem(this._k(this.APPOINTMENTS_KEY), JSON.stringify(list));
         } catch (e) {}
         return list;
     },
