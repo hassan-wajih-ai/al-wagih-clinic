@@ -35,20 +35,31 @@ const DoctorApp = {
         window.addEventListener('alwagih_language_changed', () => this.renderWaitingList());
     },
 
+    _k(baseKey) {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+            ? BranchManager.storageKey(baseKey)
+            : baseKey;
+    },
+
     getStoredAppointments() {
-        const stored = localStorage.getItem('alwagih_appointments');
+        const key = this._k('alwagih_appointments');
+        const stored = localStorage.getItem(key);
         if (stored) {
             try {
-                return JSON.parse(stored);
+                const parsed = JSON.parse(stored);
+                if (Array.isArray(parsed)) return parsed;
             } catch (e) {}
         }
+        if (typeof BranchManager !== 'undefined' && !BranchManager.isMainBranch()) {
+            return [];
+        }
         const mock = this.getMockAppointments();
-        localStorage.setItem('alwagih_appointments', JSON.stringify(mock));
+        localStorage.setItem(key, JSON.stringify(mock));
         return mock;
     },
 
     saveStoredAppointments() {
-        localStorage.setItem('alwagih_appointments', JSON.stringify(this.appointments));
+        localStorage.setItem(this._k('alwagih_appointments'), JSON.stringify(this.appointments));
     },
 
     /**
@@ -2228,7 +2239,7 @@ const DoctorApp = {
 
     getSavedMedicalReports() {
         try {
-            const raw = localStorage.getItem('alwagih_medical_reports');
+            const raw = localStorage.getItem(this._k('alwagih_medical_reports'));
             return raw ? JSON.parse(raw) : [];
         } catch (e) {
             return [];
@@ -2269,7 +2280,7 @@ const DoctorApp = {
 
         const list = this.getSavedMedicalReports();
         list.unshift(report);
-        localStorage.setItem('alwagih_medical_reports', JSON.stringify(list));
+        localStorage.setItem(this._k('alwagih_medical_reports'), JSON.stringify(list));
         this.renderSavedMedicalReports();
 
         Utils.showToast(`✅ تم حفظ التقرير الطبي الرسمي (${report.id}) للمريض ${report.patient_name}`, 'success');
