@@ -50,21 +50,37 @@ const AccountantApp = {
         });
     },
 
+    _k(baseKey) {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+            ? BranchManager.storageKey(baseKey)
+            : baseKey;
+    },
+
     async loadFinancialData(showToast = false) {
         const statusEl = document.getElementById('acc-sheet-sync-status');
-        if (statusEl) statusEl.textContent = '🔄 جاري قراءة كافة الإيرادات والمصروفات الحية من شيت جوجل...';
+        if (statusEl) statusEl.textContent = '🔄 جاري قراءة كافة الإيرادات والمصروفات الحية للفرع النشط...';
 
+        const isMain = (typeof BranchManager === 'undefined' || BranchManager.isMainBranch());
         this.contracts = (typeof CatalogManager !== 'undefined') ? CatalogManager.getContracts() : this.getMockContracts();
-        this.auditLogs = this.getMockAuditLogs();
+        this.financialRecords = [];
 
-        // 1. سحب كل البيانات الحية من شيت جوجل (الحالات + المصروفات + الإيرادات اليومية + اسم العيادة)
+        // سجل التدقيق المالي المعزول لكل فرع
+        try {
+            const rawAudit = localStorage.getItem(this._k('alwagih_financial_audit_logs'));
+            if (rawAudit) this.auditLogs = JSON.parse(rawAudit) || [];
+            else this.auditLogs = isMain ? this.getMockAuditLogs() : [];
+        } catch (e) {
+            this.auditLogs = isMain ? this.getMockAuditLogs() : [];
+        }
+
+        // 1. سحب كل البيانات الحية من شيت جوجل (أو من التخزين المعزول للفرع الجديد)
         if (typeof SheetsSync !== 'undefined') {
             try {
                 const bundle = await SheetsSync.fetchAllClinicData();
                 this.sheetBundle = bundle;
 
-                if (bundle && bundle.cases && bundle.cases.length > 0) {
-                    this.financialRecords = bundle.cases.map(a => ({
+                if (bundle && (bundle.isolatedLocalBranch || (bundle.cases && bundle.cases.length > 0))) {
+                    this.financialRecords = (bundle.cases || []).map(a => ({
                         id: a.booking_code || a.id || ('rec_' + Date.now()),
                         patient_name: a.patient_name || 'مريض كشف',
                         doctor_name: a.exam_doctor || a.doctor_name || 'د. مؤمن البحيري',
@@ -72,20 +88,22 @@ const AccountantApp = {
                         date: a.date || new Date().toISOString().split('T')[0],
                         payment_type: a.payment_type || 'cash',
                         contract_name: a.contract_name || '',
-                        gross_amount: Number(a.amount || 0),
+                        gross_amount: Number(a.amount || a.gross_amount || 0),
                         discount_amount: Number(a.discount_amount || 0),
-                        patient_paid: Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.payment_type === 'corporate' ? 0 : a.amount || 0)),
-                        company_claim: Number(a.company_claim_amount || 0),
+                        patient_paid: Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.patient_paid !== undefined ? a.patient_paid : (a.payment_type === 'corporate' ? 0 : a.amount || 0))),
+                        company_claim: Number(a.company_claim_amount !== undefined ? a.company_claim_amount : (a.company_claim || 0)),
                         status: a.status || 'confirmed'
                     }));
 
                     if (statusEl) {
-                        statusEl.textContent = `✅ متصل حي بشيت جوجل — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم مالي`;
+                        statusEl.textContent = bundle.isolatedLocalBranch
+                            ? `🏢 فرع مستقل معزول 100% (${bundle.branchName}) — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم مالي`
+                            : `✅ متصل حي بشيت جوجل — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم مالي`;
                     }
                     this.renderDailyBreakdownTable();
                     this.renderExpensesTable();
                     if (showToast && typeof Utils !== 'undefined') {
-                        Utils.showToast(`✅ تم تحديث كافة الإيرادات (${bundle.kpis.totalRevenue.toLocaleString()} ج.م) والمصروفات (${bundle.kpis.totalExpenses.toLocaleString()} ج.م) من الشيت!`, 'success');
+                        Utils.showToast(`✅ تم تحديث إيرادات الفرع (${bundle.kpis.totalRevenue.toLocaleString()} ج.م) والمصروفات (${bundle.kpis.totalExpenses.toLocaleString()} ج.م)!`, 'success');
                     }
                 }
             } catch (e) {
@@ -93,7 +111,7 @@ const AccountantApp = {
             }
         }
 
-        const storedAppts = localStorage.getItem('alwagih_appointments');
+        const storedAppts = localStorage.getItem(this._k('alwagih_appointments'));
         if (storedAppts) {
             try {
                 const appts = JSON.parse(storedAppts);
@@ -108,7 +126,7 @@ const AccountantApp = {
                             date: a.date || new Date().toISOString().split('T')[0],
                             payment_type: a.payment_type || 'cash',
                             contract_name: a.contract_name || '',
-                            gross_amount: Number(a.amount || 0),
+                            gross_amount: Number(a.amount || a.gross_amount || 0),
                             discount_amount: Number(a.discount_amount || 0),
                             patient_paid: Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0),
                             company_claim: Number(a.company_claim_amount || 0),
@@ -119,7 +137,7 @@ const AccountantApp = {
             } catch (e) {}
         }
 
-        if (this.financialRecords.length === 0) {
+        if (this.financialRecords.length === 0 && isMain && !(this.sheetBundle && this.sheetBundle.isolatedLocalBranch)) {
             this.financialRecords = this.getMockFinancialRecords();
         }
 
