@@ -40,13 +40,21 @@ const AccountantApp = {
                 }
             );
         }
+
+        // تحديث فوري لقائمة التعاقدات عند تعديلها من المركز الموحد
+        window.addEventListener('alwagih_catalog_updated', () => {
+            if (typeof CatalogManager !== 'undefined') {
+                this.contracts = CatalogManager.getContracts();
+                this.renderContractsSelect();
+            }
+        });
     },
 
     async loadFinancialData(showToast = false) {
         const statusEl = document.getElementById('acc-sheet-sync-status');
         if (statusEl) statusEl.textContent = '🔄 جاري قراءة كافة الإيرادات والمصروفات الحية من شيت جوجل...';
 
-        this.contracts = this.getMockContracts();
+        this.contracts = (typeof CatalogManager !== 'undefined') ? CatalogManager.getContracts() : this.getMockContracts();
         this.auditLogs = this.getMockAuditLogs();
 
         // 1. سحب كل البيانات الحية من شيت جوجل (الحالات + المصروفات + الإيرادات اليومية + اسم العيادة)
