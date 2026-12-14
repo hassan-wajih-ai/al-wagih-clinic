@@ -126,6 +126,20 @@ const ClinicAdminApp = {
         this.clinicProcedures = (typeof CatalogManager !== 'undefined') ? CatalogManager.getClinicProcedures() : (window.MedicalCatalog ? [...MedicalCatalog.clinicProcedures] : []);
         this.diagnosticCenters = window.MedicalCatalog ? [...MedicalCatalog.diagnosticCenters] : [];
 
+        // ربط محرك فواتير التحصيل والتقارير اليومية والشهرية ببيانات مدير العيادة الحية
+        if (typeof FinancialBilling !== 'undefined') {
+            FinancialBilling.registerContext(
+                () => ({
+                    cases: (this._gsBundle && this._gsBundle.cases) || [],
+                    expenses: (this._gsBundle && this._gsBundle.expenses) || [],
+                    daily: (this._gsBundle && this._gsBundle.dailyBreakdown) || []
+                }),
+                () => {
+                    if (typeof this.renderAdminSheetCasesTable === 'function') this.renderAdminSheetCasesTable();
+                }
+            );
+        }
+
         this.renderCRM();
         this.renderCallCenter();
         this.renderHelpDesk();
