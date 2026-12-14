@@ -119,9 +119,19 @@ const CatalogManager = {
         { id: 'inv_6', code: 'STK-006', name: 'كحول طبي مطهر 70% (جالون 4 لتر)', category: 'تعقيم وعيادات', quantity: 10, min_qty: 4, unit_cost: 220, expiry_date: '2027-08-20', supplier: 'النيل للمستلزمات' }
     ],
 
+    _invKey() {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+            ? BranchManager.storageKey(this.KEYS.INVENTORY)
+            : this.KEYS.INVENTORY;
+    },
+
     getInventory() {
-        const stored = this._readJSON(this.KEYS.INVENTORY);
-        if (stored && stored.length > 0) return stored;
+        const stored = this._readJSON(this._invKey());
+        if (stored) return stored;
+        // الفروع الجديدة تبدأ بمخزون نظيف ومستقل عن الفرع الرئيسي
+        if (typeof BranchManager !== 'undefined' && typeof BranchManager.isMainBranch === 'function' && !BranchManager.isMainBranch()) {
+            return [];
+        }
         return JSON.parse(JSON.stringify(this.DEFAULT_INVENTORY));
     },
 
@@ -137,7 +147,7 @@ const CatalogManager = {
             expiry_date: String(it.expiry_date || '').trim(),
             supplier: String(it.supplier || 'مورد العيادة').trim()
         })).filter(it => it.name.length > 0);
-        this._writeJSON(this.KEYS.INVENTORY, clean);
+        this._writeJSON(this._invKey(), clean);
         this._dispatchUpdate('inventory');
         return clean;
     },
