@@ -45,6 +45,15 @@
                 </div>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Global Isolated Branch Switcher & Manager -->
+                <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 px-2.5 py-1.5 rounded-xl shadow-sm">
+                    <span class="text-sm">🏢</span>
+                    <select onchange="BranchManager.setActiveBranch(this.value, true)" class="global-branch-switcher text-xs font-bold bg-transparent border-0 focus:ring-0 text-white cursor-pointer pr-1">
+                        <option value="br_main" class="text-slate-900">🏥 الفرع الرئيسي — سموحة</option>
+                    </select>
+                    <button type="button" onclick="BranchManager.openBranchesModal()" title="إدارة الفروع وإضافة وتفعيل فرع جديد" class="px-2 py-0.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-black transition">➕ فرع</button>
+                </div>
+
                 <!-- Theme Toggle Button -->
                 <button type="button" onclick="ThemeManager.toggleTheme()" class="theme-toggle-btn flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition shadow-sm btn-press" title="تبديل الثيم">
                     <span class="text-sm">🌙</span>
@@ -77,6 +86,7 @@
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="BranchManager.openBranchesModal()" class="btn-press px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-md">🏢 إدارة الفروع (إضافة / تفعيل فرع)</button>
                     <button type="button" onclick="FinancialBilling.openCollectionInvoiceModal({mode:'cash_patient'})" class="btn-press px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md">🧾 فاتورة تحصيل (مريض / كاش)</button>
                     <button type="button" onclick="FinancialBilling.openCollectionInvoiceModal({mode:'corporate_claim'})" class="btn-press px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-md">🏢 مطالبة وفاتورة شركات</button>
                     <button type="button" onclick="CatalogManager.openMasterCatalogModal('contracts')" class="btn-press px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-black shadow-md">🤝 إضافة/تعديل التعاقدات والخصم</button>
@@ -391,6 +401,7 @@
     <script src="../../js/config.js"></script>
     <script src="../../js/utils.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/branch_manager.js"></script>
     <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/medical_catalog.js"></script>
     <script src="../../js/catalog_manager.js"></script>
