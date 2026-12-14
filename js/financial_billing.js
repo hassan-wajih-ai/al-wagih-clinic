@@ -141,9 +141,11 @@ const FinancialBilling = {
         }
 
         const patients = Array.from(new Set(this._cachedCases.map(c => c.patient_name).filter(Boolean))).sort();
-        const companiesSet = new Set([
-            'شركة مصر للتأمين', 'نقابة المهندسين', 'بتروتريد للخدمات البترولية', 'أكسا للتأمين الطبي (AXA)'
-        ]);
+        const companiesSet = new Set(
+            (typeof CatalogManager !== 'undefined' && CatalogManager.getContracts)
+                ? CatalogManager.getContracts().map(c => c.name)
+                : ['شركة مصر للتأمين', 'نقابة المهندسين', 'بتروتريد للخدمات البترولية', 'أكسا للتأمين الطبي (AXA)']
+        );
         this._cachedCases.forEach(c => { if (c.contract_name) companiesSet.add(c.contract_name); });
         const companies = Array.from(companiesSet);
 
@@ -1111,6 +1113,276 @@ const FinancialBilling = {
             ...d.expenses.map(e => ['مصروف', e.date, e.description, e.notes, 0, e.amount])
         ];
         this._downloadCSV(`تقرير_${d.mode}_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    },
+
+    // =========================================================================
+    // 4. فصل وتقرير أشهر السنة بالكامل (يناير ← ديسمبر: إيرادات، مصروفات، جلسات، كشوفات، متابعات)
+    // =========================================================================
+    ARABIC_MONTHS: [
+        { num: '01', name: 'يناير', name_en: 'January' },
+        { num: '02', name: 'فبراير', name_en: 'February' },
+        { num: '03', name: 'مارس', name_en: 'March' },
+        { num: '04', name: 'أبريل', name_en: 'April' },
+        { num: '05', name: 'مايو', name_en: 'May' },
+        { num: '06', name: 'يونيو', name_en: 'June' },
+        { num: '07', name: 'يوليو', name_en: 'July' },
+        { num: '08', name: 'أغسطس', name_en: 'August' },
+        { num: '09', name: 'سبتمبر', name_en: 'September' },
+        { num: '10', name: 'أكتوبر', name_en: 'October' },
+        { num: '11', name: 'نوفمبر', name_en: 'November' },
+        { num: '12', name: 'ديسمبر', name_en: 'December' }
+    ],
+
+    computeAnnualMonthlyBreakdown(yearStr) {
+        const y = String(yearStr || new Date().getFullYear());
+        const months = this.ARABIC_MONTHS.map(m => ({
+            year: y,
+            monthNum: m.num,
+            ym: `${y}-${m.num}`,
+            name: m.name,
+            name_en: m.name_en,
+            revenue: 0,
+            cashRevenue: 0,
+            corpRevenue: 0,
+            expenses: 0,
+            netProfit: 0,
+            marginPct: 0,
+            casesCount: 0,
+            sessionsCount: 0,
+            examsCount: 0,
+            followupsCount: 0,
+            consultationsCount: 0,
+            expensesCount: 0
+        }));
+
+        const byYm = {};
+        months.forEach(m => { byYm[m.ym] = m; });
+
+        this._cachedCases.forEach(c => {
+            if (c.status === 'voided' || c.status === 'cancelled') return;
+            const ym = String(c.date || '').slice(0, 7);
+            const bucket = byYm[ym];
+            if (!bucket) return;
+            bucket.casesCount++;
+            bucket.revenue += c.gross_amount;
+            bucket.cashRevenue += c.patient_paid;
+            bucket.corpRevenue += c.company_claim;
+
+            const kind = this._classifyProcedure(c.procedure_name);
+            if (kind === 'session') bucket.sessionsCount++;
+            else if (kind === 'exam') bucket.examsCount++;
+            else if (kind === 'exam_and_session') { bucket.examsCount++; bucket.sessionsCount++; }
+            else if (kind === 'followup_and_session') { bucket.followupsCount++; bucket.sessionsCount++; }
+            else if (kind === 'followup') bucket.followupsCount++;
+            else if (kind === 'consultation') bucket.consultationsCount++;
+        });
+
+        this._cachedExpenses.forEach(e => {
+            const ym = String(e.date || '').slice(0, 7);
+            const bucket = byYm[ym];
+            if (!bucket) return;
+            bucket.expenses += Number(e.amount || 0);
+            bucket.expensesCount++;
+        });
+
+        const totals = {
+            revenue: 0, cashRevenue: 0, corpRevenue: 0, expenses: 0, netProfit: 0,
+            casesCount: 0, sessionsCount: 0, examsCount: 0, followupsCount: 0, consultationsCount: 0, expensesCount: 0
+        };
+
+        months.forEach(m => {
+            m.netProfit = m.revenue - m.expenses;
+            m.marginPct = m.revenue > 0 ? Math.round((m.netProfit / m.revenue) * 100) : 0;
+            totals.revenue += m.revenue;
+            totals.cashRevenue += m.cashRevenue;
+            totals.corpRevenue += m.corpRevenue;
+            totals.expenses += m.expenses;
+            totals.netProfit += m.netProfit;
+            totals.casesCount += m.casesCount;
+            totals.sessionsCount += m.sessionsCount;
+            totals.examsCount += m.examsCount;
+            totals.followupsCount += m.followupsCount;
+            totals.consultationsCount += m.consultationsCount;
+            totals.expensesCount += m.expensesCount;
+        });
+
+        return { year: y, months, totals };
+    },
+
+    async openAnnualMonthsBreakdownModal(defaultYear) {
+        await this._ensureFreshData();
+
+        const yearsSet = new Set([String(new Date().getFullYear()), '2026', '2025']);
+        this._cachedCases.forEach(c => { const y = String(c.date || '').slice(0, 4); if (/^\d{4}$/.test(y)) yearsSet.add(y); });
+        this._cachedExpenses.forEach(e => { const y = String(e.date || '').slice(0, 4); if (/^\d{4}$/.test(y)) yearsSet.add(y); });
+        const years = Array.from(yearsSet).sort().reverse();
+        const selectedYear = String(defaultYear || (this._cachedCases[0] && String(this._cachedCases[0].date || '').slice(0, 4)) || years[0]);
+
+        let modal = document.getElementById('fb-annual-months-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'fb-annual-months-modal';
+            modal.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto';
+            modal.dir = 'rtl';
+            document.body.appendChild(modal);
+        }
+
+        modal.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-6xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[93vh] text-slate-800 dark:text-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3 shrink-0">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center text-xl shadow-md">📅</span>
+                        <div>
+                            <h3 class="font-black text-slate-900 dark:text-white text-sm sm:text-base">فصل ومقارنة أشهر السنة بالكامل (يناير ← ديسمبر)</h3>
+                            <p class="text-[11px] text-slate-500">إيرادات، مصروفات، صافي ربح، عدد الجلسات، الكشوفات، المتابعات، والاستشارات مفصولة لكل شهر على حدة</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="text-xs font-bold">السنة:</label>
+                        <select id="fb-annual-year-select" onchange="FinancialBilling._renderAnnualMonthsTable()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono font-black text-xs">
+                            ${years.map(y => `<option value="${y}" ${y === selectedYear ? 'selected' : ''}>${y}</option>`).join('')}
+                        </select>
+                        <button type="button" onclick="FinancialBilling.exportAnnualMonthsExcel()" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">📗 Excel</button>
+                        <button type="button" onclick="FinancialBilling.printAnnualMonthsReport()" class="btn-press px-3.5 py-1.5 rounded-xl bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 text-white text-xs font-black">🖨️ طباعة سنوي (12 شهر)</button>
+                        <button type="button" onclick="document.getElementById('fb-annual-months-modal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold">✕</button>
+                    </div>
+                </div>
+
+                <!-- Annual KPIs -->
+                <div id="fb-annual-kpis-bar" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 py-3 text-center shrink-0"></div>
+
+                <!-- 12 Months Table -->
+                <div class="flex-1 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700">
+                            <tr>
+                                <th class="py-2.5 px-3">الشهر</th>
+                                <th class="py-2.5 px-2.5">الإيرادات</th>
+                                <th class="py-2.5 px-2.5">المصروفات</th>
+                                <th class="py-2.5 px-2.5">صافي الربح</th>
+                                <th class="py-2.5 px-2 text-center">الحالات</th>
+                                <th class="py-2.5 px-2 text-center">⚡ الجلسات</th>
+                                <th class="py-2.5 px-2 text-center">🩺 الكشوفات</th>
+                                <th class="py-2.5 px-2 text-center">🔄 المتابعات</th>
+                                <th class="py-2.5 px-2 text-center">💬 الاستشارات</th>
+                                <th class="py-2.5 px-2.5 text-center">طباعة / فواتير الشهر</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fb-annual-months-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        modal.classList.remove('hidden');
+        this._renderAnnualMonthsTable();
+    },
+
+    _renderAnnualMonthsTable() {
+        const year = document.getElementById('fb-annual-year-select')?.value || String(new Date().getFullYear());
+        const data = this.computeAnnualMonthlyBreakdown(year);
+        const t = data.totals;
+
+        const kpiBar = document.getElementById('fb-annual-kpis-bar');
+        if (kpiBar) {
+            kpiBar.innerHTML = `
+                <div class="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800"><span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 block">إيرادات ${year}</span><strong class="text-sm font-mono font-black text-emerald-800 dark:text-emerald-200">${t.revenue.toLocaleString()} ج.م</strong></div>
+                <div class="p-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800"><span class="text-[10px] font-bold text-rose-700 dark:text-rose-300 block">مصروفات ${year}</span><strong class="text-sm font-mono font-black text-rose-700 dark:text-rose-300">${t.expenses.toLocaleString()} ج.م</strong></div>
+                <div class="p-2.5 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800"><span class="text-[10px] font-bold text-sky-700 dark:text-sky-300 block">صافي الربح</span><strong class="text-sm font-mono font-black text-sky-800 dark:text-sky-200">${t.netProfit.toLocaleString()} ج.م</strong></div>
+                <div class="p-2.5 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800"><span class="text-[10px] font-bold text-teal-700 dark:text-teal-300 block">⚡ الجلسات</span><strong class="text-sm font-mono font-black">${t.sessionsCount}</strong></div>
+                <div class="p-2.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800"><span class="text-[10px] font-bold text-blue-700 dark:text-blue-300 block">🩺 الكشوفات</span><strong class="text-sm font-mono font-black">${t.examsCount}</strong></div>
+                <div class="p-2.5 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800"><span class="text-[10px] font-bold text-purple-700 dark:text-purple-300 block">🔄 المتابعات</span><strong class="text-sm font-mono font-black">${t.followupsCount}</strong></div>
+                <div class="p-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800"><span class="text-[10px] font-bold text-amber-700 dark:text-amber-300 block">💬 الاستشارات</span><strong class="text-sm font-mono font-black">${t.consultationsCount}</strong></div>
+            `;
+        }
+
+        const tbody = document.getElementById('fb-annual-months-tbody');
+        if (!tbody) return;
+
+        tbody.innerHTML = data.months.map(m => {
+            const hasActivity = m.casesCount > 0 || m.expensesCount > 0;
+            return `
+            <tr class="${hasActivity ? 'bg-white dark:bg-slate-900 font-semibold' : 'opacity-60 bg-slate-50/50 dark:bg-slate-950/30'} hover:bg-sky-50/40 dark:hover:bg-slate-800/40">
+                <td class="py-2.5 px-3">
+                    <div class="font-black text-slate-900 dark:text-white">${m.monthNum} — ${m.name} ${m.year}</div>
+                </td>
+                <td class="py-2.5 px-2.5 font-mono font-bold text-emerald-700 dark:text-emerald-400">${m.revenue.toLocaleString()} ج.م</td>
+                <td class="py-2.5 px-2.5 font-mono font-bold text-rose-600 dark:text-rose-400">${m.expenses.toLocaleString()} ج.م</td>
+                <td class="py-2.5 px-2.5 font-mono font-black ${m.netProfit >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-600'}">${m.netProfit.toLocaleString()} ج.م</td>
+                <td class="py-2.5 px-2 text-center font-mono font-bold">${m.casesCount}</td>
+                <td class="py-2.5 px-2 text-center font-mono font-black text-teal-700 dark:text-teal-300">${m.sessionsCount}</td>
+                <td class="py-2.5 px-2 text-center font-mono font-black text-blue-700 dark:text-blue-300">${m.examsCount}</td>
+                <td class="py-2.5 px-2 text-center font-mono font-black text-purple-700 dark:text-purple-300">${m.followupsCount}</td>
+                <td class="py-2.5 px-2 text-center font-mono font-black text-amber-700 dark:text-amber-300">${m.consultationsCount}</td>
+                <td class="py-2.5 px-2.5 text-center">
+                    <div class="flex items-center justify-center gap-1">
+                        <button type="button" onclick="FinancialBilling.openSingleMonthDetailedReport('${m.ym}')" class="btn-press px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold">🖨️ تقرير الشهر</button>
+                        <button type="button" onclick="FinancialBilling.openSingleMonthInvoices('${m.ym}')" class="btn-press px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[10px] font-bold">🧾 فواتير</button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('') + `
+            <tr class="bg-slate-900 text-white font-black">
+                <td class="py-3 px-3">الإجمالي السنوي (${year})</td>
+                <td class="py-3 px-2.5 font-mono text-emerald-300">${t.revenue.toLocaleString()} ج.م</td>
+                <td class="py-3 px-2.5 font-mono text-rose-300">${t.expenses.toLocaleString()} ج.م</td>
+                <td class="py-3 px-2.5 font-mono text-sky-300">${t.netProfit.toLocaleString()} ج.م</td>
+                <td class="py-3 px-2 text-center font-mono">${t.casesCount}</td>
+                <td class="py-3 px-2 text-center font-mono text-teal-300">${t.sessionsCount}</td>
+                <td class="py-3 px-2 text-center font-mono text-blue-300">${t.examsCount}</td>
+                <td class="py-3 px-2 text-center font-mono text-purple-300">${t.followupsCount}</td>
+                <td class="py-3 px-2 text-center font-mono text-amber-300">${t.consultationsCount}</td>
+                <td class="py-3 px-2.5 text-center text-[10px] text-slate-300">12 شهراً</td>
+            </tr>
+        `;
+    },
+
+    async openSingleMonthDetailedReport(ym) {
+        document.getElementById('fb-annual-months-modal')?.classList.add('hidden');
+        await this.openCustomReportModal('monthly');
+        const mEl = document.getElementById('fb-rep-month');
+        if (mEl) {
+            mEl.value = ym;
+            this._refreshCustomReportPreview();
+        }
+    },
+
+    async openSingleMonthInvoices(ym) {
+        document.getElementById('fb-annual-months-modal')?.classList.add('hidden');
+        await this.openCollectionInvoiceModal({ mode: 'all_statement' });
+        const fromEl = document.getElementById('fb-filter-from');
+        const toEl = document.getElementById('fb-filter-to');
+        if (fromEl) fromEl.value = `${ym}-01`;
+        if (toEl) toEl.value = `${ym}-31`;
+        this._onInvoiceFilterChange(true);
+    },
+
+    printAnnualMonthsReport() {
+        const year = document.getElementById('fb-annual-year-select')?.value || String(new Date().getFullYear());
+        const d = this.computeAnnualMonthlyBreakdown(year);
+        const clinic = this._getClinicInfo();
+        const win = window.open('', '_blank');
+        if (!win) return;
+        win.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>التقرير السنوي المفصل بأشهر السنة ${year}</title>
+            <style>body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:14px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:right}th{background:#0f172a;color:#fff}tr:nth-child(even) td{background:#f8fafc}</style></head><body>
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0369a1;padding-bottom:12px;">
+                <div style="display:flex;align-items:center;gap:12px;"><img src="../../assets/logo-mark.svg" style="width:52px;height:52px;border-radius:12px;"><div><h2 style="margin:0;color:#0369a1;">${clinic.name}</h2><div style="font-size:13px;font-weight:bold;color:#0f766e;">تقرير تفصيل أشهر السنة (${year}) — الإيرادات والمصروفات والجلسات والكشوفات والمتابعات</div></div></div>
+                <div style="font-size:11px;">التاريخ: ${new Date().toLocaleDateString('ar-EG')}</div>
+            </div>
+            <table><thead><tr><th>الشهر</th><th>الإيرادات</th><th>المصروفات</th><th>صافي الربح</th><th>الحالات</th><th>الجلسات</th><th>الكشوفات</th><th>المتابعات</th><th>الاستشارات</th></tr></thead><tbody>
+                ${d.months.map(m => `<tr><td><strong>${m.monthNum} - ${m.name} ${year}</strong></td><td style="font-family:monospace;color:#047857;">${m.revenue.toLocaleString()} ج.م</td><td style="font-family:monospace;color:#be123c;">${m.expenses.toLocaleString()} ج.م</td><td style="font-family:monospace;font-weight:bold;">${m.netProfit.toLocaleString()} ج.م</td><td style="font-family:monospace;">${m.casesCount}</td><td style="font-family:monospace;">${m.sessionsCount}</td><td style="font-family:monospace;">${m.examsCount}</td><td style="font-family:monospace;">${m.followupsCount}</td><td style="font-family:monospace;">${m.consultationsCount}</td></tr>`).join('')}
+                <tr style="background:#0f172a;color:#fff;font-weight:bold;"><td>الإجمالي السنوي</td><td>${d.totals.revenue.toLocaleString()} ج.م</td><td>${d.totals.expenses.toLocaleString()} ج.م</td><td>${d.totals.netProfit.toLocaleString()} ج.م</td><td>${d.totals.casesCount}</td><td>${d.totals.sessionsCount}</td><td>${d.totals.examsCount}</td><td>${d.totals.followupsCount}</td><td>${d.totals.consultationsCount}</td></tr>
+            </tbody></table><script>window.onload=function(){window.print();};</script></body></html>`);
+        win.document.close();
+    },
+
+    exportAnnualMonthsExcel() {
+        const year = document.getElementById('fb-annual-year-select')?.value || String(new Date().getFullYear());
+        const d = this.computeAnnualMonthlyBreakdown(year);
+        const headers = ['الشهر', 'الإيرادات (ج.م)', 'المصروفات (ج.م)', 'صافي الربح (ج.م)', 'إجمالي الحالات', 'عدد الجلسات', 'عدد الكشوفات', 'عدد المتابعات', 'عدد الاستشارات'];
+        const rows = d.months.map(m => [`${m.monthNum} - ${m.name} ${year}`, m.revenue, m.expenses, m.netProfit, m.casesCount, m.sessionsCount, m.examsCount, m.followupsCount, m.consultationsCount]);
+        rows.push(['الإجمالي السنوي', d.totals.revenue, d.totals.expenses, d.totals.netProfit, d.totals.casesCount, d.totals.sessionsCount, d.totals.examsCount, d.totals.followupsCount, d.totals.consultationsCount]);
+        this._downloadCSV(`تفصيل_أشهر_السنة_${year}.csv`, headers, rows);
     },
 
     _downloadCSV(filename, headers, rows) {
