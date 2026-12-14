@@ -187,21 +187,32 @@ const ReceptionistApp = {
         }
     },
 
+    _apptKey() {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+            ? BranchManager.storageKey('alwagih_appointments')
+            : 'alwagih_appointments';
+    },
+
     getStoredAppointments() {
-        const stored = localStorage.getItem('alwagih_appointments');
+        const key = this._apptKey();
+        const stored = localStorage.getItem(key);
         if (stored) {
             try {
                 const parsed = JSON.parse(stored);
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                if (Array.isArray(parsed)) return parsed;
             } catch (e) { }
         }
+        // أي فرع جديد يبدأ بسجل نظيف فارغ (0 حالات) لمنع أي تداخل مع الفرع الرئيسي
+        if (typeof BranchManager !== 'undefined' && !BranchManager.isMainBranch()) {
+            return [];
+        }
         const mock = this.getMockAppointments();
-        localStorage.setItem('alwagih_appointments', JSON.stringify(mock));
+        localStorage.setItem(key, JSON.stringify(mock));
         return mock;
     },
 
     saveStoredAppointments() {
-        localStorage.setItem('alwagih_appointments', JSON.stringify(this.appointments));
+        localStorage.setItem(this._apptKey(), JSON.stringify(this.appointments));
     },
 
     async loadTodayAppointments() {
@@ -221,15 +232,17 @@ const ReceptionistApp = {
                 const bundle = await SheetsSync.fetchAllClinicData();
                 this.sheetBundle = bundle;
                 this.applyLiveBundleToUI(bundle);
-                if (bundle && bundle.cases && bundle.cases.length > 0) {
+                if (bundle && (bundle.isolatedLocalBranch || (bundle.cases && bundle.cases.length > 0))) {
                     const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-                    this.appointments = [...localUnsynced, ...bundle.cases];
+                    this.appointments = bundle.isolatedLocalBranch ? (bundle.cases || []) : [...localUnsynced, ...bundle.cases];
                     this.saveStoredAppointments();
                     this.renderAppointmentsTable();
                     this.updateShiftSummaryKPIs();
                     this.updateSheetStatusBadge();
                     this.populateQuickReceiptSelect();
-                    Utils.showToast(`✅ تم قراءة ${bundle.cases.length} حالة و ${bundle.procedures.length} إجراء من شيت (${bundle.clinicInfo.name})`, 'success');
+                    if (!bundle.isolatedLocalBranch) {
+                        Utils.showToast(`✅ تم قراءة ${bundle.cases.length} حالة و ${bundle.procedures.length} إجراء من شيت (${bundle.clinicInfo.name})`, 'success');
+                    }
                 }
             } catch (e) {
                 console.warn('Live sheet auto-pull error:', e);
