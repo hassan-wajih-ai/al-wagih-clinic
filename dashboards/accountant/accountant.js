@@ -23,6 +23,23 @@ const AccountantApp = {
 
         await this.loadFinancialData(false);
         this.bindEvents();
+
+        // ربط محرك فواتير التحصيل والتقارير اليومية والشهرية ببيانات المحاسب الحية
+        if (typeof FinancialBilling !== 'undefined') {
+            FinancialBilling.registerContext(
+                () => ({
+                    cases: this.financialRecords,
+                    expenses: (this.sheetBundle && this.sheetBundle.expenses) || [],
+                    daily: (this.sheetBundle && this.sheetBundle.dailyBreakdown) || []
+                }),
+                (updatedRec, auditEntry) => {
+                    if (auditEntry) this.auditLogs.unshift(auditEntry);
+                    this.renderFinancialTable();
+                    this.renderAuditLogsTable();
+                    this.updateFinancialKPIs();
+                }
+            );
+        }
     },
 
     async loadFinancialData(showToast = false) {
@@ -213,16 +230,40 @@ const AccountantApp = {
         win.document.close();
     },
 
+    printFilteredLedgerCollectionInvoice() {
+        if (typeof FinancialBilling === 'undefined') return;
+        const p = (document.getElementById('acc-ledger-search-patient')?.value || '').trim();
+        const c = (document.getElementById('acc-ledger-search-company')?.value || '').trim();
+        const t = document.getElementById('acc-ledger-filter-type')?.value || 'all';
+        const mode = t === 'corporate' || c ? 'corporate_claim' : (t === 'cash' ? 'cash_patient' : 'all_statement');
+        FinancialBilling.openCollectionInvoiceModal({ mode, patientName: p, companyName: c });
+    },
+
     renderFinancialTable() {
         const tbody = document.getElementById('financial-table-body');
         if (!tbody) return;
 
-        const showing = this.visibleLedgerLimit > 0 ? this.financialRecords.slice(0, this.visibleLedgerLimit) : this.financialRecords;
+        const qPatient = (document.getElementById('acc-ledger-search-patient')?.value || '').toLowerCase().trim();
+        const qCompany = (document.getElementById('acc-ledger-search-company')?.value || '').toLowerCase().trim();
+        const fType = document.getElementById('acc-ledger-filter-type')?.value || 'all';
+
+        const filtered = this.financialRecords.filter(rec => {
+            if (fType === 'cash' && rec.payment_type === 'corporate') return false;
+            if (fType === 'corporate' && rec.payment_type !== 'corporate') return false;
+            if (qPatient && !(rec.patient_name || '').toLowerCase().includes(qPatient) && !(rec.id || '').toLowerCase().includes(qPatient)) return false;
+            if (qCompany && !((rec.contract_name || '') + ' ' + (rec.payment_type || '')).toLowerCase().includes(qCompany)) return false;
+            return true;
+        });
+
+        const showing = this.visibleLedgerLimit > 0 ? filtered.slice(0, this.visibleLedgerLimit) : filtered;
         const rowsHtml = showing.map(rec => {
             const isVoided = rec.status === 'voided' || rec.status === 'cancelled';
             const payTypeBadge = rec.payment_type === 'corporate'
-                ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">🏢 تعاقد: ${rec.contract_name}</span>`
+                ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">🏢 تعاقد: ${rec.contract_name || 'شركات'}</span>`
                 : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">💵 نقدي</span>`;
+            const safeId = String(rec.id).replace(/'/g, "\\'");
+            const safePat = String(rec.patient_name || '').replace(/'/g, "\\'");
+            const safeComp = String(rec.contract_name || '').replace(/'/g, "\\'");
 
             return `
                 <tr class="hover:bg-slate-50 border-b border-slate-100 text-xs ${isVoided ? 'opacity-50 bg-rose-50/30' : ''}">
@@ -242,12 +283,15 @@ const AccountantApp = {
                     </td>
                     <td class="py-3 px-4 text-center">
                         ${!isVoided ? `
-                            <div class="flex items-center justify-center gap-1.5">
-                                <button onclick="AccountantApp.openEditModal('${rec.id}')" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition">
-                                    تعديل
+                            <div class="flex items-center justify-center gap-1 flex-wrap">
+                                <button onclick="FinancialBilling.openCollectAndEditModal('${safeId}')" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+                                    💰 تحصيل وتعديل
                                 </button>
-                                <button onclick="AccountantApp.openVoidModal('${rec.id}')" class="px-2 py-1 text-[11px] font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
-                                    إلغاء الإجراء
+                                <button onclick="FinancialBilling.openCollectionInvoiceModal({mode:'${rec.payment_type === 'corporate' ? 'corporate_claim' : 'cash_patient'}', patientName:'${safePat}', companyName:'${safeComp}'})" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200 transition">
+                                    🧾 فاتورة
+                                </button>
+                                <button onclick="AccountantApp.openVoidModal('${safeId}')" class="px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
+                                    إلغاء
                                 </button>
                             </div>
                         ` : '<span class="text-slate-400 text-[10px]">مغلق</span>'}
@@ -256,8 +300,8 @@ const AccountantApp = {
             `;
         }).join('');
 
-        const moreHtml = showing.length < this.financialRecords.length
-            ? `<tr><td colspan="11" class="py-3 text-center bg-slate-50"><button type="button" onclick="AccountantApp.visibleLedgerLimit=0;AccountantApp.renderFinancialTable();" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">عرض كافة الحركات (${this.financialRecords.length} حركة من الشيت)</button></td></tr>`
+        const moreHtml = showing.length < filtered.length
+            ? `<tr><td colspan="11" class="py-3 text-center bg-slate-50"><button type="button" onclick="AccountantApp.visibleLedgerLimit=0;AccountantApp.renderFinancialTable();" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">عرض كافة الحركات (${filtered.length} حركة)</button></td></tr>`
             : '';
         tbody.innerHTML = rowsHtml + moreHtml;
     },
