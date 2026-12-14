@@ -59,11 +59,9 @@ const PatientApp = {
             { id: 'cl_3', name: 'مستشفى الأمل التخصصي' }
         ];
 
-        this.branches = [
-            { id: 'br_1', name: 'فرع المعادي الرئيسي' },
-            { id: 'br_2', name: 'فرع مدينة نصر' },
-            { id: 'br_3', name: 'فرع المهندسين' }
-        ];
+        this.branches = (typeof BranchManager !== 'undefined')
+            ? BranchManager.getActiveBranches().map(b => ({ id: b.id, name: b.name }))
+            : [{ id: 'br_main', name: 'الفرع الرئيسي — سموحة' }];
 
         this.doctors = [
             { id: 'doc_1', name: 'د. أحمد الشناوي (استشاري باطنة)' },
@@ -103,19 +101,24 @@ const PatientApp = {
     },
 
     getStoredAppointments() {
-        const stored = localStorage.getItem('alwagih_appointments');
+        const key = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
+        const stored = localStorage.getItem(key);
         if (stored) {
             try {
                 return JSON.parse(stored);
             } catch (e) {}
         }
+        if (typeof BranchManager !== 'undefined' && !BranchManager.isMainBranch()) {
+            return [];
+        }
         const mock = this.getMockAppointments();
-        localStorage.setItem('alwagih_appointments', JSON.stringify(mock));
+        localStorage.setItem(key, JSON.stringify(mock));
         return mock;
     },
 
     saveStoredAppointments() {
-        localStorage.setItem('alwagih_appointments', JSON.stringify(this.myAppointments));
+        const key = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
+        localStorage.setItem(key, JSON.stringify(this.myAppointments));
     },
 
     async loadMyAppointments() {
@@ -136,7 +139,8 @@ const PatientApp = {
 
         tbody.innerHTML = this.myAppointments.map(apt => {
             const clinicName = apt.clinic ? apt.clinic.name : (apt.clinic_name || 'عيادات الشفاء');
-            const branchName = apt.branch ? apt.branch.name : (apt.branch_name || 'فرع المعادي');
+            const defaultBranchName = (typeof BranchManager !== 'undefined') ? BranchManager.getActiveBranch().name : 'الفرع الرئيسي — سموحة';
+            const branchName = apt.branch ? apt.branch.name : (apt.branch_name || defaultBranchName);
             const doctorName = apt.doctor ? apt.doctor.full_name : (apt.doctor_name || 'د. أحمد الشناوي');
 
             let actionHtml = '';
@@ -697,7 +701,7 @@ const PatientApp = {
             patient_name: patientName,
             patient_phone: patientPhone,
             clinic_name: 'مركز الفحص الطبي الشامل والوقاية',
-            branch_name: 'فرع المعادي الرئيسي',
+            branch_name: (typeof BranchManager !== 'undefined') ? BranchManager.getActiveBranch().name : 'الفرع الرئيسي — سموحة',
             doctor_name: 'فريق الفحص الطبي المتكامل',
             package_name: pkg.name,
             date: dateStr,
