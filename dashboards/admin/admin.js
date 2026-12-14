@@ -120,20 +120,23 @@ const ClinicAdminApp = {
         this.pharmacyPrescriptions = this.getMockPharmacyPrescriptions();
         this.daySurgeries = this.getMockDaySurgeries();
         this.dentalProcedures = this.getMockDentalProcedures();
-        this.branches = this.getMockBranches();
+        this.branches = (typeof BranchManager !== 'undefined') ? BranchManager.getBranches() : this.getMockBranches();
         this.branchTransfers = this.getMockBranchTransfers();
         this.medicalPackages = this.getMockMedicalPackages();
         this.clinicProcedures = (typeof CatalogManager !== 'undefined') ? CatalogManager.getClinicProcedures() : (window.MedicalCatalog ? [...MedicalCatalog.clinicProcedures] : []);
         this.diagnosticCenters = window.MedicalCatalog ? [...MedicalCatalog.diagnosticCenters] : [];
 
-        // ربط محرك فواتير التحصيل والتقارير اليومية والشهرية ببيانات مدير العيادة الحية
+        // ربط محرك فواتير التحصيل والتقارير اليومية والشهرية ببيانات مدير العيادة الحية (معزولة للفرع النشط)
         if (typeof FinancialBilling !== 'undefined') {
             FinancialBilling.registerContext(
-                () => ({
-                    cases: (this._gsBundle && this._gsBundle.cases) || [],
-                    expenses: (this._gsBundle && this._gsBundle.expenses) || [],
-                    daily: (this._gsBundle && this._gsBundle.dailyBreakdown) || []
-                }),
+                () => {
+                    const b = this.adminSheetBundle || this._gsBundle;
+                    return {
+                        cases: (b && b.cases) || this.adminSheetCases || [],
+                        expenses: (b && b.expenses) || [],
+                        daily: (b && b.dailyBreakdown) || []
+                    };
+                },
                 () => {
                     if (typeof this.renderAdminSheetCasesTable === 'function') this.renderAdminSheetCasesTable();
                 }
@@ -3814,29 +3817,30 @@ const ClinicAdminApp = {
     },
 
     changeBranchFilter(branchId) {
-        this.selectedBranch = branchId || 'all';
-        const branchNames = {
-            all: 'كافة الفروع مجمعة (الكل)',
-            br_maadi: 'فرع المعادي الرئيسي (HQ)',
-            br_nasr: 'فرع مدينة نصر',
-            br_mohandessin: 'فرع المهندسين',
-            br_tagamoa: 'فرع التجمع الخامس'
-        };
-        const branchName = branchNames[this.selectedBranch] || this.selectedBranch;
-        Utils.showToast(`تم تبديل نطاق العرض إلى: ${branchName} 🏢`, 'info');
+        if (typeof BranchManager !== 'undefined') {
+            BranchManager.setActiveBranch(branchId || 'br_main', true);
+            return;
+        }
+        this.selectedBranch = branchId || 'br_main';
         this.renderAdminMultiBranch();
         this.updateKPIs();
     },
 
     renderAdminMultiBranch() {
-        const branches = this.branches || this.getMockBranches();
-        const transfers = this.branchTransfers || this.getMockBranchTransfers();
+        const branches = (typeof BranchManager !== 'undefined') ? BranchManager.getBranches() : this.getMockBranches();
+        this.branches = branches;
+        const activeBranchId = (typeof BranchManager !== 'undefined') ? BranchManager.getActiveBranchId() : 'br_main';
+        const activeBranch = (typeof BranchManager !== 'undefined') ? BranchManager.getActiveBranch() : branches[0];
+        const transfers = this.branchTransfers || [];
         const packages = this.medicalPackages || this.getMockMedicalPackages();
 
-        // 1. Update KPIs
-        const totalBranches = branches.length;
-        const totalRevenue = branches.reduce((sum, b) => sum + Number(b.monthly_revenue || 0), 0);
-        const topBranch = [...branches].sort((a, b) => (b.occupancy_rate || 0) - (a.occupancy_rate || 0))[0];
+        // 1. Update KPIs from REAL live isolated branch stats
+        const branchStats = branches.map(b => ({
+            branch: b,
+            stats: (typeof BranchManager !== 'undefined') ? BranchManager.getBranchLiveStats(b.id) : { bookingsCount: 0, revenue: 0, expenses: 0, net: 0, sessions: 0, exams: 0, followups: 0 }
+        }));
+        const activeCount = branches.filter(b => b.active !== false).length;
+        const totalRevenue = branchStats.reduce((sum, x) => sum + Number(x.stats.revenue || 0), 0);
         const totalPkgBookings = packages.reduce((sum, p) => sum + Number(p.bookings_count || 0), 0);
         const totalPkgSales = packages.reduce((sum, p) => sum + (Number(p.bookings_count || 0) * Number(p.package_price || 0)), 0);
 
@@ -3844,55 +3848,47 @@ const ClinicAdminApp = {
         const kpiRevenueEl = document.getElementById('admin-mb-kpi-revenue');
         const kpiTopBranchEl = document.getElementById('admin-mb-kpi-top-branch');
         const kpiPkgSalesEl = document.getElementById('admin-mb-kpi-pkg-sales');
+        const countBadgeEl = document.getElementById('admin-branch-count-badge');
 
-        if (kpiBranchesEl) kpiBranchesEl.textContent = `${totalBranches} فروع`;
-        if (kpiRevenueEl) {
-            if (this.selectedBranch !== 'all') {
-                const curB = branches.find(b => b.id === this.selectedBranch);
-                kpiRevenueEl.textContent = curB ? Utils.formatCurrency(curB.monthly_revenue) : Utils.formatCurrency(totalRevenue);
-            } else {
-                kpiRevenueEl.textContent = Utils.formatCurrency(totalRevenue);
-            }
-        }
-        if (kpiTopBranchEl && topBranch) kpiTopBranchEl.textContent = `${topBranch.short_name || topBranch.name} (${topBranch.occupancy_rate}%)`;
+        if (kpiBranchesEl) kpiBranchesEl.textContent = `${activeCount} فرع نشط`;
+        if (countBadgeEl) countBadgeEl.textContent = `${branches.length} فرع مسجل`;
+        if (kpiRevenueEl) kpiRevenueEl.textContent = Utils.formatCurrency(totalRevenue);
+        if (kpiTopBranchEl && activeBranch) kpiTopBranchEl.textContent = activeBranch.name;
         if (kpiPkgSalesEl) kpiPkgSalesEl.textContent = `${totalPkgBookings} باقة (${Utils.formatCurrency(totalPkgSales)})`;
 
-        // 2. Render Branches Comparison Table
+        // 2. Render Real Isolated Branches Table
         const branchTbody = document.getElementById('admin-branches-table-body');
         if (branchTbody) {
-            branchTbody.innerHTML = branches.map(b => {
-                const isSelected = this.selectedBranch === b.id;
-                const occ = b.occupancy_rate || 75;
-                const occColor = occ >= 85 ? 'bg-emerald-500' : (occ >= 75 ? 'bg-sky-500' : 'bg-amber-500');
-
+            branchTbody.innerHTML = branchStats.map(({ branch: b, stats }) => {
+                const isCurrent = b.id === activeBranchId;
                 return `
-                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition border-b border-slate-100 dark:border-slate-800 ${isSelected ? 'bg-sky-50/50 dark:bg-sky-950/30' : ''}">
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition border-b border-slate-100 dark:border-slate-800 ${isCurrent ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : ''}">
                         <td class="py-3 px-3">
-                            <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                <span>${b.name}</span>
+                            <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                <span>${b.isMain ? '🏥' : '🏢'} ${b.name}</span>
                                 <span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${b.code}</span>
+                                ${isCurrent ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-600 text-white">نشط الآن</span>' : ''}
                             </div>
-                            <div class="text-[11px] text-slate-400">المدير: ${b.manager} | 📍 ${b.address}</div>
+                            <div class="text-[11px] text-slate-400">المدير: ${b.manager || '—'} | 📍 ${b.address || '—'}</div>
                         </td>
                         <td class="py-3 px-3 font-semibold text-slate-700 dark:text-slate-300">
-                            <div>${b.clinics_count} عيادات تخصصية</div>
-                            <div class="text-[11px] text-slate-400 font-normal">👨‍⚕️ ${b.doctors_count} طبيب مناوب</div>
+                            <div>${stats.bookingsCount} حالة / ${stats.sessions} جلسة</div>
+                            <div class="text-[11px] text-slate-400 font-normal">كشوفات: ${stats.exams} • متابعات: ${stats.followups}</div>
                         </td>
                         <td class="py-3 px-3 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                            ${Utils.formatCurrency(b.monthly_revenue)}
+                            <div>${Utils.formatCurrency(stats.revenue)}</div>
+                            <div class="text-[10px] text-rose-500">مصروف: ${Utils.formatCurrency(stats.expenses)}</div>
+                        </td>
+                        <td class="py-3 px-3 font-mono font-black text-sky-700 dark:text-sky-300">
+                            ${Utils.formatCurrency(stats.net)}
                         </td>
                         <td class="py-3 px-3">
-                            <div class="flex items-center gap-2">
-                                <div class="w-16 bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                                    <div class="${occColor} h-2 rounded-full" style="width: ${occ}%"></div>
-                                </div>
-                                <span class="font-mono font-bold text-slate-700 dark:text-slate-300 text-[11px]">${occ}%</span>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${b.active !== false ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300' : 'bg-rose-100 text-rose-700'}">
+                                    ${b.active !== false ? 'مفعّل' : 'موقوف'}
+                                </span>
+                                ${!isCurrent && b.active !== false ? `<button type="button" onclick="BranchManager.setActiveBranch('${b.id}', true)" class="px-2 py-0.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold">دخول</button>` : ''}
                             </div>
-                        </td>
-                        <td class="py-3 px-3">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
-                                ${b.status === 'active' ? 'نشط 100%' : 'صيانة'}
-                            </span>
                         </td>
                     </tr>
                 `;
@@ -3902,7 +3898,10 @@ const ClinicAdminApp = {
         // 3. Render Inter-Branch Referrals Table
         const transferTbody = document.getElementById('admin-transfers-table-body');
         if (transferTbody) {
-            transferTbody.innerHTML = transfers.map(t => {
+            if (!transfers.length) {
+                transferTbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400 text-xs">لا توجد تحويلات بين الفروع حتى الآن — أضف فرعاً جديداً من زر «إدارة الفروع» لتفعيل التحويلات</td></tr>`;
+            } else {
+                transferTbody.innerHTML = transfers.map(t => {
                 const statusBadge = t.status === 'completed'
                     ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">تم الفحص</span>'
                     : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">قيد الإجراء</span>';
@@ -3926,7 +3925,8 @@ const ClinicAdminApp = {
                         </td>
                     </tr>
                 `;
-            }).join('');
+                }).join('');
+            }
         }
 
         // 4. Render Medical Packages Table
@@ -4167,105 +4167,23 @@ const ClinicAdminApp = {
     },
 
     getMockBranches() {
-        return [
-            {
-                id: 'br_maadi',
-                code: 'BR-MAADI-01',
-                name: 'فرع المعادي الرئيسي (HQ)',
-                short_name: 'المعادي الرئيسي',
-                address: 'مبنى الشفاء الطبي - شارع النصر، المعادي',
-                manager: 'د. هاني رضوان',
-                clinics_count: 12,
-                doctors_count: 28,
-                monthly_revenue: 485000,
-                occupancy_rate: 88,
-                status: 'active'
-            },
-            {
-                id: 'br_nasr',
-                code: 'BR-NASR-02',
-                name: 'فرع مدينة نصر',
-                short_name: 'مدينة نصر',
-                address: 'شارع مكرم عبيد - تقاطع النزهة',
-                manager: 'د. سميرة فوزي',
-                clinics_count: 10,
-                doctors_count: 22,
-                monthly_revenue: 375000,
-                occupancy_rate: 82,
-                status: 'active'
-            },
-            {
-                id: 'br_mohandessin',
-                code: 'BR-ENG-03',
-                name: 'فرع المهندسين',
-                short_name: 'المهندسين',
-                address: 'شارع جامعة الدول العربية - المهندسين',
-                manager: 'د. إيهاب ممدوح',
-                clinics_count: 8,
-                doctors_count: 18,
-                monthly_revenue: 310000,
-                occupancy_rate: 76,
-                status: 'active'
-            },
-            {
-                id: 'br_tagamoa',
-                code: 'BR-TAGAMOA-04',
-                name: 'فرع التجمع الخامس (القاهرة الجديدة)',
-                short_name: 'التجمع الخامس',
-                address: 'القطاع التجاري - التسعين الجنوبي',
-                manager: 'د. ريم المهدي',
-                clinics_count: 14,
-                doctors_count: 32,
-                monthly_revenue: 520000,
-                occupancy_rate: 91,
-                status: 'active'
-            }
-        ];
+        if (typeof BranchManager !== 'undefined') return BranchManager.getBranches();
+        return [{
+            id: 'br_main',
+            code: 'BR-MAIN-01',
+            name: 'الفرع الرئيسي — سموحة',
+            short_name: 'الفرع الرئيسي',
+            address: 'الإسكندرية، سموحة',
+            phone: '01000402463 - 034299727',
+            manager: 'مدير العيادة',
+            isMain: true,
+            active: true,
+            status: 'active'
+        }];
     },
 
     getMockBranchTransfers() {
-        return [
-            {
-                id: 'tr_101',
-                patient_name: 'كريم عصام بدر',
-                from_branch: 'فرع المهندسين',
-                to_branch: 'فرع المعادي الرئيسي',
-                reason: 'رنين مغناطيسي 3 تسلا (MRI High Field)',
-                doctor_name: 'د. طارق العريان',
-                date: '2026-11-15',
-                status: 'completed'
-            },
-            {
-                id: 'tr_102',
-                patient_name: 'منى سعيد علام',
-                from_branch: 'فرع مدينة نصر',
-                to_branch: 'فرع التجمع الخامس',
-                reason: 'فحص ليزك وتصحيح إبصار متقدم (Femto-LASIK)',
-                doctor_name: 'د. هدى منصور',
-                date: '2026-11-15',
-                status: 'in_progress'
-            },
-            {
-                id: 'tr_103',
-                patient_name: 'شريف محمود عبد الله',
-                from_branch: 'فرع المعادي الرئيسي',
-                to_branch: 'فرع مدينة نصر',
-                reason: 'قسطرة قلبية وجراحة أوعية دقيقة',
-                doctor_name: 'د. أحمد الشناوي',
-                date: '2026-11-14',
-                status: 'completed'
-            },
-            {
-                id: 'tr_104',
-                patient_name: 'دعاء عبد الوهاب',
-                from_branch: 'فرع التجمع الخامس',
-                to_branch: 'فرع المهندسين',
-                reason: 'استشارة جراحة تجميلية وأسنان متقدمة',
-                doctor_name: 'د. سارة محمود',
-                date: '2026-11-13',
-                status: 'completed'
-            }
-        ];
+        return [];
     },
 
     getMockMedicalPackages() {
@@ -6431,9 +6349,10 @@ const ClinicAdminApp = {
         const payLabel = document.getElementById('adm-sh-pay')?.value || 'كاش';
         const notes = (document.getElementById('adm-sh-notes')?.value || '').trim();
 
+        const apptKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
         let existing = [];
         try {
-            const raw = localStorage.getItem('alwagih_appointments');
+            const raw = localStorage.getItem(apptKey);
             if (raw) existing = JSON.parse(raw);
         } catch (err) {}
 
@@ -6462,12 +6381,14 @@ const ClinicAdminApp = {
         };
 
         existing.unshift(newApt);
-        localStorage.setItem('alwagih_appointments', JSON.stringify(existing));
+        localStorage.setItem(apptKey, JSON.stringify(existing));
 
         if (typeof SheetsSync !== 'undefined') {
             const res = await SheetsSync.syncCaseToSheet(newApt, 'upsert_booking');
-            localStorage.setItem('alwagih_appointments', JSON.stringify(existing));
-            if (res.synced) {
+            localStorage.setItem(apptKey, JSON.stringify(existing));
+            if (res.localOnly) {
+                Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) في مساحة الفرع المنفصلة!`, 'success');
+            } else if (res.synced) {
                 Utils.showToast(`✅ تم تسجيل الحالة (${newApt.booking_code}) وتسميعها مباشرة في شيت جوجل!`, 'success');
             } else {
                 Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) وجاهزة للمزامنة مع شيت جوجل`, 'success');
@@ -6522,18 +6443,21 @@ const ClinicAdminApp = {
                 setKpi('adm-gs-kpi-treasury', `${(kpis.treasuryBalance || 0).toLocaleString()} ج.م`);
             }
 
-            if (bundle && bundle.cases && bundle.cases.length > 0) {
+            const apptKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
+            if (bundle && (bundle.isolatedLocalBranch || (bundle.cases && bundle.cases.length > 0))) {
                 let local = [];
                 try {
-                    const raw = localStorage.getItem('alwagih_appointments');
+                    const raw = localStorage.getItem(apptKey);
                     if (raw) local = JSON.parse(raw);
                 } catch (e) {}
                 const localUnsynced = local.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-                this.adminSheetCases = [...localUnsynced, ...bundle.cases];
-                localStorage.setItem('alwagih_appointments', JSON.stringify(this.adminSheetCases));
+                this.adminSheetCases = bundle.isolatedLocalBranch ? (bundle.cases || []) : [...localUnsynced, ...bundle.cases];
+                localStorage.setItem(apptKey, JSON.stringify(this.adminSheetCases));
 
                 if (statusEl) {
-                    statusEl.textContent = `✅ متصل حي — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم`;
+                    statusEl.textContent = bundle.isolatedLocalBranch
+                        ? `🏢 فرع مستقل معزول 100% (${bundle.branchName}) — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم`
+                        : `✅ متصل حي — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم`;
                 }
 
                 this.renderAdminSheetCasesTable();
@@ -6542,7 +6466,9 @@ const ClinicAdminApp = {
                 this.renderAdminDoctorsAndProcs();
 
                 if (showToast && typeof Utils !== 'undefined') {
-                    Utils.showToast(`✅ تم تحديث ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف والإيرادات اليومية مباشرة من شيت جوجل!`, 'success');
+                    Utils.showToast(bundle.isolatedLocalBranch
+                        ? `✅ تم تحديث بيانات الفرع المنفصل (${bundle.branchName}): ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف`
+                        : `✅ تم تحديث ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف والإيرادات اليومية مباشرة من شيت جوجل!`, 'success');
                 }
             } else {
                 if (statusEl) statusEl.textContent = '⚠️ تعذر القراءة حالياً — جرب التحديث';
@@ -6737,9 +6663,10 @@ const ClinicAdminApp = {
     },
 
     printMasterAdminReport() {
+        const apptKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
         let appointments = [];
         try {
-            const raw = localStorage.getItem('alwagih_appointments');
+            const raw = localStorage.getItem(apptKey);
             if (raw) appointments = JSON.parse(raw);
         } catch (e) {}
 
