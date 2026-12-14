@@ -31,6 +31,7 @@
     <script src="../../js/enterprise_systems.js"></script>
     <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/catalog_manager.js"></script>
+    <script src="../../js/financial_billing.js"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
@@ -99,6 +100,12 @@
                 <button type="button" onclick="ClinicAdminApp.openPricingCatalogManagerModal('sheet_procs')" class="btn-press px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black shadow-md transition flex items-center gap-1.5">
                     <span>💰</span> <span>إدارة الأسعار والإجراءات والفحوصات</span>
                 </button>
+                <button type="button" onclick="FinancialBilling.openCollectionInvoiceModal({mode:'cash_patient'})" class="btn-press px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black shadow-md transition flex items-center gap-1.5">
+                    <span>🧾</span> <span>فواتير ومطالبات التحصيل</span>
+                </button>
+                <button type="button" onclick="FinancialBilling.openCustomReportModal('monthly')" class="btn-press px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black shadow-md transition flex items-center gap-1.5">
+                    <span>📊</span> <span>تقرير يومي / شهري مخصص</span>
+                </button>
                 <button type="button" onclick="SheetsSync.openSyncModal()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition flex items-center gap-1.5">
                     <span>📊</span> <span>ربط ومزامنة شيت جوجل</span>
                 </button>
@@ -129,6 +136,14 @@
                 <button type="button" onclick="ClinicAdminApp.openPricingCatalogManagerModal('sheet_procs')" class="btn-press p-3 rounded-2xl bg-violet-50 dark:bg-violet-950/40 hover:bg-violet-100 border-2 border-violet-300 dark:border-violet-700 transition flex flex-col items-center gap-1 shadow-sm">
                     <span class="text-2xl">💰</span>
                     <span class="text-[11px] font-black text-violet-900 dark:text-violet-200">الأسعار والإجراءات والفحوصات</span>
+                </button>
+                <button type="button" onclick="FinancialBilling.openCollectionInvoiceModal({mode:'cash_patient'})" class="btn-press p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 border-2 border-teal-300 dark:border-teal-700 transition flex flex-col items-center gap-1 shadow-sm">
+                    <span class="text-2xl">🧾</span>
+                    <span class="text-[11px] font-black text-teal-900 dark:text-teal-200">فواتير ومطالبات التحصيل</span>
+                </button>
+                <button type="button" onclick="FinancialBilling.openCustomReportModal('monthly')" class="btn-press p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 border-2 border-sky-300 dark:border-sky-700 transition flex flex-col items-center gap-1 shadow-sm">
+                    <span class="text-2xl">📊</span>
+                    <span class="text-[11px] font-black text-sky-900 dark:text-sky-200">تقرير يومي / شهري مخصص</span>
                 </button>
                 <button type="button" onclick="ClinicAdminApp.openAdminSheetBookingModal()" class="btn-press p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 border border-teal-200 dark:border-teal-800 transition flex flex-col items-center gap-1">
                     <span class="text-2xl">📝</span>
