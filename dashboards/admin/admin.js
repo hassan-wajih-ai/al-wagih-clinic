@@ -140,6 +140,18 @@ const ClinicAdminApp = {
             );
         }
 
+        // مزامنة فورية لجداول مدير العيادة عند تعديل التعاقدات أو الأسعار أو الجرد أو الفحوصات
+        window.addEventListener('alwagih_catalog_updated', () => {
+            if (typeof CatalogManager === 'undefined') return;
+            this.contracts = CatalogManager.getContracts();
+            this.clinicProcedures = CatalogManager.getClinicProcedures();
+            this.labCatalog = CatalogManager.getLabTests();
+            if (typeof this.renderContracts === 'function') this.renderContracts();
+            if (typeof this.renderClinicProcedures === 'function') this.renderClinicProcedures();
+            if (typeof this.renderLabCatalog === 'function') this.renderLabCatalog();
+            if (typeof this.renderRadCatalog === 'function') this.renderRadCatalog();
+        });
+
         this.renderCRM();
         this.renderCallCenter();
         this.renderHelpDesk();
