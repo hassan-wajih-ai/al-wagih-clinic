@@ -12,6 +12,12 @@ const FinancialBilling = {
     _cachedDaily: [],
     _selectedIds: new Set(),
 
+    _k(baseKey) {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+            ? BranchManager.storageKey(baseKey)
+            : baseKey;
+    },
+
     /**
      * ربط مزوّد البيانات (من AccountantApp أو ClinicAdminApp أو SheetsSync)
      */
@@ -72,10 +78,10 @@ const FinancialBilling = {
             if (Array.isArray(ctx.daily)) daily = ctx.daily;
         }
 
-        // دمج مع كاش/شيت جوجل أو localStorage إذا لم تتوفر بيانات كافية
+        // دمج مع كاش/شيت جوجل أو localStorage المعزول للفرع الحالي
         if (cases.length === 0) {
             try {
-                const rawAppts = localStorage.getItem('alwagih_appointments');
+                const rawAppts = localStorage.getItem(this._k('alwagih_appointments'));
                 if (rawAppts) cases = JSON.parse(rawAppts) || [];
             } catch (e) {}
         }
@@ -115,6 +121,15 @@ const FinancialBilling = {
     },
 
     _getClinicInfo() {
+        const branch = (typeof BranchManager !== 'undefined' && BranchManager.getActiveBranch) ? BranchManager.getActiveBranch() : null;
+        if (branch && !branch.isMain) {
+            return {
+                name: branch.clinicName || `مركز فيزيو إكسبيرت — ${branch.name}`,
+                address: branch.address || 'الإسكندرية',
+                phone: branch.phone || '01000402463',
+                branchName: branch.name
+            };
+        }
         return (typeof SheetsSync !== 'undefined' && SheetsSync.getCachedClinicInfo)
             ? SheetsSync.getCachedClinicInfo()
             : { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
@@ -729,17 +744,18 @@ const FinancialBilling = {
         Object.assign(rec, updatedFields);
         if (rec._raw) Object.assign(rec._raw, updatedFields);
 
-        // حفظ في localStorage (alwagih_appointments)
+        // حفظ في localStorage المعزول للفرع الحالي
         try {
-            const raw = localStorage.getItem('alwagih_appointments');
+            const apptKey = this._k('alwagih_appointments');
+            const raw = localStorage.getItem(apptKey);
             const appts = raw ? JSON.parse(raw) : [];
             const idx = appts.findIndex(a => a.id === rec.id || a.booking_code === rec.booking_code);
             if (idx >= 0) appts[idx] = { ...appts[idx], ...updatedFields };
             else appts.unshift({ id: rec.id, booking_code: rec.booking_code, date: rec.date, doctor_name: rec.doctor_name, ...updatedFields });
-            localStorage.setItem('alwagih_appointments', JSON.stringify(appts));
+            localStorage.setItem(apptKey, JSON.stringify(appts));
         } catch (err) {}
 
-        // تسجيل في سجل التدقيق المالي
+        // تسجيل في سجل التدقيق المالي المعزول للفرع
         const auditEntry = {
             timestamp: new Date().toLocaleString('ar-EG'),
             action_type: 'تحصيل وتعديل مالي (COLLECT/EDIT)',
@@ -748,10 +764,11 @@ const FinancialBilling = {
             notes: `${rec.booking_code} — ${newPatient}: القيمة ${newGross} ج.م | المحصل ${newPaid} ج.م | المتبقي/المطالبة ${due} ج.م`
         };
         try {
-            const rawLog = localStorage.getItem('alwagih_financial_audit_logs');
+            const auditKey = this._k('alwagih_financial_audit_logs');
+            const rawLog = localStorage.getItem(auditKey);
             const logs = rawLog ? JSON.parse(rawLog) : [];
             logs.unshift(auditEntry);
-            localStorage.setItem('alwagih_financial_audit_logs', JSON.stringify(logs.slice(0, 100)));
+            localStorage.setItem(auditKey, JSON.stringify(logs.slice(0, 100)));
         } catch (err) {}
 
         // تسميع مباشر في شيت جوجل
