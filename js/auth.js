@@ -16,6 +16,8 @@ const Auth = {
         superadmin: 'dashboards/admin/index.html',
         receptionist: 'dashboards/receptionist/index.html',
         doctor: 'dashboards/doctor/index.html',
+        dentist: 'dashboards/dentist/index.html',
+        lab: 'dashboards/lab/index.html',
         accountant: 'dashboards/accountant/index.html',
         patient: 'dashboards/patient/index.html',
         pharmacist: 'dashboards/pharmacy/index.html'
@@ -113,6 +115,55 @@ const Auth = {
                 canWriteMedicalReport: true
             },
             permissionsSummary: 'رؤية الحجوزات • كتابة وطباعة العلاج والتحاليل والأشعة • كتابة وطباعة التقارير الطبية'
+        },
+        {
+            id: 'usr_dentist',
+            username: 'dentist',
+            email: 'dentist@alwagih.com',
+            aliases: ['dentist', 'dental', 'طبيب الأسنان', 'طبيب اسنان', 'اسنان', 'الأسنان', 'dentist@clinic.com'],
+            password: '',
+            requirePassword: false,
+            full_name: 'طبيب الأسنان',
+            role: 'dentist',
+            role_label: 'طبيب الأسنان',
+            active: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — عيادة الأسنان' },
+            branches: { name: 'سيستم الأسنان المستقل' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: false,
+                canPrintClinical: true,
+                canWriteSheet: false,
+                canReadSheet: true,
+                canPrescribe: true,
+                canOrderLab: true,
+                canOrderRad: true,
+                canWriteMedicalReport: true
+            },
+            permissionsSummary: 'مخطط الأسنان التفاعلي • طلب أشعة • طلب علاج (روشتة) • طلب معمل • تقارير أسنان'
+        },
+        {
+            id: 'usr_lab',
+            username: 'lab',
+            email: 'lab@alwagih.com',
+            aliases: ['lab', 'laboratory', 'المعمل', 'معمل', 'التحاليل', 'مدير المعمل', 'lab@clinic.com'],
+            password: '',
+            requirePassword: false,
+            full_name: 'مدير المعمل (LIS)',
+            role: 'lab',
+            role_label: 'المعمل والتحاليل',
+            active: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — المعمل والتحاليل' },
+            branches: { name: 'سيستم المعمل المستقل' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: true,
+                canPrintReceipts: true,
+                canPrintClinical: true,
+                canWriteSheet: false,
+                canReadSheet: true
+            },
+            permissionsSummary: 'حجز واستقبال التحاليل • سحب العينات بالباركود • إدخال وطباعة النتائج • حسابات المعمل'
         }
     ],
 
@@ -138,6 +189,13 @@ const Auth = {
                         const mergedAliases = Array.from(new Set([...(u.aliases || []), ...def.aliases]));
                         if (!u.aliases || mergedAliases.length !== u.aliases.length) {
                             u.aliases = mergedAliases;
+                            changed = true;
+                        }
+                    });
+                    // إضافة حسابي طبيب الأسنان والمعمل تلقائياً للمتصفحات المحفوظة سابقاً دون المساس بأي باسورد معدل
+                    this.DEFAULT_ACTIVE_USERS.forEach(def => {
+                        if (!parsed.some(u => u.id === def.id || u.role === def.role)) {
+                            parsed.push(JSON.parse(JSON.stringify(def)));
                             changed = true;
                         }
                     });
