@@ -579,14 +579,6 @@ const PatientApp = {
                 date: d.procedure_date || '2026-11-12',
                 notes: 'تم فحص السن والإطباق بنجاح ومتابعة بعد 6 أشهر',
                 status: 'تم الإجراء بنجاح'
-            })),
-            ...surgeries.map(s => ({
-                type: '🏥 جراحة اليوم الواحد',
-                title: s.procedure_name,
-                doctor: s.surgeon_name || 'د. الجراح الاستشاري',
-                date: s.surgery_date || '2026-11-05',
-                notes: s.postop_instructions || 'تمت الجراحة بنجاح واستقرار العلامات الحيوية',
-                status: 'تمت بنجاح'
             }))
         ];
 
