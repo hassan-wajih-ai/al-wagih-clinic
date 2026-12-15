@@ -118,7 +118,7 @@ const ClinicAdminApp = {
         this.doctorCommissions = this.getMockDoctorCommissions();
         this.pharmacyDrugs = this.getMockPharmacyDrugs();
         this.pharmacyPrescriptions = this.getMockPharmacyPrescriptions();
-        this.daySurgeries = this.getMockDaySurgeries();
+        this.daySurgeries = [];
         this.dentalProcedures = this.getMockDentalProcedures();
         this.branches = (typeof BranchManager !== 'undefined') ? BranchManager.getBranches() : this.getMockBranches();
         this.branchTransfers = this.getMockBranchTransfers();
