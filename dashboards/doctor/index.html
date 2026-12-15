@@ -59,8 +59,11 @@
                     <img src="../../assets/logo-mark.svg" alt="شعار نظام الوجيه الطبي" class="w-10 h-10 rounded-2xl shadow-md shadow-purple-500/20 object-contain hover:scale-105 transition-transform duration-300">
                 </a>
                 <div>
-                    <h1 class="text-base font-bold text-slate-800 dark:text-white live-clinic-name" id="doctor-title">مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 live-clinic-meta">📍 الإسكندرية، سموحة • عيادة الكشف الطبي والروشتة والتقارير الرسمية</p>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-lg bg-sky-600 text-white text-[10px] font-black system-brand-name">نظام الوجيه الطبي</span>
+                        <h1 class="text-base font-bold text-slate-800 dark:text-white live-center-name" id="doctor-title">مركز فيزيو إكسبيرت</h1>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 live-clinic-meta">📍 الإسكندرية، سموحة • عيادة الكشف الطبي والروشتة والأشعة والتحاليل والتقارير</p>
                 </div>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
@@ -192,23 +195,15 @@
                 </button>
             </div>
 
-            <!-- Clinic Mode Subtabs (General, Medical Report, Dental, Day Surgery) -->
+            <!-- Clinic Mode Subtabs (General + Orders + Medical Reports — Dental & Day Surgery removed/separated) -->
             <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
                 <button type="button" id="doc-mode-btn-general" onclick="DoctorApp.switchClinicMode('general')" class="btn-press px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 text-white shadow-sm transition flex items-center gap-1.5">
                     <span>🩺</span>
-                    <span>الكشف العام والروشتة</span>
+                    <span>الكشف العام وطلب العلاج (الروشتة)</span>
                 </button>
                 <button type="button" id="doc-mode-btn-report" onclick="DoctorApp.switchClinicMode('report')" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
                     <span>📄</span>
                     <span>التقارير الطبية الرسمية وطباعتها</span>
-                </button>
-                <button type="button" id="doc-mode-btn-dental" onclick="DoctorApp.switchClinicMode('dental')" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
-                    <span>🦷</span>
-                    <span>مخطط الأسنان التفاعلي</span>
-                </button>
-                <button type="button" id="doc-mode-btn-surgery" onclick="DoctorApp.switchClinicMode('surgery')" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
-                    <span>🏥</span>
-                    <span>جراحة اليوم الواحد</span>
                 </button>
             </div>
 
@@ -230,6 +225,24 @@
                             <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
                                 متصل بصيدلية المجمع لحظياً
                             </span>
+                        </div>
+
+                        <!-- بحث وفلتر سريع لاختيارات الأدوية المتاحة -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input type="text" id="doc-drug-search" oninput="DoctorApp.populateDrugSelect()" placeholder="🔍 ابحث عن دواء بالاسم أو المادة الفعالة..." class="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                            <select id="doc-drug-cat-filter" onchange="DoctorApp.populateDrugSelect()" class="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold">
+                                <option value="all">💊 كافة مجموعات الأدوية المتاحة (124+ دواء)</option>
+                                <option value="المضادات الحيوية">المضادات الحيوية ومضادات العدوى</option>
+                                <option value="المسكنات">المسكنات ومضادات الالتهاب</option>
+                                <option value="العظام">العظام والمفاصل وباسطات العضلات</option>
+                                <option value="القلب">القلب والضغط والأوعية</option>
+                                <option value="السكري">السكري والغدد</option>
+                                <option value="الهضمي">الجهاز الهضمي والمعدة</option>
+                                <option value="التنفسي">الجهاز التنفسي والحساسية</option>
+                                <option value="الأعصاب">الأعصاب والمخ</option>
+                                <option value="الفيتامينات">الفيتامينات والمكملات</option>
+                                <option value="الجلدية">الجلدية والمراهم</option>
+                            </select>
                         </div>
 
                         <!-- لاقط الأدوية السريع -->
@@ -399,250 +412,7 @@
                 </div>
             </div>
 
-            <!-- 2. نمط عيادة ومخطط الأسنان التفاعلي (Dental Odontogram) -->
-            <div id="doc-mode-dental-container" class="hidden space-y-4">
-                <div class="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-                        <div>
-                            <h4 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-                                <span>🦷</span>
-                                <span>مخطط الأسنان التفاعلي الشامل (Permanent Adult Odontogram - FDI 11-48)</span>
-                            </h4>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">انقر على أي سن لتحديد حالته، الأسطح المتأثرة، وتسجيل الإجراء العلاجي</p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="DoctorApp.resetDentalChart()" class="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition">
-                                ↺ إعادة تعيين المخطط
-                            </button>
-                            <button type="button" onclick="DoctorApp.printDentalTreatmentPlan()" class="btn-press px-3.5 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition flex items-center gap-1">
-                                <span>🖨️</span>
-                                <span>طباعة الخطة العلاجية</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- دليل ألوان الحالات (Legend) -->
-                    <div class="flex flex-wrap items-center gap-2 text-[11px] p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                        <span class="font-bold text-slate-700 dark:text-slate-300 ml-1">دليل الحالات:</span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold">🟢 سليم (Sound)</span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold">🔴 تسوس (Caries)</span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold">🔵 حشو تجميلي (Composite)</span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold">🟠 علاج عصب (Endo)</span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-bold">🟣 تركيبة/طربوش (Crown)</span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 font-bold">💎 زراعة أسنان (Implant)</span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold">✖️ خلع (Extracted)</span>
-                    </div>
-
-                    <!-- الفك العلوي (Maxillary Arch) -->
-                    <div class="space-y-1.5">
-                        <div class="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-400 px-2">
-                            <span>الفك العلوي الأيمن (UR 18-11)</span>
-                            <span class="text-purple-600 dark:text-purple-400 text-[11px]">الفك العلوي (Maxilla)</span>
-                            <span>الفك العلوي الأيسر (UL 21-28)</span>
-                        </div>
-                        <div id="dental-arch-upper" class="grid grid-cols-16 gap-1 p-2 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-x-auto">
-                            <!-- توليد 16 سن علوي بواسطة doctor.js -->
-                        </div>
-                    </div>
-
-                    <!-- الفك السفلي (Mandibular Arch) -->
-                    <div class="space-y-1.5 pt-2">
-                        <div class="flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-400 px-2">
-                            <span>الفك السفلي الأيمن (LR 48-41)</span>
-                            <span class="text-purple-600 dark:text-purple-400 text-[11px]">الفك السفلي (Mandible)</span>
-                            <span>الفك السفلي الأيسر (LL 31-38)</span>
-                        </div>
-                        <div id="dental-arch-lower" class="grid grid-cols-16 gap-1 p-2 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 overflow-x-auto">
-                            <!-- توليد 16 سن سفلي بواسطة doctor.js -->
-                        </div>
-                    </div>
-
-                    <!-- جدول الخطة العلاجية للأسنان المحددة للمريض -->
-                    <div class="pt-3">
-                        <div class="flex items-center justify-between mb-2">
-                            <h5 class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                <span>📋</span>
-                                <span>الخطة العلاجية والإجراءات المسجلة للأسنان</span>
-                            </h5>
-                            <span id="dental-total-cost-badge" class="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">إجمالي الخطة: 0 ج.م</span>
-                        </div>
-                        <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
-                            <table class="w-full text-right text-xs">
-                                <thead class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                                    <tr>
-                                        <th class="py-2.5 px-3">رقم السن</th>
-                                        <th class="py-2.5 px-3">اسم السن والجهة</th>
-                                        <th class="py-2.5 px-3">التشخيص والإجراء</th>
-                                        <th class="py-2.5 px-3">الأسطح</th>
-                                        <th class="py-2.5 px-3">التكلفة التقديرية</th>
-                                        <th class="py-2.5 px-3">الحالة</th>
-                                        <th class="py-2.5 px-3 text-center">إجراء</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="dental-plan-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                                    <tr>
-                                        <td colspan="7" class="py-6 text-center text-slate-400 text-xs">انقر على أي سن في المخطط أعلاه لإضافة إجراء علاجي</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" onclick="DoctorApp.saveDentalTreatmentPlan()" class="btn-press px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center gap-1.5">
-                            <span>💾</span>
-                            <span>اعتماد وحفظ الخطة العلاجية لملف المريض</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 3. نمط جراحة اليوم الواحد والعمليات الصغرى (Day Surgery) -->
-            <div id="doc-mode-surgery-container" class="hidden space-y-4">
-                <div class="p-4 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-                        <div>
-                            <h4 class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-                                <span>🏥</span>
-                                <span>كونسول جراحة اليوم الواحد والعمليات الصغرى (Day Surgery Suite)</span>
-                            </h4>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">إدارة الإجراءات الجراحية، مراجعة قائمة الأمان لمنظمة الصحة العالمية WHO، وإصدار الموافقات</p>
-                        </div>
-                        <button type="button" onclick="DoctorApp.openSurgicalConsentModal()" class="btn-press px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-1">
-                            <span>📝</span>
-                            <span>إذن وموافقة العملية (Consent)</span>
-                        </button>
-                    </div>
-
-                    <!-- بيانات العملية والتحضير -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">اسم العملية / التدخل الجراحي</label>
-                            <input type="text" id="doc-surgery-name" placeholder="مثال: استئصال كيس دهني مع خياطة تجميلية" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نوع التخدير (Anesthesia)</label>
-                            <select id="doc-surgery-anesthesia" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold">
-                                <option value="موضعي (Local)">موضعي (Local Anesthesia)</option>
-                                <option value="مهدئ واعي (Sedation)">مهدئ واعي وريدي (IV Sedation)</option>
-                                <option value="نصفي (Spinal)">نصفي شوكي (Spinal)</option>
-                                <option value="كلي (General)">تخدير عام كلي (General)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">غرفة العمليات</label>
-                            <select id="doc-surgery-room" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                                <option value="غرفة العمليات الصغرى 1 (Minor OR 1)">غرفة العمليات الصغرى 1 (Minor OR 1)</option>
-                                <option value="غرفة العمليات 2 (Major OR 2)">غرفة العمليات 2 (Major OR 2)</option>
-                                <option value="غرفة المناظير والتنظير (Endoscopy Suite)">غرفة المناظير والتنظير</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">سرير الإفاقة (Recovery Bed)</label>
-                            <select id="doc-surgery-bed" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                                <option value="سرير الإفاقة 1">سرير الإفاقة 1 (شاغر)</option>
-                                <option value="سرير الإفاقة 2">سرير الإفاقة 2 (شاغر)</option>
-                                <option value="سرير الإفاقة 3">سرير الإفاقة 3 (شاغر)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- قائمة التحقق الجراحية الآمنة لمنظمة الصحة العالمية (WHO Surgical Safety Checklist) -->
-                    <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
-                        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                            <h5 class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                <span class="text-cyan-600">🛡️</span>
-                                <span>قائمة التحقق الجراحية الآمنة لـ WHO (Surgical Safety Checklist)</span>
-                            </h5>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300">معايير الجودة العالمية JCI</span>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                            <!-- المرحلة 1: Sign In -->
-                            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-                                <div class="font-bold text-purple-700 dark:text-purple-300 text-[11px] flex items-center gap-1">
-                                    <span>1️⃣ قبل التخدير</span>
-                                    <span>(Sign In)</span>
-                                </div>
-                                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
-                                    <input type="checkbox" id="who-signin-id" checked class="w-3.5 h-3.5 rounded text-purple-600">
-                                    <span>تأكيد هوية المريض وموضع الجراحة</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
-                                    <input type="checkbox" id="who-signin-consent" checked class="w-3.5 h-3.5 rounded text-purple-600">
-                                    <span>اكتمال إذن الجراحة والتخدير</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
-                                    <input type="checkbox" id="who-signin-allergies" checked class="w-3.5 h-3.5 rounded text-purple-600">
-                                    <span>فحص الحساسيات ومجرى الهواء</span>
-                                </label>
-                            </div>
-
-                            <!-- المرحلة 2: Time Out -->
-                            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-                                <div class="font-bold text-sky-700 dark:text-sky-300 text-[11px] flex items-center gap-1">
-                                    <span>2️⃣ قبل الشق الجراحي</span>
-                                    <span>(Time Out)</span>
-                                </div>
-                                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
-                                    <input type="checkbox" id="who-timeout-team" checked class="w-3.5 h-3.5 rounded text-sky-600">
-                                    <span>تعريف جميع أعضاء الفريق الجراحي</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
-                                    <input type="checkbox" id="who-timeout-antibiotic" checked class="w-3.5 h-3.5 rounded text-sky-600">
-                                    <span>المضاد الحيوي الوقائي < 60 دقيقة</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
-                                    <input type="checkbox" id="who-timeout-sterilization" checked class="w-3.5 h-3.5 rounded text-sky-600">
-                                    <span>مؤشرات تعقيم الآلات سليمة 100%</span>
-                                </label>
-                            </div>
-
-                            <!-- المرحلة 3: Sign Out -->
-                            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-                                <div class="font-bold text-emerald-700 dark:text-emerald-300 text-[11px] flex items-center gap-1">
-                                    <span>3️⃣ قبل مغادرة العمليات</span>
-                                    <span>(Sign Out)</span>
-                                </div>
-                                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
-                                    <input type="checkbox" id="who-signout-count" checked class="w-3.5 h-3.5 rounded text-emerald-600">
-                                    <span>مطابقة عد الشاش والإبر والآلات</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
-                                    <input type="checkbox" id="who-signout-specimen" checked class="w-3.5 h-3.5 rounded text-emerald-600">
-                                    <span>وسم وتوثيق العينة النسيجية</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-slate-700 dark:text-slate-300">
-                                    <input type="checkbox" id="who-signout-recovery" checked class="w-3.5 h-3.5 rounded text-emerald-600">
-                                    <span>خطة المسكنات والملاحظة بالإفاقة</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- تقرير الجراحة وتفاصيل الخياطة والمستهلكات -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">تقرير العملية الجراحية (Operative Notes)</label>
-                            <textarea id="doc-surgery-notes" rows="3" placeholder="وصف التدخل الجراحي، نوع الغرز (مثال: Vicryl 3-0)، حالة النزيف، والنتيجة..." class="w-full p-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"></textarea>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">إرشادات ما بعد الجراحة وموعد فك الغرز</label>
-                            <textarea id="doc-surgery-postop" rows="3" placeholder="مواعيد الغيار على الجرح، علامات الخطر، موعد فك الغرز بعد 7-10 أيام..." class="w-full p-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"></textarea>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-between pt-2">
-                        <div class="text-xs">
-                            <label class="font-bold text-slate-700 dark:text-slate-300">تكلفة العملية التقديرية (ج.م):</label>
-                            <input type="number" id="doc-surgery-cost" value="1500" class="w-24 px-2 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-emerald-600 font-bold font-mono mr-2">
-                        </div>
-                        <button type="button" onclick="DoctorApp.saveSurgeryProcedure()" class="btn-press px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center gap-1.5">
-                            <span>💾</span>
-                            <span>اعتماد العملية وتسجيلها بسجل الجراحة</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
+            <!-- (تم فصل عيادة الأسنان في بوابة مستقلة dashboards/dentist وحذف نظام الداي كيس بالكامل) -->
         </div>
     </main>
 
@@ -674,6 +444,10 @@
                         <option value="toxicology">💊 السموم ومراقبة الأدوية العلاجية (Toxicology & TDM)</option>
                         <option value="genetics_molecular">🧬 الجينات الجزيئية والوراثة المتقدمة (Molecular Genetics & NGS)</option>
                     </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">بحث سريع في التحاليل المتاحة</label>
+                    <input type="text" id="doc-lab-search" oninput="DoctorApp.onDocLabCategoryChanged()" placeholder="🔍 اكتب اسم التحليل (مثال: CBC، سكر، كبد، كلى، فيتامين د...)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">اختر الفحص المطلوب</label>
@@ -715,6 +489,10 @@
                     <input type="text" id="doc-rad-patient-name" readonly class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold">
                 </div>
                 <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">بحث سريع في فحوصات الأشعة المتاحة</label>
+                    <input type="text" id="doc-rad-search" oninput="DoctorApp.onDocRadModalityChanged()" placeholder="🔍 اكتب اسم الفحص (مثال: رنين فقرات، أشعة ركبة، مقطعية، سونار...)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">نوع الجهاز (Modality)</label>
                     <select id="doc-rad-mod-select" onchange="DoctorApp.onDocRadModalityChanged()" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-bold">
                         <option value="all">كافة الأجهزة (170 فحص أشعة وطب نووي)</option>
@@ -746,6 +524,10 @@
                             <span>⚠️ بالصبغة (Contrast)</span>
                         </label>
                     </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">بحث سريع في التحاليل المتاحة</label>
+                    <input type="text" id="doc-lab-search" oninput="DoctorApp.onDocLabCategoryChanged()" placeholder="🔍 اكتب اسم التحليل (مثال: CBC، سكر، كبد، كلى، فيتامين د...)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">اختر الفحص المطلوب</label>
@@ -996,68 +778,6 @@
         </div>
     </div>
 
-    <!-- Modal: Surgical Consent Form (Day Surgery) -->
-    <div id="doc-surgical-consent-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="card-hover bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-                <div class="flex items-center gap-2">
-                    <span class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold">و</span>
-                    <div>
-                        <h4 class="font-black text-slate-900 dark:text-white text-sm">إقرار وموافقة مستنيرة على إجراء تدخل جراحي (Surgical Consent)</h4>
-                        <p class="text-[10px] text-slate-400">مجمع الوجيه الطبي التخصصي — وحدة جراحة اليوم الواحد والعمليات الصغرى</p>
-                    </div>
-                </div>
-                <button type="button" onclick="document.getElementById('doc-surgical-consent-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 text-sm">✕</button>
-            </div>
-
-            <!-- محتوى الإقرار الطبي -->
-            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-3 leading-relaxed text-slate-700 dark:text-slate-300">
-                <div class="grid grid-cols-2 gap-2 font-bold pb-2 border-b border-slate-200 dark:border-slate-800">
-                    <div>المريض: <span id="consent-patient-name" class="text-purple-700 dark:text-purple-300 font-mono"></span></div>
-                    <div>اسم العملية: <span id="consent-surgery-name" class="text-slate-900 dark:text-white"></span></div>
-                    <div>الجراح المسؤول: <span id="consent-surgeon-name" class="text-slate-900 dark:text-white"></span></div>
-                    <div>نوع التخدير: <span id="consent-anesthesia" class="text-slate-900 dark:text-white"></span></div>
-                </div>
-
-                <p>
-                    أقر أنا الموقع أدناه (المريض / ولي الأمر / الوكيل الشرعي) بأن الطبيب المعالج قد شرح لي بالتفصيل طبيعة الحالة المرضية والتدخل الجراحي المذكور أعلاه، والبدائل العلاجية المتاحة، والفوائد المرجوة، والمخاطر المحتملة والمضاعفات النادرة المترتبة على هذا التدخل ونوع التخدير المختار.
-                </p>
-                <p>
-                    وقد أتيحت لي الفرصة الكاملة لطرح جميع الأسئلة والاستفسارات، وتمت الإجابة عليها وتوضيحها بالكامل وبما يرضيني. وبناءً عليه، أوافق بمحض إرادتي الحرة على إجراء التدخل الجراحي وما قد تستدعيه الضرورة الطبية الجراحية أثناء العملية.
-                </p>
-
-                <!-- خطوط التوقيع الرسمي -->
-                <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-200 dark:border-slate-800">
-                    <div class="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-2">
-                        <span class="text-[10px] text-slate-400 block">توقيع المريض أو الوكيل</span>
-                        <div class="h-12 border-b border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center font-mono font-bold text-slate-800 dark:text-slate-200">
-                            موقع إلكترونياً برقم التأكيد ✓
-                        </div>
-                        <span class="text-[10px] text-slate-500 font-mono">التاريخ: 2026-11-15</span>
-                    </div>
-
-                    <div class="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-2">
-                        <span class="text-[10px] text-slate-400 block">توقيع الجراح الاستشاري</span>
-                        <div class="h-12 border-b border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-indigo-700 dark:text-indigo-400">
-                            د. الجراح المعتمد
-                        </div>
-                        <span class="text-[10px] text-slate-500 font-mono">ترخيص مزاولة المهنة: 98124</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
-                <button type="button" onclick="window.print()" class="btn-press px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white transition flex items-center gap-1.5">
-                    <span>🖨️</span>
-                    <span>طباعة الموافقة الرسمية</span>
-                </button>
-                <button type="button" onclick="document.getElementById('doc-surgical-consent-modal').classList.add('hidden')" class="btn-press px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md">
-                    ✓ اعتماد وإغلاق
-                </button>
-            </div>
-        </div>
-    </div>
-
     <!-- 1. نافذة معاينة وطباعة الروشتة الطبية الرسمية (Prescription Print Modal) -->
     <div id="doctor-prescription-print-modal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto">
@@ -1174,6 +894,7 @@
     <script src="../../js/utils.js"></script>
     <script src="../../js/auth.js"></script>
     <script src="../../js/branch_manager.js"></script>
+    <script src="../../js/center_branding.js"></script>
     <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/medical_catalog.js"></script>
     <script src="../../js/catalog_manager.js"></script>
