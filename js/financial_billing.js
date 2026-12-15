@@ -121,6 +121,15 @@ const FinancialBilling = {
     },
 
     _getClinicInfo() {
+        if (typeof CenterBranding !== 'undefined' && typeof CenterBranding.getIdentity === 'function') {
+            const cb = CenterBranding.getIdentity();
+            return {
+                name: cb.centerName || 'مركز فيزيو إكسبيرت',
+                address: cb.address || 'الإسكندرية، سموحة',
+                phone: cb.phone || '01000402463 - 034299727',
+                branchName: cb.branchName || ''
+            };
+        }
         const branch = (typeof BranchManager !== 'undefined' && BranchManager.getActiveBranch) ? BranchManager.getActiveBranch() : null;
         if (branch && !branch.isMain) {
             return {
@@ -132,7 +141,7 @@ const FinancialBilling = {
         }
         return (typeof SheetsSync !== 'undefined' && SheetsSync.getCachedClinicInfo)
             ? SheetsSync.getCachedClinicInfo()
-            : { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+            : { name: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
     },
 
     _getActorName() {
