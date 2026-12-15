@@ -189,6 +189,10 @@
                     <span>📄</span>
                     <span>كتابة وطباعة تقرير طبي</span>
                 </button>
+                <button type="button" onclick="PatientEMR360.openModal(DoctorApp.activeAppointment && DoctorApp.activeAppointment.patient_id)" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-sky-600 hover:bg-sky-700 text-white shadow-sm flex items-center gap-1.5">
+                    <span>🧑‍⚕️</span>
+                    <span>ملف المريض 360° والباقات</span>
+                </button>
                 <button type="button" onclick="DoctorApp.openPatientHistoryResultsModal()" class="btn-press px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white shadow-sm flex items-center gap-1.5">
                     <span>📑</span>
                     <span>نتائج الفحوصات السابقة</span>
@@ -899,6 +903,7 @@
     <script src="../../js/medical_catalog.js"></script>
     <script src="../../js/catalog_manager.js"></script>
     <script src="../../js/clinic_lists.js"></script>
+    <script src="../../js/patient_emr360.js"></script>
     <script src="doctor.js"></script>
 </body>
 </html>
