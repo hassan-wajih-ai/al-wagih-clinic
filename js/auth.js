@@ -18,6 +18,7 @@ const Auth = {
         doctor: 'dashboards/doctor/index.html',
         dentist: 'dashboards/dentist/index.html',
         lab: 'dashboards/lab/index.html',
+        radiology: 'dashboards/radiology/index.html',
         accountant: 'dashboards/accountant/index.html',
         patient: 'dashboards/patient/index.html',
         pharmacist: 'dashboards/pharmacy/index.html'
@@ -164,6 +165,29 @@ const Auth = {
                 canReadSheet: true
             },
             permissionsSummary: 'حجز واستقبال التحاليل • سحب العينات بالباركود • إدخال وطباعة النتائج • حسابات المعمل'
+        },
+        {
+            id: 'usr_radiology',
+            username: 'radiology',
+            email: 'radiology@alwagih.com',
+            aliases: ['radiology', 'rad', 'الأشعة', 'اشعة', 'قسم الأشعة', 'radiology@clinic.com'],
+            password: '',
+            requirePassword: false,
+            full_name: 'قسم الأشعة (RIS)',
+            role: 'radiology',
+            role_label: 'الأشعة التشخيصية',
+            active: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — قسم الأشعة' },
+            branches: { name: 'سيستم الأشعة المستقل' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: true,
+                canPrintReceipts: true,
+                canPrintClinical: true,
+                canWriteSheet: false,
+                canReadSheet: true
+            },
+            permissionsSummary: 'حجز واستقبال الأشعة • قائمة أمان الصبغة • قوالب التقارير والصور • حسابات الأشعة'
         }
     ],
 
