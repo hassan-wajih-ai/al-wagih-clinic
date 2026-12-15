@@ -35,6 +35,11 @@
     <script src="../../js/catalog_manager.js"></script>
     <script src="../../js/financial_billing.js"></script>
     <script src="../../js/local_backup.js"></script>
+    <script src="../../js/clinic_lists.js"></script>
+    <script src="../../js/patient_emr360.js"></script>
+    <script src="../../js/hr_payroll.js"></script>
+    <script src="../../js/smart_booking.js"></script>
+    <script src="../../js/warehouse_engine.js"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
@@ -106,6 +111,18 @@
             <div class="flex flex-wrap items-center gap-2 justify-end">
                 <button type="button" onclick="BranchManager.openBranchesModal()" class="btn-press px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
                     <span>🏢</span> <span>إدارة الفروع (إضافة / تفعيل فرع)</span>
+                </button>
+                <button type="button" onclick="PatientEMR360.openModal()" class="btn-press px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
+                    <span>🧑‍⚕️</span> <span>إدارة المرضى 360° والباقات</span>
+                </button>
+                <button type="button" onclick="HRPayroll.openHRModal('staff')" class="btn-press px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-md transition flex items-center gap-1.5">
+                    <span>👥</span> <span>الموارد البشرية HR والرواتب</span>
+                </button>
+                <button type="button" onclick="SmartBooking.openBookingStudioModal('rooms')" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
+                    <span>📅</span> <span>الغرف والباقات المتكررة</span>
+                </button>
+                <button type="button" onclick="WarehouseEngine.openWarehouseModal('stock')" class="btn-press px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
+                    <span>📦</span> <span>المخازن والصرف والجرد</span>
                 </button>
                 <button type="button" onclick="ClinicAdminApp.openAdminSheetBookingModal()" class="btn-press px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
                     <span>➕</span> <span>حجز حالة/إجراء للشيت</span>
@@ -520,6 +537,9 @@
                     </a>
                     <a href="../lab/index.html" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-sm">
                         <span>🔬 سيستم المعمل</span>
+                    </a>
+                    <a href="../radiology/index.html" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-sm">
+                        <span>🩻 سيستم الأشعة</span>
                     </a>
                     <a href="../pharmacy/index.html" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-sm">
                         <span>💊 صيدلية المجمع</span>
