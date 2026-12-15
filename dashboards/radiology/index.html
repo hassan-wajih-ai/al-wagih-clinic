@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سيستم الأشعة التشخيصية المستقل (RIS) | نظام الوجيه الطبي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { colors: { brand: { 50: '#f5f3ff', 500: '#7c3aed', 600: '#6d28d9', 700: '#5b21b6' } } } }
+        }
+    </script>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="../../js/i18n.js"></script>
+    <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+    <style>
+        @media print {
+            body * { visibility: hidden !important; }
+            #rad-print-area, #rad-print-area * { visibility: visible !important; }
+            #rad-print-area { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; background: #fff !important; color: #000 !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="../../index.html" class="btn-press flex items-center">
+                    <img src="../../assets/logo-mark.svg" alt="نظام الوجيه الطبي" class="w-10 h-10 rounded-2xl shadow-md object-contain">
+                </a>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-lg bg-sky-600 text-white text-[10px] font-black system-brand-name">نظام الوجيه الطبي</span>
+                        <h1 class="text-base font-black text-white live-center-name">مركز فيزيو إكسبيرت</h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-purple-600 text-white">🩻 سيستم الأشعة التشخيصية المستقل (RIS)</span>
+                    </div>
+                    <p class="text-xs text-slate-400 live-clinic-meta">📍 الإسكندرية، سموحة • حجز واستقبال الأشعة (CT / MRI / X-Ray / سونار / أسنان)، أمان الصبغة، قوالب التقارير وعارض الصور</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-sm">🏢</span>
+                    <select onchange="BranchManager.setActiveBranch(this.value, true)" class="global-branch-switcher text-xs font-bold bg-transparent border-0 focus:ring-0 text-white cursor-pointer pr-1">
+                        <option value="br_main" class="text-slate-900">🏥 الفرع الرئيسي — سموحة</option>
+                    </select>
+                </div>
+                <a id="rad-admin-back-btn" href="../admin/index.html" class="hidden btn-press px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">👑 مدير العيادة</a>
+                <button type="button" onclick="ThemeManager.toggleTheme()" class="theme-toggle-btn px-2.5 py-1.5 rounded-xl border border-slate-700 bg-slate-800 text-xs font-bold">🌙</button>
+                <button type="button" onclick="I18n.toggleLanguage()" class="lang-toggle-btn px-2.5 py-1.5 rounded-xl border border-slate-700 bg-slate-800 text-purple-300 text-xs font-bold">EN</button>
+                <span id="user-display-name" class="hidden sm:inline-block text-xs font-bold bg-slate-800 text-purple-200 px-3 py-1.5 rounded-xl border border-slate-700">قسم الأشعة</span>
+                <button type="button" onclick="Auth.logout()" class="btn-press text-xs font-bold text-rose-400 hover:text-white bg-rose-950/60 hover:bg-rose-800 px-3 py-1.5 rounded-xl border border-rose-800 transition" data-i18n="logout">خروج</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 5 Live Radiology KPIs -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"><div class="text-[11px] font-bold text-slate-500">🩻 إجمالي الفحوصات</div><div id="rad-kpi-total" class="text-xl font-black font-mono mt-1">0</div></div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-amber-200 shadow-sm"><div class="text-[11px] font-bold text-amber-700">⏳ بانتظار التصوير</div><div id="rad-kpi-pending" class="text-xl font-black font-mono text-amber-600 mt-1">0</div></div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-rose-200 shadow-sm"><div class="text-[11px] font-bold text-rose-700">⚠️ فحوصات بصبغة</div><div id="rad-kpi-contrast" class="text-xl font-black font-mono text-rose-600 mt-1">0</div></div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-emerald-200 shadow-sm"><div class="text-[11px] font-bold text-emerald-700">✅ تقارير معتمدة</div><div id="rad-kpi-completed" class="text-xl font-black font-mono text-emerald-600 mt-1">0</div></div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-purple-200 shadow-sm col-span-2 sm:col-span-1"><div class="text-[11px] font-bold text-purple-700">💰 إيراد الأشعة</div><div id="rad-kpi-revenue" class="text-xl font-black font-mono text-purple-700 mt-1">0 ج.م</div></div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="bg-white dark:bg-slate-900 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="rad-tab-btn-reception" onclick="RadiologyApp.switchTab('reception')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-purple-600 text-white shadow-sm">📋 استقبال وحجز الأشعة</button>
+                <button type="button" id="rad-tab-btn-reporting" onclick="RadiologyApp.switchTab('reporting')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">📝 كتابة التقارير وقوالب الأشعة</button>
+                <button type="button" id="rad-tab-btn-catalog" onclick="RadiologyApp.switchTab('catalog')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">📚 دليل وأسعار الأشعة (170+)</button>
+                <button type="button" id="rad-tab-btn-finance" onclick="RadiologyApp.switchTab('finance')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">💰 حسابات وإيرادات الأشعة</button>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="WarehouseEngine.openWarehouseModal('stock')" class="btn-press px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black">📦 مخزن الأشعة</button>
+                <button type="button" onclick="RadiologyApp.exportRadExcel()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">📗 تصدير Excel</button>
+            </div>
+        </div>
+
+        <!-- TAB 1: Radiology Reception & Booking -->
+        <div id="rad-tab-reception" class="space-y-5">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-purple-200 dark:border-purple-900 shadow-sm p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h2 class="text-sm font-black text-purple-900 dark:text-purple-200">➕ تسجيل وحجز فحص أشعة مباشر (Walk-In + إيصال تحصيل)</h2>
+                        <p class="text-[11px] text-slate-500">يدعم CT / MRI / X-Ray / Ultrasound / Dental OPG-CBCT مع فحص أمان الصبغة والطباعة باسم <strong class="live-center-name">مركز فيزيو إكسبيرت</strong></p>
+                    </div>
+                    <span id="rad-book-cost-pill" class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-mono font-black text-xs">القيمة: 0 ج.م</span>
+                </div>
+
+                <form id="rad-new-order-form" onsubmit="RadiologyApp.submitNewRadBooking(event)" class="space-y-3 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        <div><label class="block font-bold mb-1">اسم المريض *</label><input type="text" id="rad-f-name" required placeholder="الاسم الكامل" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></div>
+                        <div><label class="block font-bold mb-1">الهاتف *</label><input type="tel" id="rad-f-phone" required placeholder="010..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"></div>
+                        <div><label class="block font-bold mb-1">الطبيب المحوِّل</label><input type="text" id="rad-f-doc" value="تحويل مباشر للأشعة" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></div>
+                        <div><label class="block font-bold mb-1">الجهاز (Modality)</label>
+                            <select id="rad-f-mod" onchange="RadiologyApp.populateExamSelect()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                                <option value="all">🌐 كل الأجهزة (170+ فحص)</option>
+                                <option value="CT">🌀 مقطعية (CT)</option>
+                                <option value="MRI">🧲 رنين مغناطيسي (MRI)</option>
+                                <option value="X-Ray">🦴 أشعة سينية (X-Ray)</option>
+                                <option value="Ultrasound">📡 سونار ودوبلر</option>
+                                <option value="Dental X-Ray">🦷 أشعة أسنان (OPG / CBCT)</option>
+                                <option value="Mammography">🎀 ماموجرام</option>
+                                <option value="DEXA">📊 هشاشة عظام (DEXA)</option>
+                            </select>
+                        </div>
+                        <div><label class="block font-bold mb-1">جهة الدفع / التعاقد</label>
+                            <select id="rad-f-payment" onchange="RadiologyApp.recalcCost()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"><option value="cash">💵 نقدي (كاش)</option></select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <div class="sm:col-span-4"><label class="block font-bold mb-1">بحث في الفحوصات</label><input type="text" id="rad-f-search" oninput="RadiologyApp.populateExamSelect()" placeholder="🔍 رنين فقرات، أشعة ركبة، بانوراما..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></div>
+                        <div class="sm:col-span-6"><label class="block font-bold mb-1">اختر الفحص المطلوب *</label><select id="rad-f-exam" onchange="RadiologyApp.recalcCost()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></select></div>
+                        <div class="sm:col-span-2"><label class="block font-bold mb-1">المدفوع (ج.م)</label><input type="number" id="rad-f-paid" min="0" value="0" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-black text-emerald-700"></div>
+                    </div>
+
+                    <!-- Contrast Safety Checklist (auto shown for Contrast exams) -->
+                    <div id="rad-contrast-safety-box" class="hidden p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border-2 border-rose-300 dark:border-rose-800 space-y-2">
+                        <div class="font-black text-rose-800 dark:text-rose-200">🛡️ قائمة أمان فحص الأشعة بالصبغة (إلزامي قبل التصوير):</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input type="text" id="rad-safe-creat" placeholder="تحليل وظائف الكلى Creatinine (مثال: 0.9 mg/dL)" class="px-3 py-1.5 rounded-xl border border-rose-300 bg-white dark:bg-slate-900 font-mono">
+                            <label class="inline-flex items-center gap-2 font-bold"><input type="checkbox" id="rad-safe-fasting" class="rounded text-rose-600"><span>تم التأكد من الصيام 4–6 ساعات</span></label>
+                            <label class="inline-flex items-center gap-2 font-bold"><input type="checkbox" id="rad-safe-allergy" class="rounded text-rose-600"><span>لا توجد حساسية صبغة سابقة</span></label>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end"><button type="submit" class="btn-press px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black shadow-md">✅ تسجيل الفحص وطباعة الإيصال</button></div>
+                </form>
+            </div>
+
+            <!-- Orders Table (Direct + Incoming from Clinic Doctor & Dentist) -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-black text-sm">📋 قائمة فحوصات وطلبات الأشعة (حجز مباشر + تحويلات العيادات وطبيب الأسنان)</h3>
+                    <input type="text" id="rad-orders-search" oninput="RadiologyApp.renderOrdersTable()" placeholder="🔍 بحث بالمريض أو الفحص أو الجهاز..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+                </div>
+                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="py-2.5 px-3">الكود / المصدر</th><th class="py-2.5 px-3">المريض والطبيب</th><th class="py-2.5 px-3">الفحص والجهاز</th><th class="py-2.5 px-3">الصبغة</th><th class="py-2.5 px-3">القيمة</th><th class="py-2.5 px-3">الحالة</th><th class="py-2.5 px-3 text-center">إجراءات</th></tr></thead>
+                        <tbody id="rad-orders-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Structured Radiology Reporting & Image Attachment -->
+        <div id="rad-tab-reporting" class="hidden space-y-4">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <h3 class="font-black text-sm">📝 اختر فحصاً لكتابة التقرير الإشعاعي بقوالب جاهزة وإرفاق الصور:</h3>
+                <div id="rad-reporting-queue" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+            </div>
+
+            <div id="rad-report-editor" class="hidden bg-white dark:bg-slate-900 rounded-3xl border-2 border-purple-400 shadow-lg p-5 space-y-4 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                    <div><h4 id="rad-rep-title" class="text-sm font-black text-purple-900 dark:text-purple-200">تقرير أشعة</h4><p id="rad-rep-sub" class="text-[11px] text-slate-500"></p></div>
+                    <div class="flex items-center gap-2">
+                        <select id="rad-rep-template" onchange="RadiologyApp.applyReportTemplate()" class="px-3 py-1.5 rounded-xl border border-purple-300 bg-purple-50 dark:bg-slate-950 font-bold text-purple-900 dark:text-purple-200">
+                            <option value="">-- اختر قالباً إشعاعياً جاهزاً --</option>
+                            <option value="mri_lumbar">🧲 رنين فقرات قطنية (MRI Lumbar Spine)</option>
+                            <option value="mri_knee">🧲 رنين مفصل الركبة (MRI Knee Joint)</option>
+                            <option value="ct_brain">🌀 أشعة مقطعية على المخ (CT Brain)</option>
+                            <option value="xray_chest">🦴 أشعة عادية على الصدر (Chest X-Ray)</option>
+                            <option value="us_abdomen">📡 سونار بطن وحوض (Abdominal US)</option>
+                            <option value="dental_opg">🦷 أشعة بانوراما أسنان (Dental OPG)</option>
+                        </select>
+                        <button type="button" onclick="document.getElementById('rad-report-editor').classList.add('hidden')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">✕</button>
+                    </div>
+                </div>
+                <div><label class="block font-bold mb-1">التقنية والموجودات الإشعاعية (Findings):</label><textarea id="rad-rep-findings" rows="5" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"></textarea></div>
+                <div><label class="block font-bold mb-1">الخلاصة والاستنتاج الإشعاعي (Impression / Conclusion):</label><textarea id="rad-rep-impression" rows="3" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></textarea></div>
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <label class="font-bold">🖼️ إرفاق صورة أشعة (اختياري — تظهر مع التقرير): <input type="file" id="rad-rep-image-input" accept="image/*" onchange="RadiologyApp.handleImageAttach(this)" class="mr-2 text-[11px]"></label>
+                    <img id="rad-rep-image-preview" class="hidden h-20 rounded-xl border border-slate-300 object-contain" alt="صورة الأشعة">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="RadiologyApp.saveRadReport(false)" class="btn-press px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">✅ حفظ واعتماد التقرير</button>
+                    <button type="button" onclick="RadiologyApp.saveRadReport(true)" class="btn-press px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black shadow-md">🖨️ اعتماد وطباعة التقرير الرسمي A4 (فيزيو إكسبيرت)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: Radiology Catalog -->
+        <div id="rad-tab-catalog" class="hidden bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-black text-sm">📚 دليل وأسعار فحوصات الأشعة التشخيصية (170+ فحص)</h3>
+                <input type="text" id="rad-cat-search" oninput="RadiologyApp.renderCatalogTable()" placeholder="🔍 بحث..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 bg-slate-50 dark:bg-slate-950 w-64">
+            </div>
+            <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[520px]">
+                <table class="w-full text-right text-xs">
+                    <thead class="bg-slate-100 dark:bg-slate-800 sticky top-0"><tr><th class="py-2 px-3">الجهاز</th><th class="py-2 px-3">اسم الفحص</th><th class="py-2 px-3">الصبغة</th><th class="py-2 px-3">التحضير</th><th class="py-2 px-3">السعر</th></tr></thead>
+                    <tbody id="rad-catalog-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 4: Radiology Financials -->
+        <div id="rad-tab-finance" class="hidden bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <h3 class="font-black text-sm">💰 ملخص إيرادات وحسابات قسم الأشعة (معزول للفرع النشط)</h3>
+            <div id="rad-finance-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center"></div>
+        </div>
+    </main>
+
+    <div id="rad-print-area"></div>
+
+    <script src="../../js/config.js"></script>
+    <script src="../../js/utils.js"></script>
+    <script src="../../js/auth.js"></script>
+    <script src="../../js/branch_manager.js"></script>
+    <script src="../../js/center_branding.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
+    <script src="../../js/medical_catalog.js"></script>
+    <script src="../../js/catalog_manager.js"></script>
+    <script src="../../js/clinic_lists.js"></script>
+    <script src="../../js/warehouse_engine.js"></script>
+    <script src="radiology.js"></script>
+</body>
+</html>
