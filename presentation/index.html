@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>العرض التقديمي التنفيذي | نظام الوجيه الطبي — مركز فيزيو إكسبيرت</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --bg-deep: #060d1c;
+            --bg-card: rgba(15, 23, 42, 0.78);
+            --border-glow: rgba(56, 189, 248, 0.28);
+            --sky: #38bdf8;
+            --teal: #2dd4bf;
+            --indigo: #818cf8;
+            --purple: #c084fc;
+            --emerald: #34d399;
+            --amber: #fbbf24;
+            --rose: #fb7185;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+        body {
+            font-family: 'Geeza Pro', 'SF Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+            background: #020617;
+            color: var(--text);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+        }
+        /* Top Presenter Bar */
+        #presenter-bar {
+            height: 54px;
+            background: rgba(15, 23, 42, 0.96);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 50;
+            flex-shrink: 0;
+        }
+        .bar-left, .bar-right { display: flex; align-items: center; gap: 10px; }
+        .bar-btn {
+            background: rgba(30, 41, 59, 0.9);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            padding: 6px 14px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        .bar-btn:hover { background: #0284c7; border-color: #38bdf8; color: #fff; }
+        .bar-btn.primary { background: linear-gradient(135deg, #0284c7, #0d9488); border: none; color: #fff; }
+        .bar-btn.video { background: linear-gradient(135deg, #7c3aed, #db2777); border: none; color: #fff; }
+
+        /* Stage */
+        #stage {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            position: relative;
+            overflow: hidden;
+            background: radial-gradient(circle at 20% 20%, #0f172a 0%, #020617 70%);
+        }
+        .slide-deck {
+            width: 100%;
+            max-width: 1280px;
+            aspect-ratio: 16 / 9;
+            position: relative;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(56, 189, 248, 0.22);
+        }
+        .slide {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 46px 58px 36px;
+            background: radial-gradient(circle at 85% 15%, rgba(14, 165, 233, 0.22) 0%, transparent 45%),
+                        radial-gradient(circle at 12% 85%, rgba(20, 184, 166, 0.18) 0%, transparent 48%),
+                        linear-gradient(135deg, #071126 0%, #0b1936 52%, #07142b 100%);
+            overflow: hidden;
+        }
+        .slide.active { display: flex; animation: fadeInSlide 0.45s ease; }
+        @keyframes fadeInSlide { from { opacity: 0; transform: scale(0.99); } to { opacity: 1; transform: scale(1); } }
+
+        /* Decorative Medical Grid Overlay */
+        .slide::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+            background-size: 28px 28px;
+            pointer-events: none;
+        }
+        .slide > * { position: relative; z-index: 2; }
+
+        /* Slide Header & Footer */
+        .slide-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+            padding-bottom: 14px;
+        }
+        .brand-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .brand-pill img { width: 42px; height: 42px; border-radius: 12px; }
+        .brand-pill .sys { font-size: 16px; font-weight: 900; color: #fff; }
+        .brand-pill .ctr { font-size: 12px; color: var(--teal); font-weight: 700; }
+        .slide-tag {
+            padding: 7px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 800;
+            background: rgba(56, 189, 248, 0.14);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+        .slide-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-top: 1px solid rgba(148, 163, 184, 0.15);
+            padding-top: 12px;
+            font-size: 12px;
+            color: var(--muted);
+            font-weight: 700;
+        }
+        .slide-num {
+            font-family: monospace;
+            color: var(--sky);
+            font-weight: 900;
+            background: rgba(15, 23, 42, 0.7);
+            padding: 4px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+        }
+
+        /* Typography & Cards */
+        .hero-title {
+            font-size: 46px;
+            font-weight: 900;
+            line-height: 1.22;
+            background: linear-gradient(90deg, #ffffff 0%, #bae6fd 50%, #5eead4 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .sec-title {
+            font-size: 32px;
+            font-weight: 900;
+            color: #ffffff;
+            margin-bottom: 6px;
+        }
+        .sec-sub {
+            font-size: 16px;
+            color: #cbd5e1;
+            line-height: 1.55;
+        }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+        .grid-6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 20px;
+            padding: 20px 22px;
+            backdrop-filter: blur(10px);
+        }
+        .card.sky { border-color: rgba(56, 189, 248, 0.45); background: linear-gradient(145deg, rgba(14, 116, 144, 0.22), rgba(15, 23, 42, 0.85)); }
+        .card.teal { border-color: rgba(45, 212, 191, 0.45); background: linear-gradient(145deg, rgba(13, 148, 136, 0.22), rgba(15, 23, 42, 0.85)); }
+        .card.indigo { border-color: rgba(129, 140, 248, 0.45); background: linear-gradient(145deg, rgba(79, 70, 229, 0.24), rgba(15, 23, 42, 0.85)); }
+        .card.purple { border-color: rgba(192, 132, 252, 0.45); background: linear-gradient(145deg, rgba(147, 51, 234, 0.24), rgba(15, 23, 42, 0.85)); }
+        .card.emerald { border-color: rgba(52, 211, 153, 0.45); background: linear-gradient(145deg, rgba(5, 150, 105, 0.22), rgba(15, 23, 42, 0.85)); }
+        .card.amber { border-color: rgba(251, 191, 36, 0.45); background: linear-gradient(145deg, rgba(217, 119, 6, 0.22), rgba(15, 23, 42, 0.85)); }
+
+        .card-icon { font-size: 30px; margin-bottom: 8px; display: inline-block; }
+        .card-title { font-size: 18px; font-weight: 900; color: #fff; margin-bottom: 6px; }
+        .card-text { font-size: 13.5px; color: #cbd5e1; line-height: 1.55; }
+
+        .kpi-box {
+            text-align: center;
+            padding: 18px 14px;
+            border-radius: 18px;
+            background: rgba(15, 23, 42, 0.82);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+        .kpi-val { font-size: 32px; font-weight: 900; color: var(--sky); font-family: monospace; }
+        .kpi-lbl { font-size: 13px; color: #e2e8f0; font-weight: 700; margin-top: 4px; }
+
+        .bullet-list { list-style: none; display: flex; flex-direction: column; gap: 11px; }
+        .bullet-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            font-size: 15px;
+            color: #e2e8f0;
+            line-height: 1.5;
+            background: rgba(15, 23, 42, 0.65);
+            padding: 11px 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.15);
+        }
+        .bullet-list li .ic { font-size: 18px; flex-shrink: 0; }
+
+        /* Bottom Nav Dots */
+        #bottom-nav {
+            height: 48px;
+            background: rgba(15, 23, 42, 0.95);
+            border-top: 1px solid rgba(148, 163, 184, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .dot {
+            width: 10px; height: 10px; border-radius: 999px;
+            background: rgba(148, 163, 184, 0.35); cursor: pointer; transition: all 0.25s; border: none;
+        }
+        .dot.active { width: 32px; background: var(--sky); }
+
+        /* Video Modal */
+        #video-modal {
+            position: fixed; inset: 0; background: rgba(2, 6, 23, 0.9);
+            display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+        }
+        #video-modal.open { display: flex; }
+        .video-box {
+            background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 24px;
+            max-width: 1000px; width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+        }
+        .video-box video { width: 100%; border-radius: 16px; background: #000; max-height: 70vh; }
+
+        /* Full-Bleed Headless Render Mode (?renderSlide=N) for 1920x1080 PNG/Video/PPTX */
+        body.render-mode #presenter-bar,
+        body.render-mode #bottom-nav { display: none !important; }
+        body.render-mode #stage { padding: 0 !important; }
+        body.render-mode .slide-deck {
+            max-width: none !important;
+            width: 1920px !important;
+            height: 1080px !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+        }
+        body.render-mode .slide { padding: 68px 86px 50px !important; }
+        body.render-mode .hero-title { font-size: 66px !important; }
+        body.render-mode .sec-title { font-size: 46px !important; }
+        body.render-mode .sec-sub { font-size: 22px !important; }
+        body.render-mode .card { padding: 28px 30px !important; border-radius: 26px !important; }
+        body.render-mode .card-icon { font-size: 42px !important; }
+        body.render-mode .card-title { font-size: 26px !important; }
+        body.render-mode .card-text { font-size: 19px !important; }
+        body.render-mode .bullet-list li { font-size: 22px !important; padding: 16px 22px !important; }
+        body.render-mode .kpi-val { font-size: 46px !important; }
+        body.render-mode .kpi-lbl { font-size: 19px !important; }
+        body.render-mode .slide-tag { font-size: 19px !important; padding: 10px 22px !important; }
+        body.render-mode .brand-pill img { width: 60px !important; height: 60px !important; }
+        body.render-mode .brand-pill .sys { font-size: 24px !important; }
+        body.render-mode .brand-pill .ctr { font-size: 18px !important; }
+        body.render-mode .slide-footer { font-size: 18px !important; }
+
+        /* Print All Slides to 16:9 Landscape PDF */
+        @media print {
+            @page { size: 13.333in 7.5in; margin: 0; }
+            body { background: #071126 !important; overflow: visible !important; height: auto !important; }
+            #presenter-bar, #bottom-nav, #video-modal { display: none !important; }
+            #stage { padding: 0 !important; display: block !important; }
+            .slide-deck { max-width: none !important; width: 100% !important; aspect-ratio: auto !important; border-radius: 0 !important; box-shadow: none !important; overflow: visible !important; }
+            .slide {
+                display: flex !important;
+                position: relative !important;
+                width: 13.333in !important;
+                height: 7.5in !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Presenter Controls -->
+    <div id="presenter-bar">
+        <div class="bar-left">
+            <img src="../assets/logo-mark.svg" alt="نظام الوجيه الطبي" style="width:32px;height:32px;border-radius:8px;">
+            <strong style="font-size:14px;">العرض التقديمي الرسمي — نظام الوجيه الطبي (مركز فيزيو إكسبيرت)</strong>
+        </div>
+        <div class="bar-right">
+            <button class="bar-btn video" onclick="openVideoModal()">🎬 مشاهدة الفيديو الترويجي (HD)</button>
+            <a class="bar-btn" href="Al-Wagih-Medical-Presentation.pptx" download>📊 تحميل PowerPoint (.pptx)</a>
+            <a class="bar-btn" href="Al-Wagih-Medical-Presentation.pdf" download>📄 تحميل PDF</a>
+            <button class="bar-btn" onclick="toggleAutoPlay()" id="autoplay-btn">▶ تشغيل تلقائي</button>
+            <button class="bar-btn" onclick="toggleFullscreen()">⛶ ملء الشاشة</button>
+            <a class="bar-btn primary" href="../index.html">🏥 فتح النظام</a>
+        </div>
+    </div>
+
+    <!-- Main 16:9 Presentation Stage -->
+    <div id="stage">
+        <div class="slide-deck" id="slide-deck">
+
+            <!-- SLIDE 1: Title & Hero -->
+            <section class="slide active" data-slide="1">
+                <div class="slide-top">
+                    <div class="brand-pill">
+                        <img src="../assets/logo-mark.svg" alt="شعار الوجيه">
+                        <div>
+                            <div class="sys">نظام الوجيه الطبي (Al Wagih Medical ERP)</div>
+                            <div class="ctr">نموذج التشغيل المعتمد: مركز فيزيو إكسبيرت</div>
+                        </div>
+                    </div>
+                    <span class="slide-tag">✨ الإصدار الاحترافي الشامل 2026</span>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1.25fr 0.85fr;gap:36px;align-items:center;margin:auto 0;">
+                    <div style="display:flex;flex-direction:column;gap:18px;">
+                        <h1 class="hero-title">منظومة طبية متكاملة لإدارة العيادات، الأسنان، المعامل، والأشعة</h1>
+                        <p class="sec-sub">نظام سحابي عربي/إنجليزي يربط المريض من لحظة الحجز وحتى تسليم الروشتة وتقارير التحاليل والأشعة وإغلاق الحسابات الشهرية — بـ <strong>6 بوابات مستقلة</strong> وعزل كامل 100% لكل فرع.</p>
+                        <div class="grid-4" style="margin-top:8px;">
+                            <div class="kpi-box"><div class="kpi-val">6</div><div class="kpi-lbl">بوابات مستقلة</div></div>
+                            <div class="kpi-box"><div class="kpi-val" style="color:var(--teal);">200+</div><div class="kpi-lbl">تحليل معملي</div></div>
+                            <div class="kpi-box"><div class="kpi-val" style="color:var(--purple);">170+</div><div class="kpi-lbl">فحص أشعة</div></div>
+                            <div class="kpi-box"><div class="kpi-val" style="color:var(--emerald);">124+</div><div class="kpi-lbl">دواء بالروشتة</div></div>
+                        </div>
+                    </div>
+
+                    <div class="card sky" style="text-align:center;padding:34px 26px;display:flex;flex-direction:column;align-items:center;gap:16px;">
+                        <img src="../assets/logo.svg" alt="Al Wagih Logo" style="width:82%;max-height:140px;object-fit:contain;filter:drop-shadow(0 10px 25px rgba(56,189,248,0.3));">
+                        <div style="font-size:19px;font-weight:900;color:#7dd3fc;">النظام الذكي الأول لإدارة المراكز التخصصية</div>
+                        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:13px;font-weight:800;">
+                            <span style="padding:6px 12px;border-radius:999px;background:rgba(56,189,248,0.2);color:#bae6fd;">🩺 العيادات والعلاج الطبيعي</span>
+                            <span style="padding:6px 12px;border-radius:999px;background:rgba(45,212,191,0.2);color:#99f6e4;">🦷 طبيب الأسنان</span>
+                            <span style="padding:6px 12px;border-radius:999px;background:rgba(129,140,248,0.2);color:#c7d2fe;">🔬 المعمل LIS Pro</span>
+                            <span style="padding:6px 12px;border-radius:999px;background:rgba(192,132,252,0.2);color:#e9d5ff;">🩻 الأشعة RIS</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>نظام الوجيه الطبي — مركز فيزيو إكسبيرت • الإسكندرية، سموحة</span>
+                    <span class="slide-num">01 / 10</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 2: Why Al Wagih? (Problems -> Solutions) -->
+            <section class="slide" data-slide="2">
+                <div class="slide-top">
+                    <div class="brand-pill"><img src="../assets/logo-mark.svg" alt=""><div><div class="sys">نظام الوجيه الطبي</div><div class="ctr">لماذا تختار المراكز الطبية نظام الوجيه؟</div></div></div>
+                    <span class="slide-tag">🎯 حلول عملية للتحديات اليومية</span>
+                </div>
+
+                <div style="margin:auto 0;display:flex;flex-direction:column;gap:22px;">
+                    <div>
+                        <h2 class="sec-title">كيف يحوّل «نظام الوجيه» مركزك الطبي إلى منظومة رقمية دقيقة؟</h2>
+                        <p class="sec-sub">مصمّم من واقع تشغيل المراكز الطبية الحقيقي للقضاء على التسرب المالي وتضارب المواعيد وتكرار البيانات.</p>
+                    </div>
+                    <div class="grid-3">
+                        <div class="card sky">
+                            <span class="card-icon">🔗</span>
+                            <div class="card-title">ربط لحظي بين 6 بوابات مستقلة</div>
+                            <div class="card-text">أي طلب تحليل أو أشعة يكتبه طبيب العيادة أو طبيب الأسنان يظهر فوراً في سيستم المعمل والأشعة دون أوراق ضائعة أو إعادة إدخال.</div>
+                        </div>
+                        <div class="card emerald">
+                            <span class="card-icon">💰</span>
+                            <div class="card-title">صفر تسرب مالي ورقابة كاملة</div>
+                            <div class="card-text">تحصيل فوري كاش وتعاقدات شركات، سجل تدقيق لكل تعديل مالي، ربط حي بشيت جوجل، وتفصيل الإيرادات والمصروفات لـ 12 شهراً.</div>
+                        </div>
+                        <div class="card teal">
+                            <span class="card-icon">🏢</span>
+                            <div class="card-title">توسع سهل وفروع معزولة 100%</div>
+                            <div class="card-text">إضافة وتفعيل فرع جديد بضغطة زر مع عزل كامل لحجوزاته وإيراداته ومصروفاته ومخازنه، وتخصيص اسم المركز في كل المطبوعات.</div>
+                        </div>
+                    </div>
+                    <div class="grid-3">
+                        <div class="card indigo">
+                            <span class="card-icon">⏱️</span>
+                            <div class="card-title">منع تضارب الغرف والأوقات</div>
+                            <div class="card-text">توزيع ذكي لـ 18 غرفة وصالة التأهيل، مع حجز باقات الجلسات المتكررة (6–12 جلسة) دفعة واحدة وتذكيرات واتساب يدوية.</div>
+                        </div>
+                        <div class="card purple">
+                            <span class="card-icon">👥</span>
+                            <div class="card-title">موارد بشرية ورواتب تلقائية</div>
+                            <div class="card-text">حساب آلي لعمولات ونسب الأطباء من الكشوفات والجلسات الفعلية، وشيفتات التمريض، والرواتب والخصومات وقسائم Payslip.</div>
+                        </div>
+                        <div class="card amber">
+                            <span class="card-icon">🔐</span>
+                            <div class="card-title">مجاني التخزين ومشفّر AES-256</div>
+                            <div class="card-text">خزنة نسخ احتياطي آمنة ومشفّرة على جهازك أو Google Drive بدون اشتراكات سحابية شهرية مكلفة.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>نظام الوجيه الطبي — كفاءة تشغيلية ورقابة مالية 360°</span>
+                    <span class="slide-num">02 / 10</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 3: Clinics & Physical Therapy Excellence -->
+            <section class="slide" data-slide="3">
+                <div class="slide-top">
+                    <div class="brand-pill"><img src="../assets/logo-mark.svg" alt=""><div><div class="sys">نظام الوجيه الطبي</div><div class="ctr">1. منظومة العيادات التخصصية والعلاج الطبيعي</div></div></div>
+                    <span class="slide-tag">🩺 لماذا هو ممتاز للعيادات؟</span>
+                </div>
+
+                <div class="grid-2" style="margin:auto 0;align-items:center;gap:28px;">
+                    <div style="display:flex;flex-direction:column;gap:14px;">
+                        <h2 class="sec-title">إدارة العيادة من الاستقبال حتى الروشتة والتقرير</h2>
+                        <ul class="bullet-list">
+                            <li><span class="ic">🗓️</span><div><strong>قوائم عيادات أسبوعية (السبت ← الخميس):</strong> قوائم منفصلة لـ «الكشف والمتابعة» و«الجلسات» لكل طبيب برقم ID دائم للمريض (`PID-xxxx`).</div></li>
+                            <li><span class="ic">🔁</span><div><strong>توزيع 18 غرفة + باقات الجلسات المتكررة:</strong> حجز 6 أو 12 جلسة بضغطة زر مع خصم تلقائي من رصيد باقة المريض ومنع تضارب الغرف.</div></li>
+                            <li><span class="ic">💊</span><div><strong>اختيارات جاهزة للطبيب:</strong> بحث فوري في 124+ دواء، 200+ تحليل، و170+ فحص أشعة، وطباعة روشتة A4 أو حراري وتقارير طبية باسم «مركز فيزيو إكسبيرت».</div></li>
+                            <li><span class="ic">📊</span><div><strong>مزامنة حية ومزدوجة مع Google Sheet:</strong> تسميع تلقائي في صفحتي «حجز المواعيد» و«تاكيد الحجز» وطباعة إيصال فوري للمريض.</div></li>
+                        </ul>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:16px;">
+                        <div class="card sky">
+                            <div class="card-title">📋 دورة عمل مكتب الاستقبال (الريسبشن)</div>
+                            <div class="card-text">دخول مباشر سريع بدون تعقيد، إنشاء عيادات الأطباء يومياً، اختيار المريض بالاسم أو الـ ID، تحصيل كاش أو شركات تأمين، وطباعة الإيصال وإرسال تأكيد واتساب يدوياً.</div>
+                        </div>
+                        <div class="card emerald">
+                            <div class="card-title">🩺 شاشة الطبيب الذكية</div>
+                            <div class="card-text">رؤية قائمة حجوزات اليوم مع تنبيهات الحساسيات والأمراض المزمنة، طلب أشعة وتحاليل تصل لقسميها فوراً، وطباعة كل المستندات بترويسة المركز الرسمية.</div>
+                        </div>
+                        <div class="grid-2">
+                            <div class="kpi-box"><div class="kpi-val">18</div><div class="kpi-lbl">غرفة + صالة تأهيل</div></div>
+                            <div class="kpi-box"><div class="kpi-val" style="color:var(--emerald);">100%</div><div class="kpi-lbl">مزامنة مع الشيت</div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>بوابة العيادات والريسبشن والطبيب — سرعة ودقة في كل زيارة</span>
+                    <span class="slide-num">03 / 10</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 4: Standalone Dentist Portal -->
+            <section class="slide" data-slide="4">
+                <div class="slide-top">
+                    <div class="brand-pill"><img src="../assets/logo-mark.svg" alt=""><div><div class="sys">نظام الوجيه الطبي</div><div class="ctr">2. بوابة طبيب الأسنان المستقلة (Dental Workstation)</div></div></div>
+                    <span class="slide-tag" style="background:rgba(6,182,212,0.18);color:#67e8f9;border-color:rgba(6,182,212,0.4);">🦷 لماذا هو ممتاز لطب الأسنان؟</span>
+                </div>
+
+                <div class="grid-2" style="margin:auto 0;align-items:center;gap:28px;">
+                    <div style="display:flex;flex-direction:column;gap:14px;">
+                        <h2 class="sec-title">سيستم أسنان مستقل بالكامل من الخارج بأدوات سريرية متقدمة</h2>
+                        <ul class="bullet-list">
+                            <li><span class="ic">🦷</span><div><strong>مخطط الأسنان التفاعلي 32 سن (FDI 11–48):</strong> النقر على أي سن لتحديد حالته (تسوس، حشو تجميلي، علاج عصب، تركيبة، زراعة، خلع) وبناء وطباعة خطة العلاج.</div></li>
+                            <li><span class="ic">🩻</span><div><strong>طلب أشعة أسنان مخصّص:</strong> فلاتر فورية لأشعة البانوراما (OPG)، الأشعة المخروطية ثلاثية الأبعاد (CBCT)، والأشعة الذروية — تُرسل فوراً لبوابة الأشعة.</div></li>
+                            <li><span class="ic">💊</span><div><strong>روشتة أسنان فورية بضغطة زر:</strong> اختصارات سريعة لأشهر أدوية الأسنان (المضادات الحيوية، المسكنات، مضادات التورم، المضمضة) + الـ 124+ دواء.</div></li>
+                            <li><span class="ic">🔬</span><div><strong>تحاليل ما قبل الخلع والزراعة:</strong> اختيار باقة (CBC + سيولة PT/INR + سكر) بضغطة واحدة وإرسالها مباشرة لسيستم المعمل المستقل.</div></li>
+                        </ul>
+                    </div>
+
+                    <div class="card teal" style="display:flex;flex-direction:column;gap:16px;">
+                        <div class="card-title">🦷 مخطط الأسنان التفاعلي FDI (الفكين العلوي والسفلي)</div>
+                        <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;text-align:center;font-family:monospace;font-weight:900;font-size:13px;">
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">18</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">17</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(244,63,94,0.28);border:1px solid #f43f5e;">16 🔴</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">15</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(56,189,248,0.28);border:1px solid #38bdf8;">14 🔵</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">13</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">12</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(168,85,247,0.28);border:1px solid #a855f7;">11 🟣</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">48</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">47</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(245,158,11,0.3);border:1px solid #f59e0b;">46 🟠</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(20,184,166,0.3);border:1px solid #14b8a6;">45 💎</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">44</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">43</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">42</div>
+                            <div style="padding:10px 4px;border-radius:10px;background:rgba(16,185,129,0.2);border:1px solid #10b981;">41</div>
+                        </div>
+                        <div class="card-text">بوابة منفصلة تماماً عن العيادات العامة مع وصول فوري لملف المريض 360°، وطلب الأشعة، والعلاج، والمعمل، والتقارير الطبية الرسمية بترويسة «مركز فيزيو إكسبيرت».</div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>بوابة طبيب الأسنان المستقلة — تشخيص بصري دقيق وتكامل فوري</span>
+                    <span class="slide-num">04 / 10</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 5: Standalone Lab LIS Pro -->
+            <section class="slide" data-slide="5">
+                <div class="slide-top">
+                    <div class="brand-pill"><img src="../assets/logo-mark.svg" alt=""><div><div class="sys">نظام الوجيه الطبي</div><div class="ctr">3. بوابة سيستم المعمل المستقل (Lab LIS Pro)</div></div></div>
+                    <span class="slide-tag" style="background:rgba(99,102,241,0.2);color:#c7d2fe;border-color:rgba(129,140,248,0.45);">🔬 لماذا هو ممتاز للمعامل؟</span>
+                </div>
+
+                <div style="margin:auto 0;display:flex;flex-direction:column;gap:20px;">
+                    <div>
+                        <h2 class="sec-title">نظام معمل مركزي متكامل — من سحب العينة حتى التقرير المجمّع</h2>
+                        <p class="sec-sub">يعمل كسيستم مستقل للمعامل الخارجية (Walk-In) وفي نفس الوقت يستقبل تلقائياً كل طلبات أطباء العيادات والأسنان.</p>
+                    </div>
+                    <div class="grid-3">
+                        <div class="card indigo">
+                            <span class="card-icon">🧪</span>
+                            <div class="card-title">200+ تحليل بقيم مرجعية آلية</div>
+                            <div class="card-text">أمراض الدم، الكيمياء، الهرمونات، المناعة، المزارع، دلالات الأورام، والجينات — مع حساب تلقائي للمرتفع والمنخفض.</div>
+                        </div>
+                        <div class="card sky">
+                            <span class="card-icon">🩸</span>
+                            <div class="card-title">محطة سحب العينات والباركود</div>
+                            <div class="card-text">تحديد لون الأنبوبة تلقائياً (EDTA موف، Serum أحمر، Citrate أزرق) وشروط الصيام مع طباعة ملصق باركود لكل أنبوبة.</div>
+                        </div>
+                        <div class="card emerald">
+                            <span class="card-icon">📑</span>
+                            <div class="card-title">التقرير المجمّع A4 + Delta Check</div>
+                            <div class="card-text">دمج كل تحاليل المريض في تقرير A4 واحد منسق مع مقارنة النتيجة الحالية بالسابقة وتنبيه فوري للقيم الحرجة (PANIC).</div>
+                        </div>
+                    </div>
+                    <div class="grid-2">
+                        <div class="card amber">
+                            <div class="card-title">🏢 متابعة التحاليل المحوّلة (Outsource Labs)</div>
+                            <div class="card-text">تسجيل التحاليل المرسلة لمعامل مرجعية خارجية وتكلفتها وهامش الربح الصافي مع تقارير إيرادات المعمل اليومية وتصدير Excel.</div>
+                        </div>
+                        <div class="card teal">
+                            <div class="card-title">💳 تسعير الكاش وشركات التأمين والتعاقدات</div>
+                            <div class="card-text">حساب خصم الشركة وحصة المريض (Co-Pay) تلقائياً وإصدار إيصال تحصيل المعمل باسم «مركز فيزيو إكسبيرت».</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>سيستم المعمل LIS Pro — دقة مخبرية عالمية وتقارير احترافية</span>
+                    <span class="slide-num">05 / 10</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 6: Standalone Radiology RIS -->
+            <section class="slide" data-slide="6">
+                <div class="slide-top">
+                    <div class="brand-pill"><img src="../assets/logo-mark.svg" alt=""><div><div class="sys">نظام الوجيه الطبي</div><div class="ctr">4. بوابة سيستم الأشعة التشخيصية المستقل (RIS)</div></div></div>
+                    <span class="slide-tag" style="background:rgba(168,85,247,0.2);color:#e9d5ff;border-color:rgba(192,132,252,0.45);">🩻 لماذا هو ممتاز لمراكز الأشعة؟</span>
+                </div>
+
+                <div class="grid-2" style="margin:auto 0;align-items:center;gap:26px;">
+                    <div style="display:flex;flex-direction:column;gap:14px;">
+                        <h2 class="sec-title">منظومة أشعة تشخيصية احترافية لجميع الأجهزة والصبغات</h2>
+                        <ul class="bullet-list">
+                            <li><span class="ic">🧲</span><div><strong>170+ فحص أشعة مصنّف بالجهاز والصبغة:</strong> المقطعية (CT)، الرنين (MRI)، السينية (X-Ray)، السونار والدوبلر، الماموجرام، DEXA، وأشعة الأسنان (OPG / CBCT).</div></li>
+                            <li><span class="ic">🛡️</span><div><strong>قائمة أمان فحوصات الصبغة الإلزامية:</strong> لا يسمح بتسجيل فحص بالصبغة قبل توثيق وظائف الكلى (Creatinine)، ساعات الصيام، والخلو من حساسية الصبغة.</div></li>
+                            <li><span class="ic">📝</span><div><strong>قوالب تقارير جاهزة + إرفاق الصور:</strong> قوالب إشعاعية قياسية تسرّع كتابة التقرير بـ 5 أضعاف، مع إرفاق صورة الأشعة وطباعة التقرير الرسمي A4.</div></li>
+                            <li><span class="ic">⚡</span><div><strong>استقبال فوري لتحويلات العيادات والأسنان:</strong> أي فحص يطلبه الطبيب أو طبيب الأسنان يظهر تلقائياً في قائمة انتظار قسم الأشعة.</div></li>
+                        </ul>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:16px;">
+                        <div class="card purple">
+                            <div class="card-title">📊 تغطية كافة أجهزة التصوير الطبي</div>
+                            <div class="grid-2" style="margin-top:12px;gap:10px;font-size:13.5px;font-weight:800;">
+                                <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(192,132,252,0.3);">🌀 44 فحص CT مقطعية</div>
+                                <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(192,132,252,0.3);">🧲 44 فحص MRI رنين</div>
+                                <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(192,132,252,0.3);">🦴 34 فحص X-Ray رقمي</div>
+                                <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(192,132,252,0.3);">📡 22 سونار ودوبلر</div>
+                                <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(192,132,252,0.3);">🦷 أشعة أسنان OPG/CBCT</div>
+                                <div style="padding:10px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(192,132,252,0.3);">☢️ طب نووي وPET-CT</div>
+                            </div>
+                        </div>
+                        <div class="card emerald">
+                            <div class="card-title">💰 تحصيل وإيرادات مستقلة لقسم الأشعة</div>
+                            <div class="card-text">حجز مباشر للكاش والتعاقدات، طباعة إيصال فوري، وتقارير إيرادات يومية وتصدير Excel بضغطة زر.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>سيستم الأشعة المستقل RIS — أمان سريري وسرعة إصدار التقارير</span>
+                    <span class="slide-num">06 / 10</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 7: Patient EMR 360 -->
+            <section class="slide" data-slide="7">
+                <div class="slide-top">
+                    <div class="brand-pill"><img src="../assets/logo-mark.svg" alt=""><div><div class="sys">نظام الوجيه الطبي</div><div class="ctr">5. ملف المريض الإلكتروني الشامل 360° (EMR)</div></div></div>
+                    <span class="slide-tag">🧑‍⚕️ رؤية شاملة لرحلة المريض</span>
+                </div>
+
+                <div style="margin:auto 0;display:flex;flex-direction:column;gap:22px;">
+                    <div>
+                        <h2 class="sec-title">رقم ID دائم واحد (`PID-xxxx`) يربط تاريخ المريض عبر كل الأقسام</h2>
+                        <p class="sec-sub">لا حاجة للبحث في دفاتر متفرقة — كل بيانات المريض الطبية والمالية تظهر لحظياً للطبيب ومدير العيادة والريسبشن.</p>
+                    </div>
+                    <div class="grid-4">
+                        <div class="card sky">
+                            <span class="card-icon">⚠️</span>
+                            <div class="card-title">التنبيهات الطبية الحمراء</div>
+                            <div class="card-text">تسجيل فصيلة الدم، الأمراض المزمنة، وحساسية الأدوية والصبغة لتظهر كتحذير فوري للطبيب وطبيب الأسنان.</div>
+                        </div>
+                        <div class="card teal">
+                            <span class="card-icon">🎟️</span>
+                            <div class="card-title">متابعة باقات الجلسات</div>
+                            <div class="card-text">رصيد حي لباقات العلاج الطبيعي (مثال: مستخدم 4 من 12 جلسة — متبقي 8) مع خصم بضغطة زر وسجل بالتواريخ.</div>
+                        </div>
+                        <div class="card indigo">
+                            <span class="card-icon">📜</span>
+                            <div class="card-title">خط زمني موحّد 360°</div>
+                            <div class="card-text">الزيارات، إجراءات الأسنان، نتائج المعمل، تقارير الأشعة، وكشف الحساب المالي في شاشة واحدة.</div>
+                        </div>
+                        <div class="card emerald">
+                            <span class="card-icon">💬</span>
+                            <div class="card-title">طباعة ومتابعة واتساب</div>
+                            <div class="card-text">طباعة ملخص الملف الشامل A4 باسم المركز + أزرار متابعة وتذكير يدوية عبر واتساب لرفع رضا المرضى.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>ملف المريض 360° — تجربة طبية متكاملة ترفع ولاء المرضى</span>
+                    <span class="slide-num">07 / 10</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 8: Financial Command, HR Payroll & Warehouses -->
+            <section class="slide" data-slide="8">
+                <div class="slide-top">
+                    <div class="brand-pill"><img src="../assets/logo-mark.svg" alt=""><div><div class="sys">نظام الوجيه الطبي</div><div class="ctr">6. القيادة المالية والموارد البشرية والمخازن</div></div></div>
+                    <span class="slide-tag">💼 إدارة مؤسسية متكاملة ERP</span>
+                </div>
+
+                <div class="grid-3" style="margin:auto 0;gap:20px;">
+                    <div class="card emerald" style="display:flex;flex-direction:column;gap:12px;">
+                        <span class="card-icon">💼</span>
+                        <div class="card-title">القيادة المالية وفواتير التحصيل</div>
+                        <div class="card-text">
+                            • طباعة فواتير التحصيل الرسمية (كاش للمريض أو مطالبة شركات التأمين).<br><br>
+                            • إدارة التعاقدات ونسب الخصم والتحمل والأسعار وتعميمها لحظياً.<br><br>
+                            • فصل الإيرادات والمصروفات والجلسات والكشوفات على <strong>12 شهراً</strong> وتقارير يومية/شهرية مخصصة.
+                        </div>
+                    </div>
+                    <div class="card sky" style="display:flex;flex-direction:column;gap:12px;">
+                        <span class="card-icon">👥</span>
+                        <div class="card-title">الموارد البشرية HR والرواتب</div>
+                        <div class="card-text">
+                            • 3 مسارات منظمة: <strong>الأطباء</strong> (نسب وعمولات)، <strong>التمريض</strong> (شيفتات)، و<strong>الموظفون</strong>.<br><br>
+                            • تسجيل الحضور والانصراف والإضافي والسلف والجزاءات.<br><br>
+                            • حساب مسيّر الرواتب الشهري تلقائياً من الحالات الفعلية + طباعة قسيمة <strong>Payslip</strong> وترحيلها للمصروفات.
+                        </div>
+                    </div>
+                    <div class="card amber" style="display:flex;flex-direction:column;gap:12px;">
+                        <span class="card-icon">📦</span>
+                        <div class="card-title">إدارة المخازن والصرف (FEFO)</div>
+                        <div class="card-text">
+                            • 4 مخازن فرعية داخل كل فرع: الرئيسي، العيادات، الأسنان، والمعمل والأشعة.<br><br>
+                            • أذون إضافة وتوريد (GRN)، أذون صرف وتحويل داخلي، وجرد فعلي ومطابقة الفروق.<br><br>
+                            • تنبيهات النواقص والصلاحية + طباعة <strong>أمر شراء تلقائي (Auto PO)</strong>.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>الحسابات + الموارد البشرية + المخازن — ضبط كامل لكل جنيه ومستلزم</span>
+                    <span class="slide-num">08 / 10</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 9: Multi-Branch Isolation, Center Branding & Free Security -->
+            <section class="slide" data-slide="9">
+                <div class="slide-top">
+                    <div class="brand-pill"><img src="../assets/logo-mark.svg" alt=""><div><div class="sys">نظام الوجيه الطبي</div><div class="ctr">7. الفروع المعزولة، الهوية المرنة، والأمان المجاني</div></div></div>
+                    <span class="slide-tag">🏢 جاهز للتوسع والأمان الكامل</span>
+                </div>
+
+                <div class="grid-2" style="margin:auto 0;gap:24px;align-items:stretch;">
+                    <div class="card sky" style="display:flex;flex-direction:column;gap:14px;">
+                        <span class="card-icon">🏢</span>
+                        <div class="card-title">فروع متعددة معزولة 100% بضغطة زر</div>
+                        <div class="card-text" style="font-size:15px;">
+                            يبدأ النظام بالفرع الرئيسي فقط (سموحة) بدون بيانات وهمية، ويمكن لمدير العيادة والمحاسب إضافة وتفعيل أي فرع جديد خلال ثوانٍ — مع فصل تام 100% لـ:<br><br>
+                            ✅ الحجوزات وقوائم العيادات وملفات المرضى<br>
+                            ✅ الإيرادات والمصروفات والفواتير والرواتب<br>
+                            ✅ المخازن والمعمل والأشعة وشيت جوجل اختياري لكل فرع
+                        </div>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:16px;">
+                        <div class="card teal">
+                            <div class="card-title">🏥 هوية مرنة قابلة للتغيير (نظام الوجيه ← مركز فيزيو إكسبيرت)</div>
+                            <div class="card-text">يحمل السيستم علامة <strong>«نظام الوجيه الطبي»</strong>، مع خانة مخصصة في لوحة مدير العيادة لتغيير <strong>اسم المركز</strong> وعنوانه وهاتفه ليُطبع فوراً على كافة الروشتات والتقارير والتحاليل والأشعة والإيصالات.</div>
+                        </div>
+                        <div class="card emerald">
+                            <div class="card-title">🔐 خزنة نسخ احتياطي مجانية ومشفّرة AES-256 + لغتان</div>
+                            <div class="card-text">حفظ آمن ومجاني لبيانات كل الفروع على جهازك أو Google Drive بتشفير عسكري AES-256، مع تحويل فوري وكامل بين العربية والإنجليزية والوضع الليلي.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>أمان كامل + توسع غير محدود + تكلفة تخزين صفرية</span>
+                    <span class="slide-num">09 / 10</span>
+                </div>
+            </section>
+
+            <!-- SLIDE 10: Executive Summary & Call to Action -->
+            <section class="slide" data-slide="10">
+                <div class="slide-top">
+                    <div class="brand-pill"><img src="../assets/logo-mark.svg" alt=""><div><div class="sys">نظام الوجيه الطبي</div><div class="ctr">الخلاصة والانطلاق الفوري</div></div></div>
+                    <span class="slide-tag">🚀 جاهز للعمل الآن</span>
+                </div>
+
+                <div style="margin:auto 0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:22px;">
+                    <img src="../assets/logo.svg" alt="نظام الوجيه الطبي" style="height:105px;object-fit:contain;">
+                    <h2 class="hero-title" style="font-size:44px;">كل ما يحتاجه مركزك الطبي في منصة واحدة احترافية</h2>
+                    <p class="sec-sub" style="max-width:860px;">العيادات والعلاج الطبيعي • الأسنان المستقل • المعمل LIS Pro • الأشعة RIS • الموارد البشرية والرواتب • المخازن • المحاسبة • الفروع المعزولة — يعمل فوراً سحابياً وأوفلاين.</p>
+
+                    <div class="grid-3" style="width:100%;max-width:960px;margin-top:6px;">
+                        <div class="kpi-box"><div class="kpi-val" style="color:var(--sky);">6 بوابات</div><div class="kpi-lbl">إدارة • ريسبشن • طبيب • أسنان • معمل • أشعة</div></div>
+                        <div class="kpi-box"><div class="kpi-val" style="color:var(--emerald);">صفر رسوم</div><div class="kpi-lbl">تخزين محلي مشفّر + مزامنة شيت جوجل مجاناً</div></div>
+                        <div class="kpi-box"><div class="kpi-val" style="color:var(--teal);">عربي / EN</div><div class="kpi-lbl">تصميم عصري، وضع ليلي، ومطبوعات رسمية A4</div></div>
+                    </div>
+
+                    <div style="padding:12px 28px;border-radius:999px;background:linear-gradient(135deg,#0284c7,#0d9488);color:#fff;font-size:17px;font-weight:900;box-shadow:0 12px 30px rgba(2,132,199,0.4);">
+                        🌐 hassan-wajih-ai.github.io/al-wagih-clinic &nbsp;•&nbsp; مركز فيزيو إكسبيرت — الإسكندرية، سموحة
+                    </div>
+                </div>
+
+                <div class="slide-footer">
+                    <span>شكراً لمتابعتكم — نظام الوجيه الطبي © 2026</span>
+                    <span class="slide-num">10 / 10</span>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- Bottom Slide Navigation -->
+    <div id="bottom-nav">
+        <button class="bar-btn" onclick="prevSlide()">→ السابق</button>
+        <div id="dots-container" style="display:flex;gap:8px;align-items:center;"></div>
+        <button class="bar-btn" onclick="nextSlide()">التالي ←</button>
+    </div>
+
+    <!-- Embedded HD Promo Video Player Modal -->
+    <div id="video-modal">
+        <div class="video-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+                <strong style="font-size:16px;color:#fff;">🎬 الفيديو الترويجي الاحترافي — نظام الوجيه الطبي (Full HD 1080p بصوت عربي)</strong>
+                <div style="display:flex;gap:8px;">
+                    <a class="bar-btn primary" href="Al-Wagih-Promo-Video.mp4" download>⬇ تحميل الفيديو MP4</a>
+                    <button class="bar-btn" onclick="closeVideoModal()">✕ إغلاق</button>
+                </div>
+            </div>
+            <video id="promo-video-el" controls preload="metadata">
+                <source src="Al-Wagih-Promo-Video.mp4" type="video/mp4">
+                متصفحك لا يدعم تشغيل الفيديو. يمكنك تحميل ملف MP4 مباشرة من الزر بالأعلى.
+            </video>
+        </div>
+    </div>
+
+    <script>
+        const slides = Array.from(document.querySelectorAll('.slide'));
+        let currentIndex = 0;
+        let autoTimer = null;
+
+        function showSlide(idx) {
+            currentIndex = (idx + slides.length) % slides.length;
+            slides.forEach((s, i) => s.classList.toggle('active', i === currentIndex));
+            renderDots();
+        }
+        function nextSlide() { showSlide(currentIndex + 1); }
+        function prevSlide() { showSlide(currentIndex - 1); }
+
+        function renderDots() {
+            const box = document.getElementById('dots-container');
+            if (!box) return;
+            box.innerHTML = slides.map((_, i) =>
+                `<button class="dot ${i === currentIndex ? 'active' : ''}" onclick="showSlide(${i})" title="شريحة ${i+1}"></button>`
+            ).join('');
+        }
+
+        function toggleAutoPlay() {
+            const btn = document.getElementById('autoplay-btn');
+            if (autoTimer) {
+                clearInterval(autoTimer);
+                autoTimer = null;
+                if (btn) btn.textContent = '▶ تشغيل تلقائي';
+            } else {
+                autoTimer = setInterval(nextSlide, 5500);
+                if (btn) btn.textContent = '⏸ إيقاف التلقائي';
+            }
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+            else document.exitFullscreen?.();
+        }
+
+        function openVideoModal() {
+            const m = document.getElementById('video-modal');
+            const v = document.getElementById('promo-video-el');
+            m.classList.add('open');
+            v?.play?.().catch(() => {});
+        }
+        function closeVideoModal() {
+            const m = document.getElementById('video-modal');
+            const v = document.getElementById('promo-video-el');
+            v?.pause?.();
+            m.classList.remove('open');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === ' ' || e.key === 'Enter') nextSlide();
+            if (e.key === 'ArrowRight') prevSlide();
+            if (e.key === 'Escape') closeVideoModal();
+        });
+
+        // Support headless Chrome single-slide full-bleed 1920x1080 capture (?renderSlide=N)
+        const params = new URLSearchParams(window.location.search);
+        const renderSlide = parseInt(params.get('renderSlide') || '0', 10);
+        if (renderSlide >= 1 && renderSlide <= slides.length) {
+            document.body.classList.add('render-mode');
+            showSlide(renderSlide - 1);
+        } else {
+            renderDots();
+        }
+    </script>
+</body>
+</html>
