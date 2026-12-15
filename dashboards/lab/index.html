@@ -103,7 +103,10 @@
                 <button type="button" id="lab-tab-btn-catalog" onclick="LabApp.switchTab('catalog')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">📚 دليل وأسعار التحاليل (200+)</button>
                 <button type="button" id="lab-tab-btn-finance" onclick="LabApp.switchTab('finance')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">💰 إيرادات وحسابات المعمل</button>
             </div>
-            <button type="button" onclick="LabApp.exportLabExcel()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm">📗 تصدير سجل المعمل Excel</button>
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="WarehouseEngine.openWarehouseModal('stock')" class="btn-press px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black shadow-sm">📦 مخزن المعمل</button>
+                <button type="button" onclick="LabApp.exportLabExcel()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm">📗 تصدير سجل المعمل Excel</button>
+            </div>
         </div>
 
         <!-- TAB 1: Lab Reception, Walk-In Booking & Incoming Clinic/Dental Orders -->
@@ -241,12 +244,21 @@
                                 <th class="py-2 px-3">المؤشر (Parameter)</th>
                                 <th class="py-2 px-3">النتيجة (Result)</th>
                                 <th class="py-2 px-3">الوحدة</th>
-                                <th class="py-2 px-3">المعدل الطبيعي (Reference Range)</th>
+                                <th class="py-2 px-3">المعدل الطبيعي</th>
+                                <th class="py-2 px-3">النتيجة السابقة (Delta)</th>
                                 <th class="py-2 px-3">التقييم الآلي</th>
                             </tr>
                         </thead>
                         <tbody id="lab-res-params-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
                     </table>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <label class="inline-flex items-center gap-2 font-bold cursor-pointer">
+                        <input type="checkbox" id="lab-res-outsource" class="rounded text-indigo-600">
+                        <span>🏢 تحليل محوّل لمعمل خارجي (Outsource)</span>
+                    </label>
+                    <input type="text" id="lab-res-outsource-lab" placeholder="اسم المعمل الخارجي (المختبر / البرج / ألفا...)" class="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    <input type="number" id="lab-res-outsource-cost" min="0" value="0" placeholder="تكلفة المعمل الخارجي (ج.م)" class="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold">
                 </div>
                 <div>
                     <label class="block font-bold mb-1">تعليق استشاري التحاليل الطبية (Lab Comment)</label>
@@ -318,6 +330,7 @@
     <script src="../../js/medical_catalog.js"></script>
     <script src="../../js/catalog_manager.js"></script>
     <script src="../../js/clinic_lists.js"></script>
+    <script src="../../js/warehouse_engine.js"></script>
     <script src="lab.js"></script>
 </body>
 </html>
