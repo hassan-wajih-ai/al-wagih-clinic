@@ -59,7 +59,9 @@
                     </select>
                 </div>
 
+                <button type="button" onclick="PatientEMR360.openModal(DentistApp.activePatient && DentistApp.activePatient.patient_id)" class="btn-press px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs font-bold">🧑‍⚕️ ملف المريض 360°</button>
                 <a href="../lab/index.html" class="btn-press px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold">🔬 سيستم المعمل</a>
+                <a href="../radiology/index.html" class="btn-press px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-xs font-bold">🩻 سيستم الأشعة</a>
                 <a id="dent-admin-back-btn" href="../admin/index.html" class="hidden btn-press px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">👑 مدير العيادة</a>
 
                 <button type="button" onclick="ThemeManager.toggleTheme()" class="theme-toggle-btn px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">🌙</button>
@@ -401,6 +403,7 @@
     <script src="../../js/medical_catalog.js"></script>
     <script src="../../js/catalog_manager.js"></script>
     <script src="../../js/clinic_lists.js"></script>
+    <script src="../../js/patient_emr360.js"></script>
     <script src="dentist.js"></script>
 </body>
 </html>
