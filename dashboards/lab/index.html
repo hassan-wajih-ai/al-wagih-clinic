@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سيستم المعمل والتحاليل الطبية المستقل (LIS) | نظام الوجيه الطبي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#eef2ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="../../js/i18n.js"></script>
+    <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+    <style>
+        @media print {
+            body * { visibility: hidden !important; }
+            #lab-print-area, #lab-print-area * { visibility: visible !important; }
+            #lab-print-area {
+                position: absolute !important; left: 0 !important; top: 0 !important;
+                width: 100% !important; background: #fff !important; color: #000 !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="../../index.html" class="btn-press flex items-center">
+                    <img src="../../assets/logo-mark.svg" alt="نظام الوجيه الطبي" class="w-10 h-10 rounded-2xl shadow-md shadow-indigo-500/20 object-contain">
+                </a>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-lg bg-sky-600 text-white text-[10px] font-black system-brand-name">نظام الوجيه الطبي</span>
+                        <h1 class="text-base font-black text-white live-center-name">مركز فيزيو إكسبيرت</h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-500 text-white">🔬 سيستم المعمل المستقل (LIS)</span>
+                    </div>
+                    <p class="text-xs text-slate-400 live-clinic-meta">📍 الإسكندرية، سموحة • استقبال وحجز التحاليل، سحب العينات بالباركود، إدخال وطباعة النتائج، وحسابات المعمل</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <!-- Branch Switcher -->
+                <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-sm">🏢</span>
+                    <select onchange="BranchManager.setActiveBranch(this.value, true)" class="global-branch-switcher text-xs font-bold bg-transparent border-0 focus:ring-0 text-white cursor-pointer pr-1">
+                        <option value="br_main" class="text-slate-900">🏥 الفرع الرئيسي — سموحة</option>
+                    </select>
+                </div>
+
+                <a id="lab-admin-back-btn" href="../admin/index.html" class="hidden btn-press px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">👑 مدير العيادة</a>
+                <button type="button" onclick="ThemeManager.toggleTheme()" class="theme-toggle-btn px-2.5 py-1.5 rounded-xl border border-slate-700 bg-slate-800 text-xs font-bold">🌙</button>
+                <button type="button" onclick="I18n.toggleLanguage()" class="lang-toggle-btn px-2.5 py-1.5 rounded-xl border border-slate-700 bg-slate-800 text-indigo-300 text-xs font-bold">EN</button>
+                <span id="user-display-name" class="hidden sm:inline-block text-xs font-bold bg-slate-800 text-indigo-200 px-3 py-1.5 rounded-xl border border-slate-700">مدير المعمل</span>
+                <button type="button" onclick="Auth.logout()" class="btn-press text-xs font-bold text-rose-400 hover:text-white bg-rose-950/60 hover:bg-rose-800 px-3 py-1.5 rounded-xl border border-rose-800 transition" data-i18n="logout">خروج</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 5 Live Lab KPIs -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">📋 إجمالي الطلبات</div>
+                <div id="lab-kpi-total" class="text-xl font-black font-mono text-slate-900 dark:text-white mt-1">0</div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-amber-200 dark:border-amber-900 shadow-sm">
+                <div class="text-[11px] font-bold text-amber-700 dark:text-amber-300">🩸 بانتظار السحب</div>
+                <div id="lab-kpi-pending" class="text-xl font-black font-mono text-amber-600 mt-1">0</div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-sky-200 dark:border-sky-900 shadow-sm">
+                <div class="text-[11px] font-bold text-sky-700 dark:text-sky-300">🧪 قيد التحليل</div>
+                <div id="lab-kpi-processing" class="text-xl font-black font-mono text-sky-600 mt-1">0</div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-emerald-200 dark:border-emerald-900 shadow-sm">
+                <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">✅ نتائج جاهزة</div>
+                <div id="lab-kpi-completed" class="text-xl font-black font-mono text-emerald-600 mt-1">0</div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-indigo-200 dark:border-indigo-900 shadow-sm col-span-2 sm:col-span-1">
+                <div class="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">💰 إيراد المعمل</div>
+                <div id="lab-kpi-revenue" class="text-xl font-black font-mono text-indigo-700 dark:text-indigo-300 mt-1">0 ج.م</div>
+            </div>
+        </div>
+
+        <!-- Main Navigation Tabs -->
+        <div class="bg-white dark:bg-slate-900 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="lab-tab-btn-reception" onclick="LabApp.switchTab('reception')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-indigo-600 text-white shadow-sm">📋 استقبال وحجز التحاليل</button>
+                <button type="button" id="lab-tab-btn-sampling" onclick="LabApp.switchTab('sampling')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">🩸 سحب العينات والباركود</button>
+                <button type="button" id="lab-tab-btn-results" onclick="LabApp.switchTab('results')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">🧪 إدخال وطباعة النتائج</button>
+                <button type="button" id="lab-tab-btn-catalog" onclick="LabApp.switchTab('catalog')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">📚 دليل وأسعار التحاليل (200+)</button>
+                <button type="button" id="lab-tab-btn-finance" onclick="LabApp.switchTab('finance')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">💰 إيرادات وحسابات المعمل</button>
+            </div>
+            <button type="button" onclick="LabApp.exportLabExcel()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm">📗 تصدير سجل المعمل Excel</button>
+        </div>
+
+        <!-- TAB 1: Lab Reception, Walk-In Booking & Incoming Clinic/Dental Orders -->
+        <div id="lab-tab-reception" class="space-y-5">
+            <!-- Direct Walk-In Lab Registration Card -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-indigo-200 dark:border-indigo-900 shadow-sm p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h2 class="text-sm font-black text-indigo-900 dark:text-indigo-200 flex items-center gap-2">
+                            <span>➕</span>
+                            <span>حجز وتسجيل مريض معمل جديد (تحاليل مباشرة + إيصال تحصيل)</span>
+                        </h2>
+                        <p class="text-[11px] text-slate-500">اختر التحاليل المطلوبة من الـ 200+ فحص، حدد الدفع (كاش / شركة تعاقد)، واطبع الإيصال باسم <strong class="live-center-name">مركز فيزيو إكسبيرت</strong></p>
+                    </div>
+                    <span id="lab-booking-total-pill" class="px-3 py-1 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-mono font-black text-xs">الإجمالي: 0 ج.م</span>
+                </div>
+
+                <form id="lab-new-order-form" onsubmit="LabApp.submitNewLabBooking(event)" class="space-y-3 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        <div>
+                            <label class="block font-bold mb-1">اسم المريض *</label>
+                            <input type="text" id="lab-f-name" required placeholder="اسم المريض الكامل" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">رقم الهاتف *</label>
+                            <input type="tel" id="lab-f-phone" required placeholder="010..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">السن / النوع</label>
+                            <input type="text" id="lab-f-age" placeholder="مثال: 35 سنة - ذكر" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">الطبيب المحوِّل</label>
+                            <input type="text" id="lab-f-doc" value="تحويل خارجي / مباشر" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                        </div>
+                        <div>
+                            <label class="block font-bold mb-1">جهة الدفع / التعاقد</label>
+                            <select id="lab-f-payment" onchange="LabApp.recalcBookingTotal()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                                <option value="cash">💵 نقدي (كاش)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Multi-Select Lab Tests Picker -->
+                    <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input type="text" id="lab-picker-search" oninput="LabApp.renderBookingTestsPicker()" placeholder="🔍 ابحث واختر التحاليل المطلوبة (CBC، سكر، كبد، كلى، غدة، فيتامين د...)" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold">
+                            <select id="lab-picker-cat" onchange="LabApp.renderBookingTestsPicker()" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold">
+                                <option value="all">🔬 كافة التصنيفات (200+ تحليل)</option>
+                                <option value="hematology">🩸 أمراض الدم والتجلط</option>
+                                <option value="biochemistry">🧪 الكيمياء الحيوية والوظائف</option>
+                                <option value="endocrinology">🧬 الهرمونات والغدد والفيتامينات</option>
+                                <option value="immunology">🛡️ المناعة والفيروسات</option>
+                                <option value="microbiology">🔬 المزارع والميكروبيولوجي</option>
+                                <option value="tumor_markers">🎯 دلالات الأورام</option>
+                                <option value="genetics_molecular">🧬 الجينات والوراثة المتقدمة</option>
+                            </select>
+                        </div>
+                        <div id="lab-picker-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-1"></div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div class="flex items-center gap-3 flex-wrap">
+                            <label class="font-bold">المدفوع الآن (ج.م):
+                                <input type="number" id="lab-f-paid" value="0" min="0" class="w-28 px-2.5 py-1.5 mr-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-black text-emerald-700">
+                            </label>
+                            <span id="lab-f-discount-info" class="text-[11px] font-bold text-purple-600"></span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="LabApp.clearBookingSelection()" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold">مسح التحديد</button>
+                            <button type="submit" class="btn-press px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-md">✅ تسجيل الحالة وطباعة الإيصال</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Live Orders Table (Direct Lab + Incoming from Clinic Doctors & Dentists) -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-black text-sm text-slate-900 dark:text-white">📋 كافة طلبات وحالات المعمل (حجز مباشر + تحويلات العيادات وطبيب الأسنان)</h3>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="lab-orders-search" oninput="LabApp.renderOrdersTable()" placeholder="🔍 بحث بالمريض أو الباركود أو التحليل..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+                        <select id="lab-orders-status-filter" onchange="LabApp.renderOrdersTable()" class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                            <option value="all">كل الحالات</option>
+                            <option value="pending_sampling">🩸 بانتظار السحب</option>
+                            <option value="sampled">🧪 تم السحب (قيد التحليل)</option>
+                            <option value="completed">✅ نتيجة معتمدة</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                            <tr>
+                                <th class="py-2.5 px-3">الباركود / المصدر</th>
+                                <th class="py-2.5 px-3">المريض والطبيب</th>
+                                <th class="py-2.5 px-3">التحليل والأنبوبة</th>
+                                <th class="py-2.5 px-3">القيمة / المدفوع</th>
+                                <th class="py-2.5 px-3">الحالة</th>
+                                <th class="py-2.5 px-3 text-center">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lab-orders-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Sample Collection & Tube Barcodes -->
+        <div id="lab-tab-sampling" class="hidden bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <h3 class="font-black text-sm text-slate-900 dark:text-white">🩸 محطة سحب العينات وطباعة باركود الأنابيب (Sample Collection Hub)</h3>
+            <div id="lab-sampling-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- TAB 3: Result Entry & Official A4 Print -->
+        <div id="lab-tab-results" class="hidden space-y-4">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+                <h3 class="font-black text-sm text-slate-900 dark:text-white">🧪 إدخال ومراجعة واعتماد نتائج التحاليل (بالقيم المرجعية التلقائية)</h3>
+                <div id="lab-results-queue" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+            </div>
+
+            <!-- Active Result Entry Editor -->
+            <div id="lab-result-editor-card" class="hidden bg-white dark:bg-slate-900 rounded-3xl border-2 border-indigo-400 shadow-lg p-5 space-y-4 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                    <div>
+                        <h4 id="lab-res-editor-title" class="text-sm font-black text-indigo-900 dark:text-indigo-200">إدخال النتيجة</h4>
+                        <p id="lab-res-editor-sub" class="text-[11px] text-slate-500"></p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('lab-result-editor-card').classList.add('hidden')" class="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">✕ إغلاق</button>
+                </div>
+                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200">
+                            <tr>
+                                <th class="py-2 px-3">المؤشر (Parameter)</th>
+                                <th class="py-2 px-3">النتيجة (Result)</th>
+                                <th class="py-2 px-3">الوحدة</th>
+                                <th class="py-2 px-3">المعدل الطبيعي (Reference Range)</th>
+                                <th class="py-2 px-3">التقييم الآلي</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lab-res-params-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                    </table>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">تعليق استشاري التحاليل الطبية (Lab Comment)</label>
+                    <textarea id="lab-res-comment" rows="2" placeholder="تعليق طبي أو توصية إعادة التحليل..." class="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></textarea>
+                </div>
+                <div class="flex flex-wrap justify-end gap-2">
+                    <button type="button" onclick="LabApp.saveLabResult(false)" class="btn-press px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">✅ اعتماد وحفظ النتيجة</button>
+                    <button type="button" onclick="LabApp.saveLabResult(true)" class="btn-press px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black shadow-md">🖨️ اعتماد وطباعة تقرير النتيجة (فيزيو إكسبيرت)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: Full Lab Catalog (200+ Tests) -->
+        <div id="lab-tab-catalog" class="hidden bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-black text-sm text-slate-900 dark:text-white">📚 دليل وأسعار التحاليل المعملية الشامل</h3>
+                <input type="text" id="lab-cat-search" oninput="LabApp.renderCatalogTable()" placeholder="🔍 بحث في 200+ تحليل..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 w-64">
+            </div>
+            <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 max-h-[520px]">
+                <table class="w-full text-right text-xs">
+                    <thead class="bg-slate-100 dark:bg-slate-800 sticky top-0">
+                        <tr>
+                            <th class="py-2.5 px-3">الكود</th>
+                            <th class="py-2.5 px-3">اسم التحليل (عربي / إنجليزي)</th>
+                            <th class="py-2.5 px-3">الأنبوبة والصيام</th>
+                            <th class="py-2.5 px-3">مدة النتيجة</th>
+                            <th class="py-2.5 px-3">السعر</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lab-catalog-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 5: Lab Financials -->
+        <div id="lab-tab-finance" class="hidden bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-black text-sm text-slate-900 dark:text-white">💰 الملخص المالي وحسابات المعمل اليومية (معزول للفرع النشط)</h3>
+                <button type="button" onclick="LabApp.printLabDailyFinanceReport()" class="btn-press px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black">🖨️ طباعة تقرير إيرادات المعمل</button>
+            </div>
+            <div id="lab-finance-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center"></div>
+            <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                <table class="w-full text-right text-xs">
+                    <thead class="bg-slate-100 dark:bg-slate-800">
+                        <tr>
+                            <th class="py-2.5 px-3">التاريخ</th>
+                            <th class="py-2.5 px-3">عدد التحاليل</th>
+                            <th class="py-2.5 px-3">إجمالي القيمة</th>
+                            <th class="py-2.5 px-3">المحصل النقدي</th>
+                            <th class="py-2.5 px-3">متبقي / شركات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lab-finance-daily-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Print Container -->
+    <div id="lab-print-area"></div>
+
+    <!-- Scripts -->
+    <script src="../../js/config.js"></script>
+    <script src="../../js/utils.js"></script>
+    <script src="../../js/auth.js"></script>
+    <script src="../../js/branch_manager.js"></script>
+    <script src="../../js/center_branding.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
+    <script src="../../js/medical_catalog.js"></script>
+    <script src="../../js/catalog_manager.js"></script>
+    <script src="../../js/clinic_lists.js"></script>
+    <script src="lab.js"></script>
+</body>
+</html>
