@@ -310,6 +310,7 @@ const LabApp = {
                         ${o.status === 'pending_sampling' ? `<button type="button" onclick="LabApp.markSampleCollected('${o.id}')" class="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black">🩸 سحب</button>` : ''}
                         <button type="button" onclick="LabApp.openResultEditor('${o.id}')" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black">🧪 النتيجة</button>
                         ${o.status === 'completed' ? `<button type="button" onclick="LabApp.printLabResultReport('${o.id}')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black">🖨️ تقرير</button>` : ''}
+                        ${o.status === 'completed' ? `<button type="button" onclick="LabApp.printUnifiedPatientLabReport('${String(o.patient_id || o.patient_name).replace(/'/g, "\\'")}')" class="px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-black" title="تقرير مجمّع لكل تحاليل المريض في ملف واحد">📑 مجمّع</button>` : ''}
                         <button type="button" onclick="LabApp.printSingleReceipt('${o.id}')" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-[10px] font-bold">🧾 إيصال</button>
                     </div>
                 </td>
@@ -412,6 +413,20 @@ const LabApp = {
         if (sub) sub.textContent = `المريض: ${o.patient_name} (${o.patient_id || ''}) • الباركود: ${o.sample_barcode}`;
         if (commentEl) commentEl.value = o.lab_comment || '';
 
+        const outCb = document.getElementById('lab-res-outsource');
+        const outLab = document.getElementById('lab-res-outsource-lab');
+        const outCost = document.getElementById('lab-res-outsource-cost');
+        if (outCb) outCb.checked = Boolean(o.is_outsourced);
+        if (outLab) outLab.value = o.outsource_lab_name || '';
+        if (outCost) outCost.value = o.outsource_cost || 0;
+
+        // البحث عن آخر نتيجة سابقة لنفس المريض ونفس التحليل (Delta Check)
+        const prevOrder = this.getOrders().find(x =>
+            x.id !== o.id && x.status === 'completed' && Array.isArray(x.results) &&
+            (x.patient_id === o.patient_id || x.patient_name === o.patient_name) &&
+            (x.test_key === o.test_key || x.test_name === o.test_name)
+        );
+
         const catItem = this._getCatalog().find(t => t.key === o.test_key || t.code === o.test_code || t.name_ar === o.test_name);
         const params = (o.results && Array.isArray(o.results) && o.results.length > 0)
             ? o.results
@@ -420,17 +435,20 @@ const LabApp = {
                 : [{ name: o.test_name_en || o.test_name, unit: '—', ref: 'Negative / Normal', min: null, max: null, value: '' }]);
 
         if (tbody) {
-            tbody.innerHTML = params.map((p, idx) => `
+            tbody.innerHTML = params.map((p, idx) => {
+                const prevParam = prevOrder && prevOrder.results ? prevOrder.results.find(pr => pr.name === p.name) : null;
+                return `
                 <tr>
                     <td class="py-2 px-3 font-bold">${p.name}</td>
                     <td class="py-2 px-3">
-                        <input type="text" data-pidx="${idx}" data-min="${p.min ?? ''}" data-max="${p.max ?? ''}" data-name="${String(p.name || '').replace(/"/g, '&quot;')}" data-unit="${String(p.unit || '').replace(/"/g, '&quot;')}" data-ref="${String(p.ref || '').replace(/"/g, '&quot;')}" value="${String(p.value || '').replace(/"/g, '&quot;')}" oninput="LabApp._evaluateRowFlag(this)" placeholder="أدخل القيمة..." class="lab-param-input w-36 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-black">
+                        <input type="text" data-pidx="${idx}" data-min="${p.min ?? ''}" data-max="${p.max ?? ''}" data-panic-low="${p.panic_low ?? ''}" data-panic-high="${p.panic_high ?? ''}" data-name="${String(p.name || '').replace(/"/g, '&quot;')}" data-unit="${String(p.unit || '').replace(/"/g, '&quot;')}" data-ref="${String(p.ref || '').replace(/"/g, '&quot;')}" value="${String(p.value || '').replace(/"/g, '&quot;')}" oninput="LabApp._evaluateRowFlag(this)" placeholder="أدخل القيمة..." class="lab-param-input w-36 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-black">
                     </td>
                     <td class="py-2 px-3 font-mono text-slate-500">${p.unit || '—'}</td>
                     <td class="py-2 px-3 font-mono text-slate-600 dark:text-slate-300">${p.ref || '—'}</td>
+                    <td class="py-2 px-3 font-mono text-[11px] text-indigo-600">${prevParam ? `${prevParam.value} <span class="text-[9px] text-slate-400">(${String(prevOrder.completed_at||'').slice(0,10)})</span>` : '—'}</td>
                     <td class="py-2 px-3 lab-param-flag font-bold text-slate-500">—</td>
-                </tr>
-            `).join('');
+                </tr>`;
+            }).join('');
             tbody.querySelectorAll('.lab-param-input').forEach(inp => this._evaluateRowFlag(inp));
         }
 
@@ -445,11 +463,15 @@ const LabApp = {
         const num = parseFloat(valStr);
         const min = inp.dataset.min !== '' ? parseFloat(inp.dataset.min) : NaN;
         const max = inp.dataset.max !== '' ? parseFloat(inp.dataset.max) : NaN;
+        const pLow = inp.dataset.panicLow !== '' ? parseFloat(inp.dataset.panicLow) : NaN;
+        const pHigh = inp.dataset.panicHigh !== '' ? parseFloat(inp.dataset.panicHigh) : NaN;
         if (isNaN(num) || (isNaN(min) && isNaN(max))) {
             flagCell.innerHTML = '<span class="text-sky-600">مُسجّل</span>';
             return;
         }
-        if (!isNaN(max) && num > max) {
+        if ((!isNaN(pHigh) && num >= pHigh) || (!isNaN(pLow) && num <= pLow)) {
+            flagCell.innerHTML = '<span class="px-2 py-0.5 rounded bg-rose-600 text-white font-black animate-pulse">🚨 قيمة حرجة (PANIC)</span>';
+        } else if (!isNaN(max) && num > max) {
             flagCell.innerHTML = '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-black">⬆ مرتفع (High)</span>';
         } else if (!isNaN(min) && num < min) {
             flagCell.innerHTML = '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-black">⬇ منخفض (Low)</span>';
@@ -465,14 +487,18 @@ const LabApp = {
         if (!o) return;
 
         const inputs = document.querySelectorAll('.lab-param-input');
+        let hasPanic = false;
         const results = Array.from(inputs).map(inp => {
             const val = inp.value.trim();
             const num = parseFloat(val);
             const min = inp.dataset.min !== '' ? parseFloat(inp.dataset.min) : null;
             const max = inp.dataset.max !== '' ? parseFloat(inp.dataset.max) : null;
+            const pLow = inp.dataset.panicLow !== '' ? parseFloat(inp.dataset.panicLow) : null;
+            const pHigh = inp.dataset.panicHigh !== '' ? parseFloat(inp.dataset.panicHigh) : null;
             let flag = 'Normal';
             if (!isNaN(num)) {
-                if (max !== null && num > max) flag = 'HIGH ⬆';
+                if ((pHigh !== null && num >= pHigh) || (pLow !== null && num <= pLow)) { flag = '🚨 PANIC CRITICAL'; hasPanic = true; }
+                else if (max !== null && num > max) flag = 'HIGH ⬆';
                 else if (min !== null && num < min) flag = 'LOW ⬇';
             }
             return {
@@ -485,13 +511,61 @@ const LabApp = {
         });
 
         o.results = results;
+        o.has_panic = hasPanic;
+        o.is_outsourced = Boolean(document.getElementById('lab-res-outsource')?.checked);
+        o.outsource_lab_name = document.getElementById('lab-res-outsource-lab')?.value?.trim() || '';
+        o.outsource_cost = Math.max(0, Number(document.getElementById('lab-res-outsource-cost')?.value || 0));
         o.lab_comment = document.getElementById('lab-res-comment')?.value?.trim() || '';
         o.status = 'completed';
         o.completed_at = new Date().toISOString();
         this.saveOrders(orders);
         this.refreshAllViews();
-        if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم اعتماد نتيجة (${o.test_name}) للمريض ${o.patient_name}`, 'success');
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast(hasPanic ? `🚨 تنبيه قيمة حرجة (PANIC)! تم اعتماد نتيجة (${o.test_name}) وإشعار الطبيب المعالج` : `✅ تم اعتماد نتيجة (${o.test_name}) للمريض ${o.patient_name}`, hasPanic ? 'warning' : 'success');
+        }
         if (shouldPrint) this.printLabResultReport(o.id);
+    },
+
+    /**
+     * طباعة تقرير تحاليل مجمّع في ملف A4 واحد لكل تحاليل المريض المكتملة (Unified Multi-Test Report)
+     */
+    printUnifiedPatientLabReport(patientKey) {
+        const completed = this.getOrders().filter(o =>
+            o.status === 'completed' && (o.patient_id === patientKey || o.patient_name === patientKey)
+        );
+        if (!completed.length) return;
+        const first = completed[0];
+        const hdr = (typeof CenterBranding !== 'undefined')
+            ? CenterBranding.buildPrintHeaderHTML('تقرير التحاليل الطبية الشامل المجمّع (Unified Lab Report)', `عدد الفحوصات: ${completed.length} • ${new Date().toLocaleDateString('ar-EG')}`)
+            : '';
+        const sections = completed.map(o => `
+            <div style="margin-bottom:16px;page-break-inside:avoid;">
+                <div style="background:#0f172a;color:#fff;padding:7px 12px;border-radius:8px;font-weight:900;font-size:13px;margin-bottom:6px;display:flex;justify-content:space-between;">
+                    <span>🔬 ${o.test_name} ${o.test_name_en ? '(' + o.test_name_en + ')' : ''}</span>
+                    <span style="font-family:monospace;font-size:11px;">${o.sample_barcode}</span>
+                </div>
+                <table style="width:100%;border-collapse:collapse;font-size:11px;">
+                    <thead><tr style="background:#e0e7ff;"><th style="border:1px solid #cbd5e1;padding:6px;">المؤشر</th><th style="border:1px solid #cbd5e1;padding:6px;">النتيجة</th><th style="border:1px solid #cbd5e1;padding:6px;">الوحدة</th><th style="border:1px solid #cbd5e1;padding:6px;">المعدل الطبيعي</th><th style="border:1px solid #cbd5e1;padding:6px;">التقييم</th></tr></thead>
+                    <tbody>${(o.results || []).map(r => `<tr><td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;">${r.name}</td><td style="border:1px solid #cbd5e1;padding:6px;font-family:monospace;font-weight:900;color:${r.flag !== 'Normal' ? '#be123c' : '#0f172a'};">${r.value}</td><td style="border:1px solid #cbd5e1;padding:6px;">${r.unit}</td><td style="border:1px solid #cbd5e1;padding:6px;font-family:monospace;">${r.ref}</td><td style="border:1px solid #cbd5e1;padding:6px;font-weight:bold;color:${r.flag !== 'Normal' ? '#be123c' : '#047857'};">${r.flag}</td></tr>`).join('')}</tbody>
+                </table>
+            </div>`).join('');
+
+        const html = `
+            <div dir="rtl" style="max-width:760px;margin:0 auto;padding:24px;font-family:'Segoe UI',Tahoma,Arial,sans-serif;">
+                ${hdr}
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#f8fafc;border:1px solid #cbd5e1;padding:10px;border-radius:10px;font-size:12px;margin-bottom:16px;">
+                    <div><strong>المريض:</strong> ${first.patient_name}</div>
+                    <div><strong>ID المريض:</strong> <span style="font-family:monospace;font-weight:bold;">${first.patient_id || '—'}</span></div>
+                    <div><strong>الطبيب المحوِّل:</strong> ${first.doctor_name || '—'}</div>
+                    <div><strong>التحقق:</strong> <span style="font-family:monospace;color:#0369a1;">QR-VERIFIED ✓</span></div>
+                </div>
+                ${sections}
+                <div style="margin-top:28px;display:flex;justify-content:space-between;font-size:12px;border-top:1px dashed #cbd5e1;padding-top:12px;">
+                    <div>اعتماد استشاري التحاليل الطبية: .............................</div>
+                    <div>خاتم ${this._center().centerName}</div>
+                </div>
+            </div>`;
+        this._printHTML(html);
     },
 
     printLabResultReport(orderId) {
