@@ -45,8 +45,11 @@
                 <img src="assets/logo-mark.svg" alt="شعار نظام الوجيه الطبي"
                     class="w-11 h-11 rounded-2xl shadow-md shadow-sky-500/20 object-contain hover:scale-105 transition-transform duration-300">
                 <div>
-                    <h1 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight live-clinic-name">مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي</h1>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 live-clinic-meta">📍 الإسكندرية، سموحة • 📞 01000402463 - 034299727 • نظام الوجيه الطبي</p>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-tight system-brand-name">نظام الوجيه الطبي</h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 live-center-name">مركز فيزيو إكسبيرت</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 live-clinic-meta">📍 الإسكندرية، سموحة • 📞 01000402463 - 034299727 • العيادات • الأسنان • المعمل • الحسابات</p>
                 </div>
             </div>
 
@@ -196,19 +199,48 @@
                                 class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-teal-300 shrink-0">reception@alwagih.com</span>
                         </button>
 
-                        <!-- User 3: Doctor -->
+                        <!-- User 3: Clinic Doctor -->
                         <button type="button" onclick="Auth.quickLogin('doctor')"
                             class="btn-press w-full text-start p-3 bg-slate-800/90 hover:bg-purple-600/90 text-white rounded-2xl border border-slate-700 hover:border-purple-400 transition flex items-start justify-between gap-2 shadow-sm group">
                             <div class="space-y-0.5">
                                 <div class="font-black text-xs flex items-center gap-1.5">
                                     <span>🩺</span>
-                                    <span data-i18n="user_doc_title">3. الطبيب</span>
+                                    <span data-i18n="user_doc_title">3. طبيب العيادات</span>
                                 </div>
-                                <div data-i18n="user_doc_desc" class="text-[10px] text-slate-300 group-hover:text-purple-100">عرض الحجوزات • كتابة
-                                    وطباعة العلاج والتحاليل والأشعة • كتابة وطباعة التقارير الطبية</div>
+                                <div data-i18n="user_doc_desc" class="text-[10px] text-slate-300 group-hover:text-purple-100">طلب أشعة • طلب تحاليل • طلب علاج (روشتة) باختيارات متاحة لكل فحص • تقارير طبية</div>
                             </div>
                             <span
                                 class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-purple-300 shrink-0">doctor@alwagih.com</span>
+                        </button>
+
+                        <!-- Standalone Portal 4: Dentist System (سيستم طبيب الأسنان المستقل) -->
+                        <button type="button" onclick="Auth.quickLogin('dentist')"
+                            class="btn-press w-full text-start p-3 bg-cyan-900/50 hover:bg-cyan-600/90 text-white rounded-2xl border border-cyan-500/50 hover:border-cyan-300 transition flex items-start justify-between gap-2 shadow-sm group">
+                            <div class="space-y-0.5">
+                                <div class="font-black text-xs flex items-center gap-1.5 flex-wrap">
+                                    <span>🦷</span>
+                                    <span>4. طبيب الأسنان (سيستم مستقل)</span>
+                                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-cyan-500/30 text-cyan-200 border border-cyan-400/40">⚡ دخول مباشر</span>
+                                </div>
+                                <div class="text-[10px] text-slate-300 group-hover:text-cyan-100">مخطط أسنان 32 سن • طلب أشعة أسنان • طلب علاج وروشتة • طلب معمل وتحاليل</div>
+                            </div>
+                            <span
+                                class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-cyan-300 shrink-0">dentist@alwagih.com</span>
+                        </button>
+
+                        <!-- Standalone Portal 5: Laboratory System (أيقونة سيستم المعمل الكامل المستقل) -->
+                        <button type="button" onclick="Auth.quickLogin('lab')"
+                            class="btn-press w-full text-start p-3 bg-indigo-900/50 hover:bg-indigo-600/90 text-white rounded-2xl border border-indigo-500/50 hover:border-indigo-300 transition flex items-start justify-between gap-2 shadow-sm group">
+                            <div class="space-y-0.5">
+                                <div class="font-black text-xs flex items-center gap-1.5 flex-wrap">
+                                    <span>🔬</span>
+                                    <span>5. سيستم المعمل والتحاليل (مستقل كامل)</span>
+                                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-indigo-500/30 text-indigo-200 border border-indigo-400/40">⚡ دخول مباشر</span>
+                                </div>
+                                <div class="text-[10px] text-slate-300 group-hover:text-indigo-100">استقبال وحجز تحاليل • سحب عينات بالباركود • إدخال وطباعة نتائج • حسابات المعمل</div>
+                            </div>
+                            <span
+                                class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-indigo-300 shrink-0">lab@alwagih.com</span>
                         </button>
                     </div>
 
@@ -282,6 +314,14 @@
                                 واتساب فوري</a>
                         </p>
                         <div class="text-center pt-1 flex flex-wrap items-center justify-center gap-2">
+                            <button type="button" onclick="Auth.quickLogin('dentist')"
+                                class="btn-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 hover:bg-cyan-100 text-cyan-800 dark:text-cyan-300 text-xs font-black transition border border-cyan-300 dark:border-cyan-800 shadow-sm">
+                                <span>🦷</span> <span>بوابة طبيب الأسنان المستقلة</span>
+                            </button>
+                            <button type="button" onclick="Auth.quickLogin('lab')"
+                                class="btn-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-300 text-xs font-black transition border border-indigo-300 dark:border-indigo-800 shadow-sm">
+                                <span>🔬</span> <span>سيستم المعمل والتحاليل المستقل (LIS)</span>
+                            </button>
                             <a href="dashboards/queue/index.html" target="_blank"
                                 class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 text-sky-700 dark:text-sky-300 text-xs font-bold transition border border-sky-200 dark:border-sky-800 shadow-sm">
                                 <span>📺</span> <span data-i18n="tv_queue_btn">شاشة صالة الانتظار والنداء الذكي (TV Queue)</span>
@@ -308,6 +348,8 @@
     <script src="js/config.js"></script>
     <script src="js/utils.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/branch_manager.js"></script>
+    <script src="js/center_branding.js"></script>
     <script src="js/sheets_sync.js"></script>
     <script src="js/enterprise_systems.js"></script>
     <script src="js/floating_chatbot.js"></script>
