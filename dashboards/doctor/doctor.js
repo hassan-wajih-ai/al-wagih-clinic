@@ -313,18 +313,28 @@ const DoctorApp = {
         const select = document.getElementById('doc-lab-test-select');
         if (!select) return;
 
-        const allTests = (window.MedicalCatalog && MedicalCatalog.labTests) ? MedicalCatalog.labTests : [];
+        const allTests = (typeof CatalogManager !== 'undefined' && CatalogManager.getLabTests)
+            ? CatalogManager.getLabTests()
+            : ((window.MedicalCatalog && MedicalCatalog.labTests) ? MedicalCatalog.labTests : []);
         const cat = selectedCat || (document.getElementById('doc-lab-cat-select')?.value || 'all');
-        const list = allTests.filter(t => cat === 'all' || t.category === cat);
+        const q = (document.getElementById('doc-lab-search')?.value || '').toLowerCase().trim();
+        let list = allTests.filter(t => cat === 'all' || t.category === cat);
+        if (q) {
+            list = list.filter(t =>
+                String(t.name_ar || t.name || '').toLowerCase().includes(q) ||
+                String(t.name_en || '').toLowerCase().includes(q) ||
+                String(t.code || '').toLowerCase().includes(q)
+            );
+        }
 
         if (list.length === 0) {
-            select.innerHTML = '<option value="">لا توجد فحوصات في هذا التصنيف</option>';
+            select.innerHTML = '<option value="">لا توجد فحوصات مطابقة للبحث المحدد</option>';
             return;
         }
 
         select.innerHTML = list.map(t => `
-            <option value="${t.key || t.id}" data-tube="${t.tube_name_ar}" data-cost="${t.cost}" data-fasting="${t.fasting_hours || 0}" data-prep="${t.prep_notes_ar || ''}">
-                ${t.name_ar} - ${t.name_en} (${Utils.formatCurrency(t.cost)})
+            <option value="${t.key || t.id}" data-tube="${t.tube_name_ar || t.tube || 'أنبوبة معملية'}" data-cost="${t.cost || 150}" data-fasting="${t.fasting_hours || 0}" data-prep="${t.prep_notes_ar || t.prep || ''}">
+                ${t.name_ar || t.name} ${t.name_en ? '- ' + t.name_en : ''}
             </option>
         `).join('');
 
@@ -433,10 +443,11 @@ const DoctorApp = {
         };
 
         try {
-            const stored = localStorage.getItem('alwagih_lab_orders');
+            const labKey = this._k('alwagih_lab_orders');
+            const stored = localStorage.getItem(labKey);
             let list = stored ? JSON.parse(stored) : [];
             list.unshift(newLabOrder);
-            localStorage.setItem('alwagih_lab_orders', JSON.stringify(list));
+            localStorage.setItem(labKey, JSON.stringify(list));
         } catch(e) {}
 
         Utils.showToast(`تم تسجيل طلب التحليل (${newLabOrder.test_name}) بنجاح 🧪`, 'success');
@@ -450,9 +461,12 @@ const DoctorApp = {
         const select = document.getElementById('doc-rad-exam-select');
         if (!select) return;
 
-        const allExams = (window.MedicalCatalog && MedicalCatalog.radiologyExams) ? MedicalCatalog.radiologyExams : [];
+        const allExams = (typeof CatalogManager !== 'undefined' && CatalogManager.getRadExams)
+            ? CatalogManager.getRadExams()
+            : ((window.MedicalCatalog && MedicalCatalog.radiologyExams) ? MedicalCatalog.radiologyExams : []);
         const mod = selectedMod || (document.getElementById('doc-rad-mod-select')?.value || 'all');
         const contrastFilter = this.currentRadContrastFilter || 'all';
+        const q = (document.getElementById('doc-rad-search')?.value || '').toLowerCase().trim();
 
         let list = allExams;
         if (mod !== 'all') {
@@ -462,6 +476,13 @@ const DoctorApp = {
             list = list.filter(e => e.contrast === true);
         } else if (contrastFilter === 'plain') {
             list = list.filter(e => e.contrast === false);
+        }
+        if (q) {
+            list = list.filter(e =>
+                String(e.name_ar || e.name || '').toLowerCase().includes(q) ||
+                String(e.name_en || '').toLowerCase().includes(q) ||
+                String(e.modality || '').toLowerCase().includes(q)
+            );
         }
 
         if (list.length === 0) {
@@ -857,7 +878,20 @@ const DoctorApp = {
     populateDrugSelect() {
         const select = document.getElementById('doc-drug-select');
         if (!select) return;
-        const drugs = this.getPharmacyDrugs();
+        const q = (document.getElementById('doc-drug-search')?.value || '').toLowerCase().trim();
+        const catFilter = document.getElementById('doc-drug-cat-filter')?.value || 'all';
+        let drugs = this.getPharmacyDrugs();
+
+        if (catFilter !== 'all') {
+            drugs = drugs.filter(d => String(d.category_ar || '').includes(catFilter));
+        }
+        if (q) {
+            drugs = drugs.filter(d =>
+                String(d.name || '').toLowerCase().includes(q) ||
+                String(d.generic || '').toLowerCase().includes(q) ||
+                String(d.category_ar || '').toLowerCase().includes(q)
+            );
+        }
 
         // تجميع الأصناف حسب المجموعة العلاجية لتسهيل اختيار الطبيب
         const categories = {};
@@ -867,7 +901,7 @@ const DoctorApp = {
             categories[cat].push(d);
         });
 
-        let html = '<option value="">-- اختر صنفاً من صيدلية العيادة (124+ دواء) --</option>';
+        let html = `<option value="">-- اختر دواء من الاختيارات المتاحة (${drugs.length} صنف) --</option>`;
         for (const [catName, list] of Object.entries(categories)) {
             html += `<optgroup label="💊 ${catName}">`;
             list.forEach(d => {
@@ -1547,15 +1581,18 @@ const DoctorApp = {
 
         const items = this.currentPrescriptionItems || [];
 
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', centerNameEn: 'Physio Expert Center', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+        const centerPrintName = centerInfo.centerName || 'مركز فيزيو إكسبيرت';
+
         if (format === 'thermal') {
             // نمط إيصال حراري فوري 80mm
             return `
             <div class="max-w-[360px] mx-auto p-4 bg-white text-slate-900 font-mono text-xs rounded-xl shadow border border-slate-200">
                 <div class="text-center pb-2 border-b-2 border-dashed border-slate-300 space-y-1">
-                    <img src="../../assets/logo-mark.svg" alt="شعار الوجيه" class="w-10 h-10 mx-auto object-contain">
-                    <div class="text-base font-black tracking-wider">مركز فيزيو إكسبيرت / الوجيه الطبي</div>
+                    <img src="../../assets/logo-mark.svg" alt="شعار المركز" class="w-10 h-10 mx-auto object-contain">
+                    <div class="text-base font-black tracking-wider">${centerPrintName}</div>
                     <div class="text-[11px] font-bold text-purple-800">ID المريض: ${this.getActivePatientId(apt)}</div>
-                    <div class="text-[11px] font-bold text-slate-600">${clinicName}</div>
+                    <div class="text-[11px] font-bold text-slate-600">${centerInfo.address} • ${centerInfo.phone}</div>
                     <div class="text-[10px] text-slate-500">${docName} — ترخيص مزاولة: 94812</div>
                     <div class="text-[9px] text-slate-400">رقم الروشتة: ${rxNumber}</div>
                 </div>
@@ -1598,14 +1635,14 @@ const DoctorApp = {
             <!-- ترويسة الروشتة الرسمية -->
             <div class="flex items-center justify-between pb-4 border-b-2 border-purple-600">
                 <div class="text-right space-y-1">
-                    <h2 class="text-lg font-black text-purple-900">مجمع عيادات الوجيه الطبي التخصصي</h2>
-                    <h3 class="text-xs font-bold text-slate-700">${clinicName}</h3>
-                    <p class="text-[11px] text-slate-500 font-medium">${docName} — استشاري التخصص</p>
-                    <p class="text-[10px] text-slate-400 font-mono">ترخيص وزارة الصحة: 94812/2026</p>
+                    <h2 class="text-lg font-black text-purple-900">${centerPrintName}</h2>
+                    <h3 class="text-xs font-bold text-slate-700">${centerInfo.centerFullName || centerPrintName}</h3>
+                    <p class="text-[11px] text-slate-500 font-medium">${docName} • 📍 ${centerInfo.address}</p>
+                    <p class="text-[10px] text-slate-400 font-mono">📞 ${centerInfo.phone} • نظام الوجيه الطبي</p>
                 </div>
                 <div class="text-center">
-                    <img src="../../assets/logo-mark.svg" alt="شعار الوجيه" class="w-14 h-14 rounded-2xl object-contain mx-auto shadow-sm">
-                    <span class="text-[9px] text-purple-700 font-black block mt-1">AL WAGIH CLINIC</span>
+                    <img src="../../assets/logo-mark.svg" alt="شعار المركز" class="w-14 h-14 rounded-2xl object-contain mx-auto shadow-sm">
+                    <span class="text-[9px] text-purple-700 font-black block mt-1">${centerInfo.centerNameEn || 'PHYSIO EXPERT'}</span>
                 </div>
                 <div class="text-left space-y-1 font-mono text-xs">
                     <div class="font-bold text-slate-800">التاريخ: ${dateStr}</div>
@@ -1941,8 +1978,9 @@ const DoctorApp = {
     },
 
     printLabRequisitionSlip() {
-        const stored = localStorage.getItem('alwagih_lab_orders');
+        const stored = localStorage.getItem(this._k('alwagih_lab_orders'));
         const list = stored ? JSON.parse(stored) : [];
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const patientName = this.activeAppointment ? (this.activeAppointment.patient ? this.activeAppointment.patient.full_name : this.activeAppointment.patient_name) : 'المريض';
         const patientOrders = list.filter(o => !patientName || o.patient_name === patientName || o.patient_name.includes(patientName.split(' ')[0]));
         const ordersToPrint = patientOrders.length > 0 ? patientOrders : list.slice(0, 5);
@@ -1951,8 +1989,8 @@ const DoctorApp = {
         <div style="max-width: 650px; margin: 0 auto; padding: 20px; font-family: system-ui, sans-serif; direction: rtl; text-align: right; background: #fff; color: #000; border: 1px solid #ddd; border-radius: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0284c7; padding-bottom: 10px; margin-bottom: 15px;">
                 <div>
-                    <h2 style="margin: 0; color: #0369a1; font-size: 16pt;">مجمع عيادات الواجح الطبي — إذن تحويل المختبر وسحب العينات</h2>
-                    <p style="margin: 3px 0 0; font-size: 9pt; color: #666;">LIS Laboratory Diagnostic Requisition & Specimen Manifest</p>
+                    <h2 style="margin: 0; color: #0369a1; font-size: 16pt;">${centerInfo.centerName} — إذن تحويل المختبر وسحب العينات</h2>
+                    <p style="margin: 3px 0 0; font-size: 9pt; color: #666;">📍 ${centerInfo.address} • 📞 ${centerInfo.phone} • نظام الوجيه الطبي</p>
                 </div>
                 <div style="text-align: left; font-size: 9pt;">
                     <div>التاريخ: ${new Date().toLocaleDateString('ar-EG')}</div>
@@ -2065,16 +2103,17 @@ const DoctorApp = {
      */
     printLabOrderDirect(order) {
         if (!order) return;
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
         const html = `
         <div dir="rtl" style="max-width: 720px; margin: 0 auto; padding: 24px; background: white; color: #0f172a; border: 2px solid #0891b2; border-radius: 16px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0891b2; padding-bottom: 14px; margin-bottom: 18px;">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <img src="../../assets/logo-mark.svg" style="width: 54px; height: 54px; border-radius: 12px;" alt="شعار الوجيه">
+                    <img src="../../assets/logo-mark.svg" style="width: 54px; height: 54px; border-radius: 12px;" alt="شعار المركز">
                     <div>
-                        <h2 style="margin: 0; font-size: 18px; color: #0e7490;">مجمع الوجيه الطبي التخصصي</h2>
+                        <h2 style="margin: 0; font-size: 19px; color: #0e7490; font-weight: 900;">${centerInfo.centerName}</h2>
                         <div style="font-size: 12px; color: #475569; font-weight: bold;">طلب فحص وتحاليل مخبرية رسمي (Lab Request)</div>
-                        <div style="font-size: 11px; color: #64748b;">الطبيب المعالج: ${order.doctor_name}</div>
+                        <div style="font-size: 11px; color: #64748b;">الطبيب المعالج: ${order.doctor_name} • 📍 ${centerInfo.address} • 📞 ${centerInfo.phone}</div>
                     </div>
                 </div>
                 <div style="text-align: left; font-size: 11px; font-family: monospace;">
@@ -2125,16 +2164,17 @@ const DoctorApp = {
      */
     printRadOrderDirect(order) {
         if (!order) return;
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
         const html = `
         <div dir="rtl" style="max-width: 720px; margin: 0 auto; padding: 24px; background: white; color: #0f172a; border: 2px solid #4f46e5; border-radius: 16px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #4f46e5; padding-bottom: 14px; margin-bottom: 18px;">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <img src="../../assets/logo-mark.svg" style="width: 54px; height: 54px; border-radius: 12px;" alt="شعار الوجيه">
+                    <img src="../../assets/logo-mark.svg" style="width: 54px; height: 54px; border-radius: 12px;" alt="شعار المركز">
                     <div>
-                        <h2 style="margin: 0; font-size: 18px; color: #3730a3;">مجمع الوجيه الطبي التخصصي</h2>
+                        <h2 style="margin: 0; font-size: 19px; color: #3730a3; font-weight: 900;">${centerInfo.centerName}</h2>
                         <div style="font-size: 12px; color: #475569; font-weight: bold;">طلب فحص أشعة تشخيصية رسمي (Radiology Request)</div>
-                        <div style="font-size: 11px; color: #64748b;">الطبيب المحوِّل: ${order.doctor_name}</div>
+                        <div style="font-size: 11px; color: #64748b;">الطبيب المحوِّل: ${order.doctor_name} • 📍 ${centerInfo.address} • 📞 ${centerInfo.phone}</div>
                     </div>
                 </div>
                 <div style="text-align: left; font-size: 11px; font-family: monospace;">
@@ -2275,7 +2315,7 @@ const DoctorApp = {
             diagnosis: (document.getElementById('med-report-diagnosis')?.value || '').trim() || (document.getElementById('diagnosis-input')?.value || '').trim(),
             recommendations: (document.getElementById('med-report-recommendations')?.value || '').trim(),
             doctor_name: this.currentDoctor ? (this.currentDoctor.full_name || 'د. طبيب العيادة المعالج') : 'د. طبيب العيادة المعالج',
-            clinic_name: this.currentDoctor && this.currentDoctor.clinics ? this.currentDoctor.clinics.name : 'مجمع الوجيه الطبي التخصصي'
+            clinic_name: (typeof CenterBranding !== 'undefined') ? CenterBranding.getPrintCenterName() : 'مركز فيزيو إكسبيرت'
         };
 
         const list = this.getSavedMedicalReports();
@@ -2297,16 +2337,17 @@ const DoctorApp = {
 
     printMedicalReport(report) {
         if (!report) return;
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const html = `
         <div dir="rtl" style="max-width: 750px; margin: 0 auto; padding: 30px; background: white; color: #0f172a; border: 2px solid #0369a1; border-radius: 18px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; line-height: 1.8;">
             <!-- Header -->
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #0369a1; padding-bottom: 16px; margin-bottom: 20px;">
                 <div style="display: flex; align-items: center; gap: 14px;">
-                    <img src="../../assets/logo-mark.svg" style="width: 62px; height: 62px; border-radius: 14px;" alt="شعار الوجيه">
+                    <img src="../../assets/logo-mark.svg" style="width: 62px; height: 62px; border-radius: 14px;" alt="شعار المركز">
                     <div>
-                        <h1 style="margin: 0; font-size: 20px; color: #0369a1; font-weight: 900;">${report.clinic_name || 'مجمع الوجيه الطبي التخصصي'}</h1>
+                        <h1 style="margin: 0; font-size: 21px; color: #0369a1; font-weight: 900;">${centerInfo.centerName}</h1>
                         <div style="font-size: 13px; color: #0f766e; font-weight: 700;">تقرير طبي رسمي معتمد — Official Medical Report</div>
-                        <div style="font-size: 11px; color: #64748b;">الإسكندرية، سموحة • هاتف: 01000402463 - 034299727</div>
+                        <div style="font-size: 11px; color: #64748b;">📍 ${centerInfo.address} • 📞 ${centerInfo.phone} • نظام الوجيه الطبي</div>
                     </div>
                 </div>
                 <div style="text-align: left; font-size: 11px; font-family: monospace; background: #f0f9ff; padding: 8px 12px; border-radius: 10px; border: 1px solid #bae6fd;">
