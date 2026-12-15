@@ -754,6 +754,18 @@ const SheetsSync = {
     },
 
     getCachedClinicInfo() {
+        if (typeof CenterBranding !== 'undefined' && typeof CenterBranding.getIdentity === 'function') {
+            const cb = CenterBranding.getIdentity();
+            return {
+                name: cb.centerName || 'مركز فيزيو إكسبيرت',
+                full_name: cb.centerFullName || cb.centerName || 'مركز فيزيو إكسبيرت',
+                name_en: cb.centerNameEn || 'Physio Expert Center',
+                address: cb.address || 'الإسكندرية، سموحة',
+                phone: cb.phone || '01000402463 - 034299727',
+                capacity: this.DEFAULT_CLINIC_INFO.capacity,
+                branchName: cb.branchName || ''
+            };
+        }
         const b = this.getActiveBranch();
         if (b && !b.isMain) {
             return {
@@ -777,6 +789,10 @@ const SheetsSync = {
     },
 
     applyClinicBrandingToDOM(info) {
+        if (typeof CenterBranding !== 'undefined' && typeof CenterBranding.applyToDOM === 'function') {
+            CenterBranding.applyToDOM();
+            return;
+        }
         if (typeof document === 'undefined') return;
         const data = info || this.getCachedClinicInfo();
         if (!data) return;
