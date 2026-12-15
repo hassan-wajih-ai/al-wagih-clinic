@@ -588,10 +588,11 @@ const DoctorApp = {
         };
 
         try {
-            const stored = localStorage.getItem('alwagih_rad_orders');
+            const radKey = this._k('alwagih_rad_orders');
+            const stored = localStorage.getItem(radKey);
             let list = stored ? JSON.parse(stored) : [];
             list.unshift(newRadOrder);
-            localStorage.setItem('alwagih_rad_orders', JSON.stringify(list));
+            localStorage.setItem(radKey, JSON.stringify(list));
         } catch(e) {}
 
         Utils.showToast(`تم تسجيل طلب الأشعة (${newRadOrder.exam_name}) وتوثيقه بالروشتة 🩻`, 'success');
