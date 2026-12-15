@@ -208,7 +208,7 @@ const EnterpriseSystems = {
             period: "أكتوبر 2026",
             revenues: [
                 { category: "كشوفات واستشارات العيادات", amount: 185000, percentage: 41.5 },
-                { category: "إجراءات العيادات وجراحة اليوم الواحد", amount: 112000, percentage: 25.1 },
+                { category: "إجراءات العيادات التخصصية والأسنان", amount: 112000, percentage: 25.1 },
                 { category: "عمولات وتحويلات المعمل الداخلي", amount: 68500, percentage: 15.4 },
                 { category: "عمولات وحالات الأشعة الرقمية", amount: 49000, percentage: 11.0 },
                 { category: "مبيعات صيدلية المجمع (OTC & Rx)", amount: 31500, percentage: 7.0 }
@@ -290,7 +290,7 @@ const EnterpriseSystems = {
             quarter2: {
                 conservative: { revenue: 1220000, collections: 1080000, expenses: 840000, netCash: 240000, desc: "نمو متواضع ومراقبة صارمة للمصروفات الرأسمالية" },
                 expected: { revenue: 1450000, collections: 1360000, expenses: 890000, netCash: 470000, desc: "تجديد العقود الكبرى بنسب تحمل مخفضة للمرضى" },
-                optimistic: { revenue: 1720000, collections: 1650000, expenses: 960000, netCash: 690000, desc: "تشغيل فرع جديد وتقديم خدمات جراحة اليوم الواحد" }
+                optimistic: { revenue: 1720000, collections: 1650000, expenses: 960000, netCash: 690000, desc: "تشغيل فرع جديد وتوسيع خدمات العيادات والمعمل والأسنان" }
             }
         },
 
