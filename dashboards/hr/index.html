@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوابة الموارد البشرية والرواتب (HR) | نظام الوجيه الطبي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="../../js/i18n.js"></script>
+    <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="../../index.html" class="btn-press"><img src="../../assets/logo-mark.svg" alt="الوجيه" class="w-10 h-10 rounded-2xl shadow-md"></a>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-lg bg-sky-600 text-white text-[10px] font-black system-brand-name">نظام الوجيه الطبي</span>
+                        <h1 class="text-base font-black text-slate-900 dark:text-white">منظومة الموارد البشرية وشؤون العاملين والرواتب (HR)</h1>
+                        <span id="hr-user-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-800">👥 الموارد البشرية</span>
+                    </div>
+                    <p class="text-xs text-slate-500">ملفات الأطباء والتمريض والإداريين • الحضور بالبصمة والإجازات • السلف والجزاءات • مسير الرواتب ونسب الأطباء</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-sm">🏢</span>
+                    <select onchange="BranchManager.setActiveBranch(this.value, true)" class="global-branch-switcher text-xs font-bold bg-transparent border-0 focus:ring-0 cursor-pointer">
+                        <option value="br_main">🏥 الفرع الرئيسي</option>
+                    </select>
+                </div>
+                <button type="button" onclick="Auth.openDepartmentTasksModal()" class="btn-press px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black">📋 مهام قسم الـ HR</button>
+                <button type="button" onclick="Auth.openCreateStaffUsersModal()" class="btn-press px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">👥 إضافة يوزرات لموظفي الـ HR</button>
+                <button type="button" onclick="ThemeManager.toggleTheme()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">🌙</button>
+                <button type="button" onclick="Auth.logout()" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white border border-rose-200 text-xs font-bold transition">خروج</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <!-- HR KPIs -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">👥 إجمالي العاملين بالفرع</div>
+                <div id="hr-kpi-staff" class="text-2xl font-black text-sky-600 font-mono mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">🩺 الأطباء والتمريض والفنيون</div>
+                <div id="hr-kpi-clinical" class="text-2xl font-black text-teal-600 font-mono mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">⏱️ حركات البصمة المسجلة</div>
+                <div id="hr-kpi-att" class="text-2xl font-black text-indigo-600 font-mono mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">💵 صافي مسير رواتب الشهر</div>
+                <div id="hr-kpi-payroll" class="text-2xl font-black text-emerald-600 font-mono mt-1">0 ج.م</div>
+            </div>
+        </div>
+
+        <!-- HR Workspace Card (directly powered by HRPayroll engine) -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <button type="button" data-hr-tab="staff" onclick="HRPortalApp.switchTab('staff')" class="px-4 py-2 rounded-xl font-black bg-sky-600 text-white">👨‍⚕️ ملفات الأطباء والتمريض والموظفين</button>
+                    <button type="button" data-hr-tab="attendance" onclick="HRPortalApp.switchTab('attendance')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">⏱️ البصمة والحضور والإجازات</button>
+                    <button type="button" data-hr-tab="adjustments" onclick="HRPortalApp.switchTab('adjustments')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">⚖️ السلف والمكافآت والجزاءات</button>
+                    <button type="button" data-hr-tab="payroll" onclick="HRPortalApp.switchTab('payroll')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">💵 مسيّر الرواتب الشهري وعمولات الأطباء</button>
+                </div>
+            </div>
+            <div id="hr-modal-body" class="space-y-4 text-xs"></div>
+        </div>
+    </main>
+
+    <script src="../../js/config.js"></script>
+    <script src="../../js/utils.js"></script>
+    <script src="../../js/auth.js"></script>
+    <script src="../../js/branch_manager.js"></script>
+    <script src="../../js/center_branding.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
+    <script src="../../js/hr_payroll.js"></script>
+    <script src="hr.js"></script>
+</body>
+</html>
