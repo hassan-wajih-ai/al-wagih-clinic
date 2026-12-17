@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منظومة الكول سنتر وخدمة العملاء (CRM) | نظام الوجيه الطبي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { colors: { brand: { 500: '#0ea5e9', 600: '#0284c7', 700: '#0369a1' } } } }
+        };
+    </script>
+    <link rel="stylesheet" href="../../css/style.css">
+    <script src="../../js/i18n.js"></script>
+    <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="../../index.html" class="btn-press">
+                    <img src="../../assets/logo-mark.svg" alt="شعار نظام الوجيه" class="w-10 h-10 rounded-2xl shadow-md">
+                </a>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-lg bg-sky-600 text-white text-[10px] font-black system-brand-name">نظام الوجيه الطبي</span>
+                        <h1 class="text-base font-black text-slate-900 dark:text-white live-center-name">مركز خدمة العملاء والكول سنتر (CRM)</h1>
+                        <span id="cc-role-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-100 text-teal-800">🎧 الكول سنتر</span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">الحجز الهاتفي المباشر للريسبشن • تأكيد المواعيد (صفر غياب) • متابعة العملاء والشكاوى ورضا المرضى</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-xl">
+                    <span class="text-sm">🏢</span>
+                    <select onchange="BranchManager.setActiveBranch(this.value, true)" class="global-branch-switcher text-xs font-bold bg-transparent border-0 focus:ring-0 text-slate-800 dark:text-slate-100 cursor-pointer">
+                        <option value="br_main">🏥 الفرع الرئيسي</option>
+                    </select>
+                </div>
+                <button type="button" onclick="Auth.openDepartmentTasksModal()" class="btn-press px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm">📋 مهام الكول سنتر</button>
+                <button type="button" id="cc-create-staff-btn" onclick="Auth.openCreateStaffUsersModal()" class="hidden btn-press px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm">👥 إضافة يوزرات القسم</button>
+                <button type="button" onclick="CallCenterApp.printDailyReport()" class="btn-press px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">🖨️ طباعة تقرير اليوم</button>
+                <button type="button" onclick="ThemeManager.toggleTheme()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">🌙</button>
+                <button type="button" onclick="Auth.logout()" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white border border-rose-200 text-xs font-bold transition">خروج</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <!-- 5 KPIs -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">📞 مكالمات مسجلة</div>
+                <div id="cc-kpi-calls" class="text-2xl font-black text-sky-600 font-mono mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">📅 حجوزات هاتفية للريسبشن</div>
+                <div id="cc-kpi-booked" class="text-2xl font-black text-emerald-600 font-mono mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">✅ مواعيد مؤكدة هاتفياً</div>
+                <div id="cc-kpi-confirmed" class="text-2xl font-black text-teal-600 font-mono mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">🎯 عملاء محتملون (Leads)</div>
+                <div id="cc-kpi-leads" class="text-2xl font-black text-indigo-600 font-mono mt-1">0</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div class="text-[11px] font-bold text-slate-500">🎫 تذاكر وشكاوى مفتوحة</div>
+                <div id="cc-kpi-tickets" class="text-2xl font-black text-amber-600 font-mono mt-1">0</div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="flex flex-wrap gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <button type="button" data-cc-tab="calls" onclick="CallCenterApp.switchTab('calls')" class="px-4 py-2 rounded-xl text-xs font-black bg-sky-600 text-white">📞 المكالمات والحجز الهاتفي الفوري</button>
+            <button type="button" data-cc-tab="confirmations" onclick="CallCenterApp.switchTab('confirmations')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">🗓️ تأكيد المواعيد (صفر غياب)</button>
+            <button type="button" data-cc-tab="leads" onclick="CallCenterApp.switchTab('leads')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">🎯 متابعة عملاء الإعلانات (CRM Leads)</button>
+            <button type="button" data-cc-tab="tickets" onclick="CallCenterApp.switchTab('tickets')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">🎫 الشكاوى وتقييم ما بعد الزيارة</button>
+            <button type="button" data-cc-tab="team" onclick="CallCenterApp.switchTab('team')" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">📊 مؤشرات أداء الفريق والأسعار</button>
+        </div>
+
+        <!-- TAB 1: CALLS & DIRECT PHONE BOOKING -->
+        <section id="cc-panel-calls" class="space-y-5">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h2 class="text-sm font-black text-slate-900 dark:text-white">🎧 تسجيل مكالمة جديدة + حجز هاتفي فوري يسمّع في شاشة الريسبشن</h2>
+                    <span class="text-[11px] font-bold text-teal-600">مربوط لحظياً بقوائم الأطباء وأسعار الخدمات</span>
+                </div>
+                <form id="cc-call-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div>
+                        <label class="block font-bold mb-1">اسم المتصل / المريض *</label>
+                        <input type="text" id="cc-caller-name" required placeholder="الاسم الثلاثي للمريض" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">رقم الموبايل / واتساب *</label>
+                        <input type="text" id="cc-caller-phone" required placeholder="010xxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">نوع ومصدر المكالمة</label>
+                        <select id="cc-call-source" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="مكالمة واردة مباشرة">📥 مكالمة واردة مباشرة</option>
+                            <option value="مكالمة صادرة (متابعة)">📤 مكالمة صادرة (متابعة)</option>
+                            <option value="إعلان فيسبوك / إنستجرام">📱 إعلان فيسبوك / إنستجرام</option>
+                            <option value="رسالة واتساب">💬 استفسار واتساب</option>
+                            <option value="تحويل طبيب خارجي">🩺 تحويل طبيب خارجي</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">الغرض من المكالمة</label>
+                        <select id="cc-call-purpose" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="حجز موعد جديد">📅 حجز موعد جديد</option>
+                            <option value="استفسار عن الأسعار والتعاقدات">💰 استفسار عن الأسعار والتعاقدات</option>
+                            <option value="تأكيد أو تعديل موعد">🔄 تأكيد أو تعديل موعد</option>
+                            <option value="استفسار نتيجة معمل / أشعة">🔬 استفسار نتيجة معمل / أشعة</option>
+                            <option value="متابعة جلسات علاجية">⚡ متابعة باقة جلسات</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">الطبيب / القسم المطلوب</label>
+                        <select id="cc-doctor-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">الخدمة / الإجراء والأسعار</label>
+                        <select id="cc-proc-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">تاريخ الموعد المقترح</label>
+                        <input type="date" id="cc-appt-date" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">نتيجة المكالمة</label>
+                        <select id="cc-call-outcome" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="booked">✅ تم الحجز وتحويله للريسبشن</option>
+                            <option value="followup">⏳ مهتم — يحتاج متابعة لاحقة</option>
+                            <option value="answered">ℹ️ تم الرد على الاستفسار</option>
+                            <option value="no_answer">📵 لم يرد — إعادة اتصال</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-3">
+                        <label class="block font-bold mb-1">ملاحظات المكالمة وتعليمات التحضير للمريض</label>
+                        <input type="text" id="cc-call-notes" placeholder="مثال: صيام 8 ساعات قبل التحليل / إحضار الأشعة السابقة / تعاقد نقابة المهندسين..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                    <div class="flex items-end">
+                        <button type="submit" class="btn-press w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black shadow-md">💾 تسجيل المكالمة والحجز</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Calls Table -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-black">📋 سجل مكالمات الكول سنتر والحجوزات الهاتفية</h3>
+                    <input type="text" id="cc-search-calls" oninput="CallCenterApp.renderCallsTable()" placeholder="بحث بالاسم أو الرقم أو الطبيب..." class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs w-64">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-right">
+                        <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-black">
+                            <tr>
+                                <th class="py-2.5 px-3">التوقيت</th>
+                                <th class="py-2.5 px-3">المريض والهاتف</th>
+                                <th class="py-2.5 px-3">المصدر والغرض</th>
+                                <th class="py-2.5 px-3">الطبيب والخدمة</th>
+                                <th class="py-2.5 px-3">موظف الكول سنتر</th>
+                                <th class="py-2.5 px-3">النتيجة</th>
+                                <th class="py-2.5 px-3 text-center">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cc-calls-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: TOMORROW CONFIRMATIONS (ZERO NO-SHOW) -->
+        <section id="cc-panel-confirmations" class="hidden bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-black">🗓️ قائمة تأكيد حضور المرضى الهاتفية (منظومة صفر غياب — Zero No-Show)</h2>
+                    <p class="text-[11px] text-slate-500">تظهر هنا كافة حجوزات الريسبشن والكول سنتر لتأكيد حضور المريض هاتفياً أو عبر واتساب قبل الموعد</p>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs text-right">
+                    <thead class="bg-slate-50 dark:bg-slate-800 font-black">
+                        <tr>
+                            <th class="py-2.5 px-3">كود الحجز</th>
+                            <th class="py-2.5 px-3">المريض والهاتف</th>
+                            <th class="py-2.5 px-3">الطبيب والخدمة</th>
+                            <th class="py-2.5 px-3">التاريخ</th>
+                            <th class="py-2.5 px-3">حالة التأكيد الهاتفي</th>
+                            <th class="py-2.5 px-3 text-center">تحديث نتيجة الاتصال</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cc-confirm-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 3: CRM LEADS -->
+        <section id="cc-panel-leads" class="hidden space-y-4">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <h2 class="text-sm font-black">🎯 إضافة ومتابعة عملاء الحملات الإعلانية (CRM Leads)</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 text-xs">
+                    <input type="text" id="lead-name" placeholder="اسم العميل المحتمل" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    <input type="text" id="lead-phone" placeholder="رقم الموبايل" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                    <select id="lead-campaign" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                        <option value="حملة علاج طبيعي وتأهيل">حملة علاج طبيعي وتأهيل</option>
+                        <option value="حملة تجميل وزراعة الأسنان">حملة تجميل وزراعة الأسنان</option>
+                        <option value="حملة باقات التحاليل الشاملة">حملة باقات التحاليل الشاملة</option>
+                        <option value="حملة الرنين والأشعة المقطعية">حملة الرنين والأشعة المقطعية</option>
+                    </select>
+                    <input type="text" id="lead-notes" placeholder="الخدمة المهتم بها / ملاحظات" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    <button type="button" onclick="CallCenterApp.addLead()" class="py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black">➕ تسجيل العميل</button>
+                </div>
+                <div class="overflow-x-auto pt-2">
+                    <table class="w-full text-xs text-right">
+                        <thead class="bg-slate-50 dark:bg-slate-800 font-black">
+                            <tr><th class="py-2.5 px-3">العميل</th><th class="py-2.5 px-3">الهاتف</th><th class="py-2.5 px-3">الحملة الإعلانية</th><th class="py-2.5 px-3">ملاحظات</th><th class="py-2.5 px-3">الحالة</th><th class="py-2.5 px-3 text-center">إجراءات التحويل</th></tr>
+                        </thead>
+                        <tbody id="cc-leads-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: TICKETS & POST-VISIT NPS -->
+        <section id="cc-panel-tickets" class="hidden space-y-4">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <h2 class="text-sm font-black">🎫 تسجيل تذكرة شكوى / مقترح / تقييم رضا مريض بعد الزيارة (NPS)</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs">
+                    <input type="text" id="tk-patient" placeholder="اسم المريض" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    <input type="text" id="tk-phone" placeholder="رقم الهاتف" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                    <select id="tk-type" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                        <option value="تقييم رضا ما بعد الزيارة">⭐ تقييم رضا ما بعد الزيارة</option>
+                        <option value="شكوى تأخير أو انتظار">⏱️ شكوى تأخير أو انتظار</option>
+                        <option value="استفسار طبي عاجل">🩺 استفسار طبي عاجل</option>
+                        <option value="ملاحظة مالية أو تعاقد">💳 ملاحظة مالية أو تعاقد</option>
+                    </select>
+                    <select id="tk-rating" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                        <option value="5">⭐⭐⭐⭐⭐ ممتاز (5/5)</option>
+                        <option value="4">⭐⭐⭐⭐ جيد جداً (4/5)</option>
+                        <option value="3">⭐⭐⭐ مقبول (3/5)</option>
+                        <option value="2">⭐⭐ ضعيف (2/5)</option>
+                        <option value="1">⭐ يحتاج تدخل فوري (1/5)</option>
+                    </select>
+                    <input type="text" id="tk-details" placeholder="تفاصيل التقييم أو الشكوى..." class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    <button type="button" onclick="CallCenterApp.addTicket()" class="py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black">➕ فتح تذكرة</button>
+                </div>
+                <div class="overflow-x-auto pt-2">
+                    <table class="w-full text-xs text-right">
+                        <thead class="bg-slate-50 dark:bg-slate-800 font-black">
+                            <tr><th class="py-2.5 px-3">رقم التذكرة</th><th class="py-2.5 px-3">المريض</th><th class="py-2.5 px-3">النوع والتقييم</th><th class="py-2.5 px-3">التفاصيل</th><th class="py-2.5 px-3">الحالة</th><th class="py-2.5 px-3 text-center">إجراء</th></tr>
+                        </thead>
+                        <tbody id="cc-tickets-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: TEAM PERFORMANCE & PRICE DIRECTORY -->
+        <section id="cc-panel-team" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <h3 class="text-sm font-black">📊 أداء موظفي الكول سنتر ومعدل التحويل للحجوزات</h3>
+                <div id="cc-team-stats-box" class="space-y-2 text-xs"></div>
+            </div>
+            <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                <h3 class="text-sm font-black">💰 دليل الأسعار السريع للرد الفوري على استفسارات المتصلين</h3>
+                <div id="cc-prices-directory-box" class="space-y-1.5 max-h-80 overflow-y-auto text-xs"></div>
+            </div>
+        </section>
+    </main>
+
+    <script src="../../js/config.js"></script>
+    <script src="../../js/utils.js"></script>
+    <script src="../../js/auth.js"></script>
+    <script src="../../js/branch_manager.js"></script>
+    <script src="../../js/center_branding.js"></script>
+    <script src="../../js/catalog_manager.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
+    <script src="../../js/clinic_lists.js"></script>
+    <script src="callcenter.js"></script>
+</body>
+</html>
