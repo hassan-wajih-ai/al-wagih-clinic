@@ -6162,6 +6162,10 @@ const ClinicAdminApp = {
     // إدارة اليوزرات الثلاثة المفعلين + الكتابة على شيت جوجل + الطباعة الشاملة لمدير العيادة
     // =========================================================================
     openUsersManagerModal() {
+        if (typeof Auth !== 'undefined' && typeof Auth.openPermissionsGovernanceModal === 'function') {
+            Auth.openPermissionsGovernanceModal();
+            return;
+        }
         const modal = document.getElementById('admin-users-manager-modal');
         if (modal) modal.classList.remove('hidden');
         this.renderUsersManagerList();
@@ -6451,7 +6455,17 @@ const ClinicAdminApp = {
                     if (raw) local = JSON.parse(raw);
                 } catch (e) {}
                 const localUnsynced = local.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-                this.adminSheetCases = bundle.isolatedLocalBranch ? (bundle.cases || []) : [...localUnsynced, ...bundle.cases];
+                const rawMerged = bundle.isolatedLocalBranch ? (bundle.cases || []) : [...localUnsynced, ...bundle.cases];
+                const delKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_deleted_visits_v1') : 'alwagih_deleted_visits_v1';
+                const ovKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_visit_overrides_v1') : 'alwagih_visit_overrides_v1';
+                const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
+                const ovMap = JSON.parse(localStorage.getItem(ovKey) || '{}') || {};
+                this.adminSheetCases = rawMerged
+                    .filter(a => !delSet.has(String(a.id)) && !delSet.has(String(a.booking_code || '')))
+                    .map(a => {
+                        const ov = ovMap[String(a.id)] || ovMap[String(a.booking_code || '')];
+                        return ov ? { ...a, ...ov } : a;
+                    });
                 localStorage.setItem(apptKey, JSON.stringify(this.adminSheetCases));
 
                 if (statusEl) {
@@ -6636,7 +6650,10 @@ const ClinicAdminApp = {
         }
 
         const showing = this.adminSheetLimit > 0 ? filtered.slice(0, this.adminSheetLimit) : filtered;
-        const rowsHtml = showing.map(c => `
+        const rowsHtml = showing.map(c => {
+            const cid = String(c.id || c.booking_code || '').replace(/'/g, "\\'");
+            const isClosed = c.status === 'completed' || c.status === 'cancelled';
+            return `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                 <td class="py-2 px-3 font-mono font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap">${c.booking_code || ''}</td>
                 <td class="py-2 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">${c.date || ''}</td>
@@ -6644,12 +6661,21 @@ const ClinicAdminApp = {
                 <td class="py-2 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">${c.patient_phone || '—'}</td>
                 <td class="py-2 px-3 text-[11px] whitespace-nowrap">${c.exam_doctor || '—'}</td>
                 <td class="py-2 px-3 text-[11px] whitespace-nowrap">${c.supervising_doctor || '—'}</td>
-                <td class="py-2 px-3 text-[11px] max-w-[200px] truncate" title="${c.procedure_notes || ''}">${c.procedure_notes || 'جلسة'}</td>
+                <td class="py-2 px-3 text-[11px] max-w-[200px] truncate" title="${c.procedure_name || c.procedure_notes || ''}">${c.procedure_name || c.procedure_notes || 'جلسة'}</td>
                 <td class="py-2 px-3 font-mono font-black text-emerald-700 dark:text-emerald-400 whitespace-nowrap">${(c.amount || 0).toLocaleString()} ج.م</td>
                 <td class="py-2 px-3 text-[11px] whitespace-nowrap">${c.payment_method_label || 'كاش'}</td>
-                <td class="py-2 px-3 whitespace-nowrap">${typeof Utils !== 'undefined' ? Utils.renderStatusBadge(c.status) : (c.status || '')}</td>
+                <td class="py-2 px-3 whitespace-nowrap">
+                    <div class="flex items-center gap-1 flex-wrap">
+                        ${typeof Utils !== 'undefined' ? Utils.renderStatusBadge(c.status) : (c.status || '')}
+                        ${isClosed
+                            ? `<button type="button" onclick="ClinicAdminApp.adminReopenOrEditCase('${cid}', true)" class="px-2 py-0.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-black">🔓 فتح للتعديل</button>`
+                            : `<button type="button" onclick="ClinicAdminApp.adminReopenOrEditCase('${cid}', false)" class="px-2 py-0.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black">✏️ تعديل</button>`}
+                        <button type="button" onclick="ClinicAdminApp.adminDeleteCase('${cid}')" class="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold">🗑️ مسح</button>
+                    </div>
+                </td>
             </tr>
-        `).join('');
+        `;
+        }).join('');
 
         const moreRow = showing.length < filtered.length
             ? `<tr><td colspan="10" class="py-2.5 text-center bg-slate-50 dark:bg-slate-950">
@@ -6660,6 +6686,97 @@ const ClinicAdminApp = {
             : '';
 
         tbody.innerHTML = rowsHtml + moreRow;
+    },
+
+    adminReopenOrEditCase(caseId, isReopen) {
+        const c = (this.adminSheetCases || []).find(x => String(x.id) === String(caseId) || String(x.booking_code) === String(caseId));
+        if (!c) return;
+        const ovKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_visit_overrides_v1') : 'alwagih_visit_overrides_v1';
+        const apptKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
+        if (isReopen) {
+            c.status = 'confirmed';
+            const ovMap = JSON.parse(localStorage.getItem(ovKey) || '{}') || {};
+            ovMap[String(c.id || c.booking_code)] = { ...c };
+            if (c.booking_code) ovMap[String(c.booking_code)] = { ...c };
+            localStorage.setItem(ovKey, JSON.stringify(ovMap));
+            localStorage.setItem(apptKey, JSON.stringify(this.adminSheetCases));
+            if (typeof Auth !== 'undefined') Auth.logVisitPrivilegeAction('فتح زيارة للتعديل (مدير العيادة)', c.booking_code || c.id, c.patient_name);
+            this.renderAdminSheetCasesTable();
+            Utils.showToast('🔓 تم فتح الزيارة للتعديل — عدّل البيانات واحفظها', 'info');
+        }
+        document.getElementById('adm-case-edit-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'adm-case-edit-modal';
+        m.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 text-xs">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">✏️ تعديل الزيارة (${c.booking_code || c.id})</h3>
+                    <button type="button" onclick="document.getElementById('adm-case-edit-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div><label class="block font-bold mb-1">اسم المريض</label><input type="text" id="ace-name" value="${c.patient_name || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></div>
+                    <div><label class="block font-bold mb-1">رقم الهاتف</label><input type="text" id="ace-phone" value="${c.patient_phone || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"></div>
+                    <div><label class="block font-bold mb-1">طبيب الكشف</label><input type="text" id="ace-doc" value="${c.exam_doctor || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></div>
+                    <div><label class="block font-bold mb-1">الإجراء</label><input type="text" id="ace-proc" value="${c.procedure_name || c.procedure_notes || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></div>
+                    <div><label class="block font-bold mb-1">المبلغ (ج.م)</label><input type="number" id="ace-amt" value="${Number(c.amount || 0)}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold"></div>
+                    <div><label class="block font-bold mb-1">الحالة</label>
+                        <select id="ace-st" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="pending" ${c.status === 'pending' ? 'selected' : ''}>قيد الانتظار</option>
+                            <option value="confirmed" ${c.status === 'confirmed' ? 'selected' : ''}>مؤكد (مفتوح)</option>
+                            <option value="completed" ${c.status === 'completed' ? 'selected' : ''}>مكتمل (مغلق)</option>
+                            <option value="cancelled" ${c.status === 'cancelled' ? 'selected' : ''}>ملغى</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="ClinicAdminApp.adminSaveCaseEdit('${String(c.id || c.booking_code).replace(/'/g, "\\'")}')" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black shadow">💾 حفظ التعديل</button>
+                    <button type="button" onclick="document.getElementById('adm-case-edit-modal').remove()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إلغاء</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    adminSaveCaseEdit(caseId) {
+        const c = (this.adminSheetCases || []).find(x => String(x.id) === String(caseId) || String(x.booking_code) === String(caseId));
+        if (!c) return;
+        c.patient_name = document.getElementById('ace-name')?.value.trim() || c.patient_name;
+        c.patient_phone = document.getElementById('ace-phone')?.value.trim() || c.patient_phone;
+        c.exam_doctor = document.getElementById('ace-doc')?.value.trim() || c.exam_doctor;
+        const pr = document.getElementById('ace-proc')?.value.trim() || c.procedure_notes;
+        c.procedure_name = pr;
+        c.procedure_notes = pr;
+        c.amount = Number(document.getElementById('ace-amt')?.value || 0);
+        c.status = document.getElementById('ace-st')?.value || c.status;
+
+        const ovKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_visit_overrides_v1') : 'alwagih_visit_overrides_v1';
+        const apptKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
+        const ovMap = JSON.parse(localStorage.getItem(ovKey) || '{}') || {};
+        ovMap[String(c.id || c.booking_code)] = { ...c };
+        if (c.booking_code) ovMap[String(c.booking_code)] = { ...c };
+        localStorage.setItem(ovKey, JSON.stringify(ovMap));
+        localStorage.setItem(apptKey, JSON.stringify(this.adminSheetCases));
+
+        document.getElementById('adm-case-edit-modal')?.remove();
+        this.renderAdminSheetCasesTable();
+        Utils.showToast(`✅ تم حفظ تعديل الزيارة (${c.patient_name}) بنجاح`, 'success');
+    },
+
+    adminDeleteCase(caseId) {
+        const c = (this.adminSheetCases || []).find(x => String(x.id) === String(caseId) || String(x.booking_code) === String(caseId));
+        if (!c) return;
+        if (typeof confirm === 'function' && !confirm(`تأكيد مسح زيارة المريض (${c.patient_name}) نهائياً؟`)) return;
+        const delKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_deleted_visits_v1') : 'alwagih_deleted_visits_v1';
+        const apptKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
+        const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
+        if (c.id) delSet.add(String(c.id));
+        if (c.booking_code) delSet.add(String(c.booking_code));
+        localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
+        this.adminSheetCases = this.adminSheetCases.filter(x => x !== c);
+        localStorage.setItem(apptKey, JSON.stringify(this.adminSheetCases));
+        this.renderAdminSheetCasesTable();
+        Utils.showToast(`🗑️ تم مسح سجل الزيارة (${c.patient_name}) نهائياً`, 'info');
     },
 
     printMasterAdminReport() {
