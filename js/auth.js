@@ -1,27 +1,124 @@
 /**
- * نظام إدارة المصادقة والصلاحيات الصارمة — 3 مستخدمين مفعّلين للعمل الفعلي
- * نظام الوجيه لإدارة العيادات والمراكز الطبية (Al Wagih Clinic ERP)
+ * منظومة المصادقة، الصلاحيات المتدرجة، اليوزر التجريبي لمرة واحدة، وأوضاع تشغيل المنشآت الطبية
+ * نظام الوجيه الطبي المتكامل (Al Wagih Medical ERP)
  *
- * المستخدمون المفعلون:
- * 1. مدير العيادة (admin)      — كافة الصلاحيات، رؤية الأسعار، طباعة كل شيء، الكتابة على شيت جوجل
- * 2. الاستقبال/الريسبشن (receptionist) — الحجز، عمل العيادة، حساب المرضى، الكتابة على شيت جوجل
- * 3. الطبيب (doctor)           — رؤية الحجوزات، كتابة وطباعة العلاج والتحاليل والأشعة والتقارير الطبية
+ * القواعد المعتمدة:
+ * 1. كلمة المرور الافتراضية لجميع المستخدمين: 4738 (أو ٤٧٣٨) مع إمكانية تغيير الباسورد من داخل كل يوزر.
+ * 2. مدير العيادة (admin): كافة الصلاحيات + المرور الفوري لأي يوزر بدون باسورد + السماح لليوزر التجريبي لمرة واحدة + منح الصلاحيات.
+ * 3. مدير الريسبشن (reception_manager): الحجز + تعديل ومسح البيانات وفتح الزيارات للتعديل + إنشاء يوزرات موظفين بدون صلاحيات.
+ * 4. المحاسب (accountant): الإدارة المالية والتعاقدات وفصل الشهور + تعديل ومسح البيانات وفتح الزيارات للتعديل + منح صلاحيات اليوزرات.
+ * 5. الريسبشن (receptionist): الحجز وتأكيد المواعيد وطباعة الإيصالات بدون مسح أو فتح الزيارات المغلقة.
+ * 6. يوزر تجريبي (trial): يعمل لمرة واحدة فقط لتجربة كل السيستم، ويتطلب إذن مدير العيادة لكل تشغيل جديد.
+ * 7. أوضاع تشغيل المنشأة (6 أوضاع): مجمع شامل | عيادات فقط | مركز أشعة فقط | معمل تحاليل فقط | عيادات أسنان فقط | صيدلية فقط — بنفس هيكل اليوزرات والصلاحيات.
  */
 
 const Auth = {
     USERS_STORAGE_KEY: 'alwagih_active_users_v2',
+    PW_4738_POLICY_KEY: 'alwagih_pw_4738_policy_v3',
+    TRIAL_STATE_KEY: 'alwagih_trial_access_state_v1',
+    MANAGER_MASTER_KEY: 'alwagih_manager_master_session_v1',
+    FACILITY_MODE_KEY: 'alwagih_facility_operating_mode_v1',
+    VISIT_AUDIT_KEY: 'alwagih_visit_privileges_audit_v1',
 
     ROLE_ROUTES: {
         admin: 'dashboards/admin/index.html',
         superadmin: 'dashboards/admin/index.html',
+        trial: 'dashboards/admin/index.html',
+        reception_manager: 'dashboards/receptionist/index.html',
         receptionist: 'dashboards/receptionist/index.html',
+        accountant: 'dashboards/accountant/index.html',
         doctor: 'dashboards/doctor/index.html',
         dentist: 'dashboards/dentist/index.html',
         lab: 'dashboards/lab/index.html',
         radiology: 'dashboards/radiology/index.html',
-        accountant: 'dashboards/accountant/index.html',
-        patient: 'dashboards/patient/index.html',
-        pharmacist: 'dashboards/pharmacy/index.html'
+        pharmacist: 'dashboards/pharmacy/index.html',
+        patient: 'dashboards/patient/index.html'
+    },
+
+    FACILITY_MODES: {
+        poly: {
+            key: 'poly',
+            icon: '🏥',
+            shortLabel: 'المجمع الشامل (كل الأقسام)',
+            title: 'منظومة المجمع الطبي المتكامل 360°',
+            subtitle: 'تشغيل شامل للعيادات التخصصية، الأسنان، المعمل LIS، الأشعة RIS، الصيدلية، الحسابات، وHR',
+            managerLabel: 'مدير العيادة والمجمع',
+            recMgrLabel: 'مدير الريسبشن',
+            recLabel: 'الريسبشن والحجوزات',
+            accLabel: 'المحاسب والمدير المالي',
+            specialistRoles: ['doctor', 'dentist', 'lab', 'radiology', 'pharmacist'],
+            color: 'sky'
+        },
+        clinics_only: {
+            key: 'clinics_only',
+            icon: '🩺',
+            shortLabel: 'مركز عيادات فقط',
+            title: 'سيستم إدارة مركز العيادات التخصصية',
+            subtitle: 'واجهة مركّزة لإدارة العيادات التخصصية، الحجوزات والجلسات، الروشتات، والتقارير الطبية والحسابات',
+            managerLabel: 'مدير مركز العيادات',
+            recMgrLabel: 'مدير ريسبشن العيادات',
+            recLabel: 'ريسبشن العيادات',
+            accLabel: 'محاسب العيادات والتعاقدات',
+            specialistRoles: ['doctor'],
+            specialistCustomLabel: 'طبيب العيادة المعالج',
+            color: 'teal'
+        },
+        radiology_only: {
+            key: 'radiology_only',
+            icon: '🩻',
+            shortLabel: 'مركز أشعة فقط',
+            title: 'سيستم إدارة مركز الأشعة التشخيصية (RIS)',
+            subtitle: 'منظومة متكاملة لمركز الأشعة (CT • MRI • X-Ray • سونار) وأمان الصبغة والتقارير بنفس هيكل الصلاحيات',
+            managerLabel: 'مدير مركز الأشعة',
+            recMgrLabel: 'مدير ريسبشن الأشعة',
+            recLabel: 'ريسبشن وحجز الأشعة',
+            accLabel: 'محاسب مركز الأشعة والتعاقدات',
+            specialistRoles: ['radiology'],
+            specialistCustomLabel: 'طبيب / استشاري الأشعة (RIS)',
+            color: 'purple'
+        },
+        lab_only: {
+            key: 'lab_only',
+            icon: '🧪',
+            shortLabel: 'معمل تحاليل فقط',
+            title: 'سيستم إدارة معمل التحاليل الطبية (LIS Pro)',
+            subtitle: 'منظومة متكاملة لمعمل التحاليل وسحب العينات بالباركود وDelta Check والتقرير المجمّع بنفس هيكل الصلاحيات',
+            managerLabel: 'مدير معمل التحاليل',
+            recMgrLabel: 'مدير ريسبشن المعمل',
+            recLabel: 'ريسبشن واستقبال العينات',
+            accLabel: 'محاسب المعمل والتعاقدات',
+            specialistRoles: ['lab'],
+            specialistCustomLabel: 'طبيب / أخصائي التحاليل (LIS)',
+            color: 'indigo'
+        },
+        dental_only: {
+            key: 'dental_only',
+            icon: '🦷',
+            shortLabel: 'عيادات أسنان فقط',
+            title: 'سيستم إدارة مركز وعيادات طب الأسنان',
+            subtitle: 'منظومة متكاملة لعيادات الأسنان ومخطط الـ 32 سن وأشعة وروشتات الأسنان والحسابات بنفس هيكل الصلاحيات',
+            managerLabel: 'مدير مركز الأسنان',
+            recMgrLabel: 'مدير ريسبشن الأسنان',
+            recLabel: 'ريسبشن وحجز الأسنان',
+            accLabel: 'محاسب مركز الأسنان والتعاقدات',
+            specialistRoles: ['dentist'],
+            specialistCustomLabel: 'طبيب وجراح الأسنان',
+            color: 'cyan'
+        },
+        pharmacy_only: {
+            key: 'pharmacy_only',
+            icon: '💊',
+            shortLabel: 'صيدلية فقط',
+            title: 'سيستم إدارة الصيدلية ونقاط البيع والمخزون (POS)',
+            subtitle: 'منظومة متكاملة للصيدلية وصرف الروشتات وفاحص التداخلات وتواريخ الصلاحية والحسابات بنفس هيكل الصلاحيات',
+            managerLabel: 'مدير الصيدلية',
+            recMgrLabel: 'مشرف الاستقبال والكاشير',
+            recLabel: 'استقبال وكاشير الصيدلية',
+            accLabel: 'محاسب الصيدلية والمخزون',
+            specialistRoles: ['pharmacist'],
+            specialistCustomLabel: 'الصيدلي الإكلينيكي ونقطة البيع',
+            color: 'emerald'
+        }
     },
 
     DEFAULT_ACTIVE_USERS: [
@@ -30,14 +127,16 @@ const Auth = {
             username: 'manager',
             email: 'manager@alwagih.com',
             aliases: ['manager', 'admin', 'مدير العيادة', 'مدير عيادة', 'مدير', 'admin@clinic.com', 'admin@alwagih.com', 'superadmin@clinic.com'],
-            password: 'Manager@2026',
+            password: '4738',
             requirePassword: true,
             full_name: 'مدير العيادة',
             role: 'admin',
             role_label: 'مدير العيادة',
             active: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي' },
-            branches: { name: 'الإسكندرية، سموحة' },
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت' },
+            branches: { name: 'الإدارة العليا' },
             permissions: {
                 fullAccess: true,
                 canViewPrices: true,
@@ -45,6 +144,12 @@ const Auth = {
                 canWriteSheet: true,
                 canReadSheet: true,
                 canManageUsers: true,
+                canGrantPermissions: true,
+                canEditRecords: true,
+                canDeleteRecords: true,
+                canReopenVisits: true,
+                canApproveTrial: true,
+                canBypassUserPasswords: true,
                 canBook: true,
                 canManageClinicOps: true,
                 canBillPatients: true,
@@ -53,20 +158,60 @@ const Auth = {
                 canOrderRad: true,
                 canWriteMedicalReport: true
             },
-            permissionsSummary: 'كافة الصلاحيات • رؤية الأسعار • طباعة كل شيء • الكتابة على شيت جوجل • إدارة اليوزرات'
+            permissionsSummary: 'كافة الصلاحيات • تعديل ومسح وفتح الزيارات • منح الصلاحيات • تفعيل التجريبي • المرور لأي يوزر بدون باسورد'
+        },
+        {
+            id: 'usr_reception_manager',
+            username: 'rec_manager',
+            email: 'rec.manager@alwagih.com',
+            aliases: ['rec_manager', 'rec.manager', 'reception_manager', 'مدير الريسبشن', 'مدير الرسبشن', 'مشرف الريسبشن', 'مدير الاستقبال'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'مدير الريسبشن',
+            role: 'reception_manager',
+            role_label: 'مدير الريسبشن',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت' },
+            branches: { name: 'إدارة الاستقبال والحجوزات' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: true,
+                canPrintAll: false,
+                canPrintReceipts: true,
+                canWriteSheet: true,
+                canReadSheet: true,
+                canCreatePendingUsers: true,
+                canManageUsers: false,
+                canGrantPermissions: false,
+                canEditRecords: true,
+                canDeleteRecords: true,
+                canReopenVisits: true,
+                canBook: true,
+                canManageClinicOps: true,
+                canBillPatients: true,
+                canPrescribe: false,
+                canOrderLab: false,
+                canOrderRad: false,
+                canWriteMedicalReport: false
+            },
+            permissionsSummary: 'تعديل ومسح البيانات • فتح الزيارات للتعديل • إنشاء يوزرات موظفين (بدون صلاحيات) • الحجز والإيصالات والشيت'
         },
         {
             id: 'usr_receptionist',
             username: 'reception',
             email: 'reception@alwagih.com',
             aliases: ['reception', 'receptionist', 'الريسبشن', 'الرسبشن', 'ريسبشن', 'رسبشن', 'الاستقبال', 'استقبال', 'receptionist@clinic.com', 'rec@alwagih.com'],
-            password: '',
-            requirePassword: false,
+            password: '4738',
+            requirePassword: true,
             full_name: 'الريسبشن',
             role: 'receptionist',
             role_label: 'الريسبشن',
             active: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي' },
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت' },
             branches: { name: 'مكتب الاستقبال والحجوزات' },
             permissions: {
                 fullAccess: false,
@@ -76,6 +221,10 @@ const Auth = {
                 canWriteSheet: true,
                 canReadSheet: true,
                 canManageUsers: false,
+                canGrantPermissions: false,
+                canEditRecords: false,
+                canDeleteRecords: false,
+                canReopenVisits: false,
                 canBook: true,
                 canManageClinicOps: true,
                 canBillPatients: true,
@@ -84,20 +233,55 @@ const Auth = {
                 canOrderRad: false,
                 canWriteMedicalReport: false
             },
-            permissionsSummary: 'الحجز وتسجيل الإجراءات • عمل العيادة • حساب المرضى والإيصالات • الكتابة على شيت جوجل'
+            permissionsSummary: 'الحجز وتأكيد المواعيد • إنشاء قوائم العيادات • حساب المرضى وطباعة الإيصالات (بدون مسح أو فتح الزيارات المغلقة)'
+        },
+        {
+            id: 'usr_accountant',
+            username: 'accountant',
+            email: 'accountant@alwagih.com',
+            aliases: ['accountant', 'acc', 'المحاسب', 'محاسب', 'المدير المالي', 'الحسابات', 'accountant@clinic.com'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'المحاسب والمدير المالي',
+            role: 'accountant',
+            role_label: 'المحاسب',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت' },
+            branches: { name: 'الإدارة المالية والتعاقدات' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: true,
+                canPrintAll: true,
+                canPrintReceipts: true,
+                canWriteSheet: true,
+                canReadSheet: true,
+                canManageUsers: true,
+                canGrantPermissions: true,
+                canEditRecords: true,
+                canDeleteRecords: true,
+                canReopenVisits: true,
+                canBook: false,
+                canManageClinicOps: true,
+                canBillPatients: true
+            },
+            permissionsSummary: 'الحسابات والتعاقدات وفصل الشهور • تعديل ومسح البيانات وفتح الزيارات للتعديل • منح وتفعيل صلاحيات اليوزرات'
         },
         {
             id: 'usr_doctor',
             username: 'doctor',
             email: 'doctor@alwagih.com',
-            aliases: ['doctor', 'doc', 'الطبيب', 'طبيب', 'الدكتور', 'دكتور', 'doctor@clinic.com', 'doc@alwagih.com'],
-            password: 'Doc@2026',
+            aliases: ['doctor', 'doc', 'الطبيب', 'طبيب', 'طبيب العيادات', 'الدكتور', 'دكتور', 'doctor@clinic.com', 'doc@alwagih.com'],
+            password: '4738',
             requirePassword: true,
-            full_name: 'الطبيب',
+            full_name: 'طبيب العيادات',
             role: 'doctor',
-            role_label: 'الطبيب',
+            role_label: 'طبيب العيادات',
             active: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي' },
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت' },
             branches: { name: 'عيادة الكشف الطبي' },
             permissions: {
                 fullAccess: false,
@@ -106,130 +290,344 @@ const Auth = {
                 canPrintClinical: true,
                 canWriteSheet: false,
                 canReadSheet: true,
-                canManageUsers: false,
-                canBook: false,
-                canManageClinicOps: false,
-                canBillPatients: false,
                 canPrescribe: true,
                 canOrderLab: true,
                 canOrderRad: true,
                 canWriteMedicalReport: true
             },
-            permissionsSummary: 'رؤية الحجوزات • كتابة وطباعة العلاج والتحاليل والأشعة • كتابة وطباعة التقارير الطبية'
+            permissionsSummary: 'رؤية الحجوزات وملف المريض • كتابة وطباعة الروشتة والتحاليل والأشعة والتقارير الطبية'
         },
         {
             id: 'usr_dentist',
             username: 'dentist',
             email: 'dentist@alwagih.com',
             aliases: ['dentist', 'dental', 'طبيب الأسنان', 'طبيب اسنان', 'اسنان', 'الأسنان', 'dentist@clinic.com'],
-            password: '',
-            requirePassword: false,
+            password: '4738',
+            requirePassword: true,
             full_name: 'طبيب الأسنان',
             role: 'dentist',
             role_label: 'طبيب الأسنان',
             active: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — عيادة الأسنان' },
-            branches: { name: 'سيستم الأسنان المستقل' },
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — الأسنان' },
+            branches: { name: 'بوابة طب الأسنان' },
             permissions: {
                 fullAccess: false,
                 canViewPrices: false,
                 canPrintClinical: true,
-                canWriteSheet: false,
                 canReadSheet: true,
                 canPrescribe: true,
                 canOrderLab: true,
                 canOrderRad: true,
                 canWriteMedicalReport: true
             },
-            permissionsSummary: 'مخطط الأسنان التفاعلي • طلب أشعة • طلب علاج (روشتة) • طلب معمل • تقارير أسنان'
+            permissionsSummary: 'مخطط الأسنان التفاعلي 32 سن • طلب أشعة الأسنان • روشتة الأسنان • طلب تحاليل وتقارير'
         },
         {
             id: 'usr_lab',
             username: 'lab',
             email: 'lab@alwagih.com',
             aliases: ['lab', 'laboratory', 'المعمل', 'معمل', 'التحاليل', 'مدير المعمل', 'lab@clinic.com'],
-            password: '',
-            requirePassword: false,
-            full_name: 'مدير المعمل (LIS)',
+            password: '4738',
+            requirePassword: true,
+            full_name: 'أخصائي المعمل والتحاليل (LIS)',
             role: 'lab',
             role_label: 'المعمل والتحاليل',
             active: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — المعمل والتحاليل' },
-            branches: { name: 'سيستم المعمل المستقل' },
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — المعمل' },
+            branches: { name: 'بوابة المعمل LIS Pro' },
             permissions: {
                 fullAccess: false,
                 canViewPrices: true,
                 canPrintReceipts: true,
                 canPrintClinical: true,
-                canWriteSheet: false,
                 canReadSheet: true
             },
-            permissionsSummary: 'حجز واستقبال التحاليل • سحب العينات بالباركود • إدخال وطباعة النتائج • حسابات المعمل'
+            permissionsSummary: 'حجز واستقبال التحاليل • باركود العينات • التقرير المجمّع وDelta Check والقيم الحرجة'
         },
         {
             id: 'usr_radiology',
             username: 'radiology',
             email: 'radiology@alwagih.com',
             aliases: ['radiology', 'rad', 'الأشعة', 'اشعة', 'قسم الأشعة', 'radiology@clinic.com'],
-            password: '',
-            requirePassword: false,
-            full_name: 'قسم الأشعة (RIS)',
+            password: '4738',
+            requirePassword: true,
+            full_name: 'استشاري الأشعة التشخيصية (RIS)',
             role: 'radiology',
             role_label: 'الأشعة التشخيصية',
             active: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — قسم الأشعة' },
-            branches: { name: 'سيستم الأشعة المستقل' },
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — الأشعة' },
+            branches: { name: 'بوابة الأشعة RIS' },
             permissions: {
                 fullAccess: false,
                 canViewPrices: true,
                 canPrintReceipts: true,
                 canPrintClinical: true,
-                canWriteSheet: false,
                 canReadSheet: true
             },
-            permissionsSummary: 'حجز واستقبال الأشعة • قائمة أمان الصبغة • قوالب التقارير والصور • حسابات الأشعة'
+            permissionsSummary: 'استقبال فحوصات الأشعة • بروتوكول أمان الصبغة • قوالب التقارير وإرفاق الصور'
+        },
+        {
+            id: 'usr_pharmacist',
+            username: 'pharmacy',
+            email: 'pharmacy@alwagih.com',
+            aliases: ['pharmacy', 'pharmacist', 'الصيدلي', 'الصيدلية', 'صيدلي', 'صيدلية', 'pharmacist@clinic.com'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'الصيدلي الإكلينيكي',
+            role: 'pharmacist',
+            role_label: 'الصيدلية ونقطة البيع',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — الصيدلية' },
+            branches: { name: 'الصيدلية الداخلية POS' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: true,
+                canPrintReceipts: true,
+                canPrintClinical: true,
+                canReadSheet: true
+            },
+            permissionsSummary: 'صرف الروشتات الإلكترونية • فاحص التداخلات الدوائية • نقطة البيع POS وتنبيهات الصلاحية'
+        },
+        {
+            id: 'usr_trial_demo',
+            username: 'trial',
+            email: 'trial@alwagih.com',
+            aliases: ['trial', 'demo', 'تجريبي', 'يوزر تجريبي', 'تجربة', 'ديمو', 'demo@alwagih.com'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'يوزر تجريبي (تجربة النظام)',
+            role: 'trial',
+            role_label: 'يوزر تجريبي (مرة واحدة)',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            isOneTimeTrial: true,
+            clinics: { name: 'بيئة العرض والتجربة — نظام الوجيه' },
+            branches: { name: 'جلسة تجريبية لمرة واحدة' },
+            permissions: {
+                fullAccess: true,
+                canViewPrices: true,
+                canPrintAll: true,
+                canReadSheet: true,
+                canWriteSheet: false,
+                canEditRecords: true,
+                canDeleteRecords: false,
+                canReopenVisits: true,
+                canBook: true,
+                canBillPatients: true,
+                canPrescribe: true,
+                canOrderLab: true,
+                canOrderRad: true,
+                canWriteMedicalReport: true
+            },
+            permissionsSummary: 'تجربة شاملة لكل شاشات السيستم لمرة واحدة فقط • يتطلب إذن مدير العيادة لإعادة التشغيل مرة أخرى'
         }
     ],
 
+    normalizeDigits(val) {
+        return String(val || '')
+            .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+            .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+    },
+
+    // =========================================================================
+    // محرك وضع تشغيل المنشأة (6 أوضاع تشغيل بنفس هيكل اليوزرات والصلاحيات)
+    // =========================================================================
+    getFacilityModeState() {
+        try {
+            const raw = localStorage.getItem(this.FACILITY_MODE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && this.FACILITY_MODES[parsed.mode]) return parsed;
+            }
+        } catch (e) {}
+        return { mode: 'poly', lockedByManager: false, updatedAt: new Date().toISOString() };
+    },
+
+    getFacilityMode() {
+        const st = this.getFacilityModeState();
+        return this.FACILITY_MODES[st.mode] || this.FACILITY_MODES.poly;
+    },
+
+    setFacilityMode(modeKey, lockMode = null) {
+        if (!this.FACILITY_MODES[modeKey]) return;
+        const cur = this.getFacilityModeState();
+        if (cur.lockedByManager && lockMode === null && !this.isClinicManagerMaster()) {
+            const prof = this.getCurrentProfile();
+            if (!prof || prof.role !== 'admin') {
+                if (typeof Utils !== 'undefined') Utils.showToast('🔒 وضع المنشأة مثبت حالياً بواسطة مدير العيادة', 'warning');
+                return;
+            }
+        }
+        const next = {
+            mode: modeKey,
+            lockedByManager: lockMode !== null ? Boolean(lockMode) : cur.lockedByManager,
+            updatedAt: new Date().toISOString()
+        };
+        localStorage.setItem(this.FACILITY_MODE_KEY, JSON.stringify(next));
+        window.dispatchEvent(new CustomEvent('alwagih_facility_mode_changed', { detail: next }));
+        if (typeof this.applyFacilityModeToLoginPage === 'function') {
+            this.applyFacilityModeToLoginPage();
+        }
+        if (typeof Utils !== 'undefined') {
+            const info = this.FACILITY_MODES[modeKey];
+            Utils.showToast(`${info.icon} تم تفعيل وضع: ${info.title}`, 'success');
+        }
+    },
+
+    // =========================================================================
+    // محرك اليوزر التجريبي لمرة واحدة فقط (One-Time Trial Quota Engine)
+    // =========================================================================
+    getTrialState() {
+        try {
+            const raw = localStorage.getItem(this.TRIAL_STATE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed.allowedRuns === 'number') return parsed;
+            }
+        } catch (e) {}
+        const init = {
+            allowedRuns: 1,
+            usedCount: 0,
+            activeSessionToken: null,
+            lastLoginAt: null,
+            lastGrantedAt: new Date().toISOString(),
+            lastGrantedBy: 'الإعداد الأولي (مسموح بمرة واحدة)',
+            history: []
+        };
+        localStorage.setItem(this.TRIAL_STATE_KEY, JSON.stringify(init));
+        return init;
+    },
+
+    saveTrialState(st) {
+        localStorage.setItem(this.TRIAL_STATE_KEY, JSON.stringify(st));
+        return st;
+    },
+
+    grantSingleTrialRun() {
+        const prof = this.getCurrentProfile();
+        const isMgr = this.isClinicManagerMaster() || (prof && (prof.role === 'admin' || prof.role === 'superadmin'));
+        if (!isMgr) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ هذه الصلاحية حصرية لمدير العيادة فقط', 'error');
+            return null;
+        }
+        const st = this.getTrialState();
+        st.allowedRuns = 1; // دائماً مرة واحدة فقط في كل سماح
+        st.activeSessionToken = null;
+        st.lastGrantedAt = new Date().toISOString();
+        st.lastGrantedBy = (prof && prof.full_name) || 'مدير العيادة';
+        st.history = st.history || [];
+        st.history.unshift({
+            action: 'منح إذن تشغيل لمرة واحدة فقط',
+            by: st.lastGrantedBy,
+            at: new Date().toLocaleString('ar-EG')
+        });
+        st.history = st.history.slice(0, 20);
+        this.saveTrialState(st);
+        // تأكد أيضاً أن حساب التجريبي نشط
+        this.updateUser('usr_trial_demo', { active: true });
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast('✅ تم السماح لليوزر التجريبي بالتشغيل لمرة واحدة فقط!', 'success');
+        }
+        this.refreshGovernanceBadges();
+        return st;
+    },
+
+    revokeTrialRun() {
+        const st = this.getTrialState();
+        st.allowedRuns = 0;
+        st.activeSessionToken = null;
+        st.history = st.history || [];
+        st.history.unshift({
+            action: 'إيقاف / سحب إذن اليوزر التجريبي',
+            by: 'مدير العيادة',
+            at: new Date().toLocaleString('ar-EG')
+        });
+        this.saveTrialState(st);
+        sessionStorage.removeItem('alwagih_trial_tab_token');
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast('🔒 تم قفل اليوزر التجريبي فوراً — لن يفتح إلا بإذن جديد', 'info');
+        }
+        this.refreshGovernanceBadges();
+        return st;
+    },
+
+    // =========================================================================
+    // إدارة المستخدمين وترحيل سياسة كلمة المرور الموحدة 4738
+    // =========================================================================
     getUsers() {
+        let users = null;
         try {
             const stored = localStorage.getItem(this.USERS_STORAGE_KEY);
             if (stored) {
                 const parsed = JSON.parse(stored);
                 if (Array.isArray(parsed) && parsed.length >= 3) {
-                    // ترحيل تلقائي لأسماء العرض الموحدة والأسماء العربية المختصرة دون المساس بكلمات المرور المعدلة
-                    let changed = false;
-                    parsed.forEach(u => {
-                        const def = this.DEFAULT_ACTIVE_USERS.find(d => d.id === u.id || d.role === u.role);
-                        if (!def) return;
-                        if (u.full_name === 'مدير العيادة (كافة الصلاحيات)' || u.full_name === 'مسؤول الاستقبال والريسبشن' || u.full_name === 'د. طبيب العيادة المعالج') {
-                            u.full_name = def.full_name;
-                            changed = true;
-                        }
-                        if (u.role_label !== def.role_label) {
-                            u.role_label = def.role_label;
-                            changed = true;
-                        }
-                        const mergedAliases = Array.from(new Set([...(u.aliases || []), ...def.aliases]));
-                        if (!u.aliases || mergedAliases.length !== u.aliases.length) {
-                            u.aliases = mergedAliases;
-                            changed = true;
-                        }
-                    });
-                    // إضافة حسابي طبيب الأسنان والمعمل تلقائياً للمتصفحات المحفوظة سابقاً دون المساس بأي باسورد معدل
-                    this.DEFAULT_ACTIVE_USERS.forEach(def => {
-                        if (!parsed.some(u => u.id === def.id || u.role === def.role)) {
-                            parsed.push(JSON.parse(JSON.stringify(def)));
-                            changed = true;
-                        }
-                    });
-                    if (changed) this.saveUsers(parsed);
-                    return parsed;
+                    users = parsed;
                 }
             }
         } catch (e) {}
-        this.saveUsers(this.DEFAULT_ACTIVE_USERS);
-        return JSON.parse(JSON.stringify(this.DEFAULT_ACTIVE_USERS));
+
+        if (!users) {
+            users = JSON.parse(JSON.stringify(this.DEFAULT_ACTIVE_USERS));
+            localStorage.setItem(this.PW_4738_POLICY_KEY, 'done');
+            this.saveUsers(users);
+            return users;
+        }
+
+        let changed = false;
+        // ضمان وجود جميع المستخدمين الأساسيين الجدد (مدير الريسبشن، المحاسب، الصيدلي، اليوزر التجريبي، إلخ)
+        this.DEFAULT_ACTIVE_USERS.forEach(def => {
+            const existing = users.find(u => u.id === def.id || (u.isSystemCore !== false && u.role === def.role && def.role !== 'receptionist'));
+            if (!existing) {
+                users.push(JSON.parse(JSON.stringify(def)));
+                changed = true;
+            } else {
+                const mergedAliases = Array.from(new Set([...(existing.aliases || []), ...(def.aliases || [])]));
+                if (!existing.aliases || mergedAliases.length !== existing.aliases.length) {
+                    existing.aliases = mergedAliases;
+                    changed = true;
+                }
+                if (existing.permissionsGranted === undefined) {
+                    existing.permissionsGranted = true;
+                    changed = true;
+                }
+                if (def.isSystemCore) {
+                    existing.permissions = { ...(def.permissions || {}), ...(existing.permissions || {}) };
+                    // ضمان صلاحيات التعديل والمسح وفتح الزيارات لمدير الريسبشن والمحاسب ومدير العيادة
+                    if (['admin', 'reception_manager', 'accountant'].includes(existing.role)) {
+                        existing.permissions.canEditRecords = true;
+                        existing.permissions.canDeleteRecords = true;
+                        existing.permissions.canReopenVisits = true;
+                    }
+                    if (existing.role === 'receptionist' && existing.isSystemCore !== false) {
+                        existing.permissions.canEditRecords = false;
+                        existing.permissions.canDeleteRecords = false;
+                        existing.permissions.canReopenVisits = false;
+                    }
+                }
+            }
+        });
+
+        // تطبيق سياسة توحيد كلمة المرور 4738 مرة واحدة لجميع اليوزرات مع حفظ أي تعديل لاحق
+        if (localStorage.getItem(this.PW_4738_POLICY_KEY) !== 'done') {
+            users.forEach(u => {
+                u.password = '4738';
+                u.requirePassword = true;
+            });
+            localStorage.setItem(this.PW_4738_POLICY_KEY, 'done');
+            changed = true;
+        }
+
+        if (changed) this.saveUsers(users);
+        return users;
     },
 
     saveUsers(users) {
@@ -242,10 +640,12 @@ const Auth = {
         const users = this.getUsers();
         const idx = users.findIndex(u => u.id === userId);
         if (idx === -1) return null;
+        if (updates.password !== undefined) {
+            updates.password = this.normalizeDigits(updates.password).trim();
+        }
         users[idx] = { ...users[idx], ...updates };
         this.saveUsers(users);
 
-        // تحديث الجلسة الحالية إذا كان هو نفس المستخدم
         const current = this.getCurrentProfile();
         if (current && current.id === userId) {
             const safeProfile = { ...users[idx] };
@@ -255,12 +655,186 @@ const Auth = {
         return users[idx];
     },
 
+    // إنشاء حسابات موظفين جدد بدون صلاحيات (صلاحية مدير الريسبشن أو مدير العيادة)
+    createPendingStaffUser({ fullName, identifier, jobTitle, password }) {
+        const creator = this.getCurrentProfile();
+        if (!creator || !['reception_manager', 'admin', 'superadmin', 'accountant'].includes(creator.role)) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ غير مصرح بإنشاء حسابات مستخدمين', 'error');
+            return { error: 'unauthorized' };
+        }
+
+        const cleanName = String(fullName || '').trim();
+        let cleanLogin = String(identifier || '').toLowerCase().trim();
+        if (!cleanName || !cleanLogin) {
+            return { error: 'يرجى إدخال اسم الموظف واسم الدخول' };
+        }
+        const username = cleanLogin.includes('@') ? cleanLogin.split('@')[0] : cleanLogin;
+        const email = cleanLogin.includes('@') ? cleanLogin : `${cleanLogin}@alwagih.com`;
+
+        if (this.findUserByLogin(email) || this.findUserByLogin(username)) {
+            return { error: `اسم الدخول (${cleanLogin}) مستخدم بالفعل` };
+        }
+
+        const cleanPass = this.normalizeDigits(password || '4738').trim() || '4738';
+        const newUser = {
+            id: 'usr_staff_' + Date.now() + '_' + Math.floor(Math.random() * 900 + 100),
+            username,
+            email,
+            aliases: [username, email, cleanName],
+            password: cleanPass,
+            requirePassword: true,
+            full_name: cleanName,
+            job_title: String(jobTitle || 'موظف استقبال').trim(),
+            role: 'pending_staff',
+            role_label: 'حساب بدون صلاحيات (بانتظار التفعيل)',
+            active: true,
+            isSystemCore: false,
+            permissionsGranted: false,
+            createdBy: creator.full_name || creator.role_label,
+            createdByRole: creator.role,
+            createdAt: new Date().toISOString(),
+            clinics: { name: 'نظام الوجيه الطبي' },
+            branches: { name: String(jobTitle || 'موظف جديد').trim() },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: false,
+                canPrintReceipts: false,
+                canWriteSheet: false,
+                canReadSheet: false,
+                canEditRecords: false,
+                canDeleteRecords: false,
+                canReopenVisits: false,
+                canBook: false,
+                canBillPatients: false,
+                canPrescribe: false
+            },
+            permissionsSummary: '⏳ بدون صلاحيات حالياً — بانتظار اعتماد ومنح الصلاحيات من مدير العيادة أو المحاسب'
+        };
+
+        const users = this.getUsers();
+        users.push(newUser);
+        this.saveUsers(users);
+        return { user: newUser };
+    },
+
+    // منح وتعديل صلاحيات المستخدمين (حصرياً لمدير العيادة والمحاسب فقط!)
+    grantUserPermissions(userId, { targetRole, roleLabel, permissions, active = true }) {
+        const actor = this.getCurrentProfile();
+        const isAllowed = this.isClinicManagerMaster() || (actor && ['admin', 'superadmin', 'accountant'].includes(actor.role));
+        if (!isAllowed) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ منح الصلاحيات حصري لمدير العيادة والمحاسب فقط!', 'error');
+            return null;
+        }
+        // المحاسب لا يعدل حساب مدير العيادة الرئيسي
+        const users = this.getUsers();
+        const target = users.find(u => u.id === userId);
+        if (!target) return null;
+        if (target.role === 'admin' && actor && actor.role === 'accountant' && !this.isClinicManagerMaster()) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ لا يمكن تعديل صلاحيات مدير العيادة الأعلى', 'error');
+            return null;
+        }
+
+        const summaryParts = [];
+        if (permissions.canBook) summaryParts.push('الحجز والمواعيد');
+        if (permissions.canBillPatients) summaryParts.push('التحصيل والإيصالات');
+        if (permissions.canViewPrices) summaryParts.push('رؤية الأسعار');
+        if (permissions.canEditRecords) summaryParts.push('تعديل البيانات');
+        if (permissions.canDeleteRecords) summaryParts.push('مسح البيانات');
+        if (permissions.canReopenVisits) summaryParts.push('فتح الزيارات للتعديل');
+        if (permissions.canWriteSheet) summaryParts.push('مزامنة الشيت');
+        if (permissions.canPrescribe) summaryParts.push('الروشتة والفحوصات');
+
+        const hasAnyPerm = Object.values(permissions || {}).some(Boolean) || (targetRole && targetRole !== 'pending_staff');
+        return this.updateUser(userId, {
+            role: targetRole || 'receptionist',
+            role_label: roleLabel || target.role_label,
+            permissions,
+            permissionsGranted: Boolean(hasAnyPerm),
+            grantedBy: (actor && actor.full_name) || 'مدير العيادة',
+            grantedAt: new Date().toISOString(),
+            active: Boolean(active),
+            permissionsSummary: summaryParts.length > 0 ? summaryParts.join(' • ') : 'صلاحيات مخصصة معتمدة'
+        });
+    },
+
+    deleteCustomUser(userId) {
+        const actor = this.getCurrentProfile();
+        const isAllowed = this.isClinicManagerMaster() || (actor && ['admin', 'superadmin', 'accountant'].includes(actor.role));
+        if (!isAllowed) return false;
+        const users = this.getUsers();
+        const target = users.find(u => u.id === userId);
+        if (!target || target.isSystemCore) return false;
+        this.saveUsers(users.filter(u => u.id !== userId));
+        return true;
+    },
+
+    getPendingPermissionsCount() {
+        return this.getUsers().filter(u => u.permissionsGranted === false).length;
+    },
+
+    // =========================================================================
+    // مرور مدير العيادة لأي يوزر بدون باسورد (Manager Master Pass-Through)
+    // =========================================================================
+    isClinicManagerMaster() {
+        try {
+            const raw = localStorage.getItem(this.MANAGER_MASTER_KEY);
+            if (!raw) return false;
+            const parsed = JSON.parse(raw);
+            return Boolean(parsed && parsed.active === true);
+        } catch (e) {
+            return false;
+        }
+    },
+
+    setClinicManagerMaster(active) {
+        if (active) {
+            localStorage.setItem(this.MANAGER_MASTER_KEY, JSON.stringify({
+                active: true,
+                managerId: 'usr_clinic_manager',
+                startedAt: new Date().toISOString()
+            }));
+        } else {
+            localStorage.removeItem(this.MANAGER_MASTER_KEY);
+        }
+    },
+
+    managerSwitchToUser(identifierOrRole) {
+        const cur = this.getCurrentProfile();
+        if (!this.isClinicManagerMaster() && (!cur || (cur.role !== 'admin' && cur.role !== 'superadmin'))) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ ميزة المرور بدون باسورد متاحة لمدير العيادة فقط', 'error');
+            return null;
+        }
+        this.setClinicManagerMaster(true);
+        const users = this.getUsers();
+        const target = users.find(u => u.id === identifierOrRole || u.role === identifierOrRole || u.email === identifierOrRole);
+        if (!target) return null;
+
+        const safeProfile = { ...target };
+        delete safeProfile.password;
+        safeProfile.logged_in_at = new Date().toISOString();
+        safeProfile.impersonatedByManager = target.role !== 'admin';
+
+        localStorage.setItem('alwagih_profile', JSON.stringify(safeProfile));
+        localStorage.setItem('alwagih_auth_session', 'active');
+
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast(`👑 مرور مباشر كمدير عيادة إلى حساب: ${safeProfile.full_name} (بدون باسورد)`, 'success');
+        }
+        this.redirectByRole(safeProfile.role);
+        return safeProfile;
+    },
+
+    returnToClinicManager() {
+        if (!this.isClinicManagerMaster()) return;
+        return this.managerSwitchToUser('usr_clinic_manager');
+    },
+
     findUserByLogin(identifier) {
         const key = (identifier || '').toLowerCase().trim();
         if (!key) return null;
         const users = this.getUsers();
         return users.find(u =>
-            u.email.toLowerCase() === key ||
+            (u.email && u.email.toLowerCase() === key) ||
             (u.username && u.username.toLowerCase() === key) ||
             (Array.isArray(u.aliases) && u.aliases.some(a => a.toLowerCase() === key))
         ) || null;
@@ -271,82 +845,127 @@ const Auth = {
         return isSubDir ? `../../${targetPath}` : `./${targetPath}`;
     },
 
+    // =========================================================================
+    // تسجيل الدخول والتحقق من اليوزر التجريبي وحسابات الموظفين الجديدة
+    // =========================================================================
     async login(email, password) {
         const normalized = (email || '').toLowerCase().trim();
-        const pass = (password || '').trim();
+        const rawPass = (password || '').trim();
+        const normalizedPass = this.normalizeDigits(rawPass);
 
         const isEn = typeof I18n !== 'undefined' && I18n.currentLang === 'en';
         if (!normalized) {
-            if (typeof Utils !== 'undefined') Utils.showToast(isEn ? 'Please enter your email or username' : 'يرجى إدخال البريد الإلكتروني أو اسم المستخدم', 'warning');
+            if (typeof Utils !== 'undefined') Utils.showToast(isEn ? 'Please enter username or email' : 'يرجى إدخال البريد الإلكتروني أو اسم المستخدم', 'warning');
             return null;
         }
 
-        // 1. البحث عن الحساب ضمن المستخدمين الثلاثة المفعلين أولاً
         const matchedUser = this.findUserByLogin(normalized);
-
-        // المحاولة عبر Supabase إذا كانت مهيأة فعلياً وكان الحساب يحتاج كلمة مرور
-        if (pass && typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
-            try {
-                const loginPromise = window.db.auth.signInWithPassword({
-                    email: normalized,
-                    password: pass
-                });
-                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Auth Timeout')), 3000));
-                const { data, error } = await Promise.race([loginPromise, timeoutPromise]);
-
-                if (!error && data && data.user) {
-                    const profile = await this.getUserProfile(data.user.id);
-                    if (profile) {
-                        if (typeof Utils !== 'undefined') Utils.showToast(`أهلاً بك يا ${profile.full_name}`, 'success');
-                        this.redirectByRole(profile.role);
-                        return { user: data.user, profile };
-                    }
-                }
-            } catch (err) {
-                console.warn('Supabase auth skipped, using active local accounts:', err);
-            }
-        }
-
-        // 2. التحقق الصارم من حسابات المستخدمين الثلاثة المفعلين
         if (!matchedUser) {
-            if (typeof Utils !== 'undefined') Utils.showToast(isEn ? '❌ Account not found! Use one of the 3 active accounts (Manager, Reception, Doctor)' : '❌ الحساب غير موجود! استخدم أحد الحسابات الثلاثة المفعّلة (مدير العيادة، الريسبشن، الطبيب)', 'error');
+            if (typeof Utils !== 'undefined') Utils.showToast('❌ الحساب غير موجود! اختر أحد الحسابات المفعّلة من القائمة', 'error');
             return null;
         }
 
         if (!matchedUser.active) {
-            if (typeof Utils !== 'undefined') Utils.showToast(isEn ? '⛔ This account is currently disabled. Contact Clinic Manager.' : '⛔ هذا الحساب موقوف حالياً. يرجى مراجعة مدير العيادة لتفعيله.', 'error');
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ هذا الحساب موقوف حالياً. يرجى مراجعة مدير العيادة أو المحاسب لتفعيله.', 'error');
             return null;
         }
 
-        const needsPassword = Boolean(matchedUser.requirePassword !== false && matchedUser.password && matchedUser.password.length > 0);
+        // فحص الحسابات المنشأة بواسطة مدير الريسبشن والتي لم تُمنح صلاحيات بعد
+        if (matchedUser.permissionsGranted === false || matchedUser.role === 'pending_staff') {
+            if (typeof Utils !== 'undefined') {
+                Utils.showToast('⏳ هذا الحساب بدون صلاحيات حالياً — يرجى مراجعة «مدير العيادة» أو «المحاسب» لمنح الصلاحيات وتفعيله.', 'warning');
+            }
+            return null;
+        }
+
+        // السماح لمدير العيادة بالمرور لأي حساب بدون باسورد إذا كانت جلسة المدير مفعّلة
+        const managerBypass = this.isClinicManagerMaster() && matchedUser.role !== 'admin';
+
+        const storedPassNorm = this.normalizeDigits(matchedUser.password || '');
+        const needsPassword = !managerBypass && Boolean(matchedUser.requirePassword !== false && storedPassNorm.length > 0);
         if (needsPassword) {
-            if (!pass) {
-                if (typeof Utils !== 'undefined') Utils.showToast(isEn ? 'Please enter the password for this account' : 'يرجى إدخال كلمة المرور لهذا الحساب', 'warning');
+            if (!normalizedPass) {
+                if (typeof Utils !== 'undefined') Utils.showToast('🔑 يرجى إدخال كلمة المرور (الافتراضية: 4738)', 'warning');
                 return null;
             }
-            if (matchedUser.password !== pass) {
-                if (typeof Utils !== 'undefined') Utils.showToast(isEn ? '❌ Incorrect password! Please check and try again.' : '❌ كلمة المرور غير صحيحة! يرجى التأكد وإعادة المحاولة.', 'error');
+            if (storedPassNorm !== normalizedPass && matchedUser.password !== rawPass) {
+                if (typeof Utils !== 'undefined') Utils.showToast('❌ كلمة المرور غير صحيحة! يرجى التأكد وإعادة المحاولة.', 'error');
                 return null;
             }
+        }
+
+        // فحص صارم لليوزر التجريبي (يعمل لمرة واحدة فقط!)
+        if (matchedUser.role === 'trial' || matchedUser.isOneTimeTrial) {
+            const trialSt = this.getTrialState();
+            if (trialSt.allowedRuns <= 0) {
+                this.showTrialBlockedDialog();
+                return null;
+            }
+            // استهلاك المرة الواحدة فوراً عند تسجيل الدخول
+            const token = 'trial_tok_' + Date.now();
+            trialSt.allowedRuns = 0;
+            trialSt.usedCount = (trialSt.usedCount || 0) + 1;
+            trialSt.activeSessionToken = token;
+            trialSt.lastLoginAt = new Date().toISOString();
+            trialSt.history = trialSt.history || [];
+            trialSt.history.unshift({
+                action: `بدء الجلسة التجريبية رقم #${trialSt.usedCount} (استُنفدت المرة الواحدة)`,
+                by: 'زائر تجريبي',
+                at: new Date().toLocaleString('ar-EG')
+            });
+            this.saveTrialState(trialSt);
+            sessionStorage.setItem('alwagih_trial_tab_token', token);
+        }
+
+        // إذا سجل مدير العيادة دخوله بكلمة المرور → تفعيل صلاحية المرور السريع لأي يوزر بدون باسورد
+        if (matchedUser.role === 'admin' || matchedUser.role === 'superadmin') {
+            this.setClinicManagerMaster(true);
         }
 
         const safeProfile = { ...matchedUser };
         delete safeProfile.password;
         safeProfile.logged_in_at = new Date().toISOString();
+        safeProfile.impersonatedByManager = Boolean(managerBypass);
 
         localStorage.setItem('alwagih_profile', JSON.stringify(safeProfile));
         localStorage.setItem('alwagih_auth_session', 'active');
 
         if (typeof Utils !== 'undefined') {
-            Utils.showToast(isEn ? `✅ Welcome! Opening ${safeProfile.role} dashboard...` : `✅ أهلاً بك يا ${safeProfile.full_name} — جاري فتح لوحة ${safeProfile.role_label}...`, 'success');
+            Utils.showToast(`✅ أهلاً بك يا ${safeProfile.full_name} — جاري فتح لوحة ${safeProfile.role_label}...`, 'success');
         }
         this.redirectByRole(safeProfile.role);
         return { user: { id: safeProfile.id, email: safeProfile.email }, profile: safeProfile };
     },
 
-    quickLogin(role) {
+    showTrialBlockedDialog() {
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast('🔒 انتهت صلاحية اليوزر التجريبي (يعمل لمرة واحدة فقط) — يجب السماح من مدير العيادة!', 'error');
+        }
+        let dlg = document.getElementById('alwagih-trial-blocked-modal');
+        if (dlg) dlg.remove();
+        dlg = document.createElement('div');
+        dlg.id = 'alwagih-trial-blocked-modal';
+        dlg.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        dlg.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border-2 border-amber-400 shadow-2xl text-center space-y-4">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-3xl">🔒</div>
+                <h3 class="text-lg font-black text-slate-900 dark:text-white">اليوزر التجريبي يعمل لمرة واحدة فقط</h3>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    تم استنفاد مرة التشغيل المسموحة لليوزر التجريبي.<br>
+                    لإعادة فتح التجربة <strong>لمرة واحدة جديدة</strong>، يجب الدخول بحساب <strong>«مدير العيادة»</strong> والضغط على أيقونة <strong>(🎟️ السماح لليوزر التجريبي لمرة واحدة)</strong>.
+                </p>
+                <div class="flex items-center justify-center gap-2 pt-2">
+                    <button type="button" onclick="document.getElementById('alwagih-trial-blocked-modal').remove(); Auth.quickLogin('admin');" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-md">👑 دخول مدير العيادة للتفعيل</button>
+                    <button type="button" onclick="document.getElementById('alwagih-trial-blocked-modal').remove();" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold">إغلاق</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(dlg);
+    },
+
+    quickLogin(roleOrId) {
         const users = this.getUsers();
-        const target = users.find(u => u.role === role);
+        const target = users.find(u => u.id === roleOrId || u.role === roleOrId);
         if (!target) return;
 
         if (!target.active) {
@@ -354,10 +973,15 @@ const Auth = {
             return;
         }
 
-        // إذا كان الحساب بدون كلمة مرور (مثل الريسبشن) → دخول فوري ومباشر بضغطة زر!
-        const needsPassword = Boolean(target.requirePassword !== false && target.password && target.password.length > 0);
-        if (!needsPassword) {
-            this.login(target.email, '');
+        // إذا كان مدير العيادة مسجلاً للدخول حالياً → مرور فوري بدون باسورد لأي يوزر!
+        if (this.isClinicManagerMaster() && target.role !== 'trial') {
+            this.managerSwitchToUser(target.id);
+            return;
+        }
+
+        // فحص مسبق لليوزر التجريبي إذا كان مستنفداً
+        if (target.role === 'trial' && this.getTrialState().allowedRuns <= 0) {
+            this.showTrialBlockedDialog();
             return;
         }
 
@@ -368,28 +992,9 @@ const Auth = {
             passInput.value = '';
             passInput.focus();
             if (typeof Utils !== 'undefined') {
-                Utils.showToast(`تم اختيار حساب (${target.role_label}) — أدخل كلمة المرور للدخول`, 'info');
+                Utils.showToast(`تم اختيار حساب (${target.full_name}) — أدخل كلمة المرور للدخول`, 'info');
             }
-            return;
         }
-    },
-
-    async getUserProfile(userId) {
-        if (window.db) {
-            try {
-                const { data, error } = await window.db
-                    .from('users_profiles')
-                    .select('*, clinics(name), branches(name)')
-                    .eq('id', userId)
-                    .single();
-
-                if (!error && data) {
-                    localStorage.setItem('alwagih_profile', JSON.stringify(data));
-                    return data;
-                }
-            } catch (e) {}
-        }
-        return this.getCurrentProfile();
     },
 
     getCurrentProfile() {
@@ -397,15 +1002,16 @@ const Auth = {
             const stored = localStorage.getItem('alwagih_profile');
             if (!stored) return null;
             const parsed = JSON.parse(stored);
-            // التحقق من حالة التفعيل والصلاحيات المحدثة
             const users = this.getUsers();
-            const liveUser = users.find(u => u.id === parsed.id || u.role === parsed.role);
+            const liveUser = users.find(u => u.id === parsed.id) || users.find(u => u.isSystemCore && u.role === parsed.role);
             if (liveUser) {
                 return {
                     ...parsed,
                     active: liveUser.active,
                     full_name: liveUser.full_name,
+                    role: liveUser.role,
                     role_label: liveUser.role_label,
+                    permissionsGranted: liveUser.permissionsGranted,
                     permissions: liveUser.permissions
                 };
             }
@@ -422,17 +1028,55 @@ const Auth = {
         return Boolean(profile.permissions && profile.permissions[permName]);
     },
 
+    // صلاحية التعديل ومسح البيانات وفتح الزيارات للتعديل: حصرياً لمدير العيادة، مدير الريسبشن، والمحاسب (أو من مُنح الصلاحية صراحةً)
+    canModifyVisits() {
+        const profile = this.getCurrentProfile();
+        if (!profile) return false;
+        if (['admin', 'superadmin', 'reception_manager', 'accountant'].includes(profile.role)) return true;
+        return Boolean(profile.permissions && (profile.permissions.canEditRecords || profile.permissions.canReopenVisits));
+    },
+
+    canDeleteVisits() {
+        const profile = this.getCurrentProfile();
+        if (!profile) return false;
+        if (['admin', 'superadmin', 'reception_manager', 'accountant'].includes(profile.role)) return true;
+        return Boolean(profile.permissions && profile.permissions.canDeleteRecords);
+    },
+
+    canGrantUserPermissions() {
+        const profile = this.getCurrentProfile();
+        if (this.isClinicManagerMaster()) return true;
+        if (!profile) return false;
+        return ['admin', 'superadmin', 'accountant'].includes(profile.role);
+    },
+
     canWriteSheet() {
         const profile = this.getCurrentProfile();
         if (!profile) return false;
-        return profile.role === 'admin' || profile.role === 'superadmin' || profile.role === 'receptionist';
+        return ['admin', 'superadmin', 'reception_manager', 'receptionist', 'accountant'].includes(profile.role) || this.hasPermission('canWriteSheet');
     },
 
     canViewPrices() {
         const profile = this.getCurrentProfile();
         if (!profile) return false;
         if (profile.role === 'doctor') return false;
-        return profile.role === 'admin' || profile.role === 'superadmin' || profile.role === 'receptionist' || profile.role === 'accountant';
+        return ['admin', 'superadmin', 'reception_manager', 'receptionist', 'accountant', 'trial'].includes(profile.role) || this.hasPermission('canViewPrices');
+    },
+
+    logVisitPrivilegeAction(actionType, recordCode, details) {
+        try {
+            const prof = this.getCurrentProfile();
+            const logs = JSON.parse(localStorage.getItem(this.VISIT_AUDIT_KEY) || '[]');
+            logs.unshift({
+                id: 'va_' + Date.now(),
+                timestamp: new Date().toLocaleString('ar-EG'),
+                action_type: actionType,
+                record_code: recordCode,
+                authorized_by: prof ? `${prof.full_name} (${prof.role_label})` : 'مسؤول معتمد',
+                details: details || ''
+            });
+            localStorage.setItem(this.VISIT_AUDIT_KEY, JSON.stringify(logs.slice(0, 150)));
+        } catch (e) {}
     },
 
     redirectByRole(role) {
@@ -440,71 +1084,780 @@ const Auth = {
         const targetUrl = this.getRelativePath(route);
         setTimeout(() => {
             window.location.href = targetUrl;
-        }, 250);
+        }, 200);
     },
 
     async protectRoute(allowedRoles = []) {
         if (!window.db && typeof initSupabase === 'function') initSupabase();
 
-        // 1. فحص جلسة Supabase الحية إن كانت مهيأة
-        if (typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
-            try {
-                const { data: { session } } = await window.db.auth.getSession();
-                if (session && session.user) {
-                    const profile = this.getCurrentProfile() || await this.getUserProfile(session.user.id);
-                    if (profile && (allowedRoles.length === 0 || allowedRoles.includes(profile.role) || profile.role === 'admin')) {
-                        return { user: session.user, profile };
-                    }
-                }
-            } catch (e) {}
-        }
-
-        // 2. فحص الجلسة المفعلة محلياً
         const profile = this.getCurrentProfile();
         const isSessionActive = localStorage.getItem('alwagih_auth_session') === 'active';
 
-        // إذا لم يسجل الدخول أو الحساب موقوف → توجيه إجباري لبوابة تسجيل الدخول
-        const isEnRoute = typeof I18n !== 'undefined' && I18n.currentLang === 'en';
-        if (!profile || !isSessionActive || profile.active === false) {
+        if (!profile || !isSessionActive || profile.active === false || profile.permissionsGranted === false) {
             if (typeof Utils !== 'undefined') {
-                Utils.showToast(isEnRoute ? '🔒 Please sign in with an active account first' : '🔒 يرجى تسجيل الدخول أولاً بأحد الحسابات المفعّلة', 'warning');
+                Utils.showToast('🔒 يرجى تسجيل الدخول أولاً بأحد الحسابات المفعّلة', 'warning');
             }
-            if (typeof window !== 'undefined' && window.location && window.location.pathname && window.location.pathname.includes('/dashboards/')) {
-                setTimeout(() => {
-                    window.location.href = this.getRelativePath('index.html');
-                }, 400);
+            if (window.location.pathname.includes('/dashboards/')) {
+                setTimeout(() => { window.location.href = this.getRelativePath('index.html'); }, 350);
             }
             return null;
         }
 
-        // 3. مدير العيادة له كافة الصلاحيات على كل الشاشات
-        if (profile.role === 'admin' || profile.role === 'superadmin') {
+        // التحقق من جلسة اليوزر التجريبي النشطة (تستمر خلال الجلسة الواحدة فقط وتنتهي فور الخروج أو إغلاق التبويب)
+        if (profile.role === 'trial') {
+            const trialSt = this.getTrialState();
+            const tabTok = sessionStorage.getItem('alwagih_trial_tab_token');
+            if (!tabTok || !trialSt.activeSessionToken || tabTok !== trialSt.activeSessionToken) {
+                localStorage.removeItem('alwagih_profile');
+                localStorage.removeItem('alwagih_auth_session');
+                if (window.location.pathname.includes('/dashboards/')) {
+                    window.location.href = this.getRelativePath('index.html');
+                }
+                return null;
+            }
+            this.injectGovernanceBar();
             return { user: { id: profile.id, email: profile.email }, profile };
         }
 
-        // 4. منع أي دور من فتح شاشة غير مصرح له بها
-        if (allowedRoles.length > 0 && !allowedRoles.includes(profile.role)) {
+        // مدير العيادة له حق الوصول الشامل لكل الشاشات
+        if (profile.role === 'admin' || profile.role === 'superadmin') {
+            this.injectGovernanceBar();
+            return { user: { id: profile.id, email: profile.email }, profile };
+        }
+
+        // السماح لمدير الريسبشن والمحاسب بدخول شاشة الاستقبال لتعديل/مسح/فتح الزيارات
+        const expandedAllowed = [...allowedRoles];
+        if (expandedAllowed.includes('receptionist')) {
+            if (!expandedAllowed.includes('reception_manager')) expandedAllowed.push('reception_manager');
+            if (!expandedAllowed.includes('accountant')) expandedAllowed.push('accountant');
+        }
+
+        if (expandedAllowed.length > 0 && !expandedAllowed.includes(profile.role)) {
             if (typeof Utils !== 'undefined') {
-                Utils.showToast(`⛔ غير مصرح لحساب (${profile.role_label || profile.role}) بالدخول لهذه الشاشة — جاري إعادتك للوحتك`, 'error');
+                Utils.showToast(`⛔ غير مصرح لحساب (${profile.role_label}) بالدخول لهذه الشاشة — جاري إعادتك للوحتك`, 'error');
             }
             this.redirectByRole(profile.role);
             return null;
         }
 
+        this.injectGovernanceBar();
         return { user: { id: profile.id, email: profile.email }, profile };
     },
 
     async logout() {
-        if (window.db) {
-            try {
-                await window.db.auth.signOut();
-            } catch (e) {}
+        const prof = this.getCurrentProfile();
+        if (prof && prof.role === 'trial') {
+            const st = this.getTrialState();
+            st.activeSessionToken = null;
+            this.saveTrialState(st);
+            sessionStorage.removeItem('alwagih_trial_tab_token');
         }
+        // إذا ضغط مدير العيادة تسجيل خروج كامل ننهي جلسة المرور السريع
+        this.setClinicManagerMaster(false);
         localStorage.removeItem('alwagih_profile');
         localStorage.removeItem('alwagih_auth_session');
-        localStorage.removeItem('alwagih_demo_auth');
         window.location.href = this.getRelativePath('index.html');
+    },
+
+    // =========================================================================
+    // شريط الحوكمة العلوي الموحد في جميع الشاشات:
+    // (تغيير الباسورد لكل يوزر + مرور المدير بدون باسورد + تفعيل التجريبي + إنشاء/تفعيل اليوزرات + وضع المنشأة)
+    // =========================================================================
+    injectGovernanceBar() {
+        if (typeof document === 'undefined') return;
+        const run = () => {
+            const prof = this.getCurrentProfile();
+            if (!prof || !window.location.pathname.includes('/dashboards/')) return;
+            if (document.getElementById('alwagih-universal-gov-bar')) {
+                this.refreshGovernanceBadges();
+                return;
+            }
+
+            // إخفاء رابط مدير العيادة الثابت في لوحة المحاسب إن لم يكن المستخدم مدير عيادة
+            if (prof.role !== 'admin' && prof.role !== 'superadmin' && !this.isClinicManagerMaster()) {
+                document.querySelectorAll('a[href*="../admin/index.html"]').forEach(a => a.classList.add('hidden'));
+            }
+
+            const isMgrMaster = this.isClinicManagerMaster() || prof.role === 'admin' || prof.role === 'superadmin';
+            const isRecMgr = prof.role === 'reception_manager';
+            const isAcc = prof.role === 'accountant';
+            const isTrial = prof.role === 'trial';
+            const fMode = this.getFacilityMode();
+            const trialSt = this.getTrialState();
+            const pendingCount = this.getPendingPermissionsCount();
+
+            const bar = document.createElement('div');
+            bar.id = 'alwagih-universal-gov-bar';
+            bar.dir = 'rtl';
+            bar.className = 'bg-slate-900 text-white border-b border-slate-800 px-4 py-2 text-xs shadow-sm print:hidden';
+            bar.innerHTML = `
+                <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 font-black text-sky-300 flex items-center gap-1.5">
+                            <span>👤</span>
+                            <span>${prof.full_name}</span>
+                            <span class="text-[10px] text-slate-400">(${prof.role_label})</span>
+                        </span>
+                        <span class="px-2.5 py-1 rounded-lg bg-teal-950/80 border border-teal-700/60 font-bold text-teal-300">
+                            ${fMode.icon} وضع التشغيل: ${fMode.shortLabel}
+                        </span>
+                        ${isTrial ? `
+                            <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-black animate-pulse">
+                                🎟️ جلسة تجريبية لمرة واحدة فقط (تُغلق فور الخروج)
+                            </span>
+                        ` : ''}
+                        ${(this.isClinicManagerMaster() && prof.role !== 'admin') ? `
+                            <button type="button" onclick="Auth.returnToClinicManager()" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black shadow transition">
+                                👑 عودة لحساب مدير العيادة ↩
+                            </button>
+                        ` : ''}
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <!-- متاح لكل يوزر في السيستم: تغيير كلمة المرور الخاصة به -->
+                        ${!isTrial ? `
+                            <button type="button" onclick="Auth.openChangeMyPasswordModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold transition">
+                                🔑 تغيير الباسورد
+                            </button>
+                        ` : ''}
+
+                        <!-- لمدير الريسبشن (ومدير العيادة): إنشاء يوزرات موظفين بدون صلاحيات -->
+                        ${(isRecMgr || isMgrMaster) ? `
+                            <button type="button" onclick="Auth.openCreateStaffUsersModal()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-black transition shadow-sm">
+                                👥 إضافة يوزرات موظفين (بدون صلاحيات)
+                            </button>
+                        ` : ''}
+
+                        <!-- حصرياً لمدير العيادة والمحاسب فقط: منح وتفعيل الصلاحيات -->
+                        ${(isMgrMaster || isAcc) ? `
+                            <button type="button" onclick="Auth.openPermissionsGovernanceModal()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black transition shadow-sm flex items-center gap-1">
+                                <span>🛡️ إدارة اليوزرات ومنح الصلاحيات</span>
+                                <span id="gov-pending-users-badge" class="${pendingCount > 0 ? '' : 'hidden'} px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black">${pendingCount} جديد</span>
+                            </button>
+                        ` : ''}
+
+                        <!-- حصرياً لمدير العيادة (أو الجلسة التجريبية لاستكشاف كل الشاشات): المرور السريع لأي يوزر بدون باسورد -->
+                        ${(isMgrMaster || isTrial) ? `
+                            <button type="button" onclick="Auth.openQuickSwitchUserModal()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-black transition shadow-sm">
+                                ${isTrial ? '🧭 تجربة باقي شاشات السيستم' : '🚀 المرور لأي يوزر (بدون باسورد)'}
+                            </button>
+                        ` : ''}
+
+                        <!-- حصرياً لمدير العيادة: السماح لليوزر التجريبي لمرة واحدة + وضع تشغيل المنشأة -->
+                        ${isMgrMaster ? `
+                            <button type="button" onclick="Auth.openTrialControlModal()" id="gov-trial-permit-btn" class="px-2.5 py-1 rounded-lg ${trialSt.allowedRuns > 0 ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'} font-black transition shadow-sm">
+                                🎟️ التجريبي: ${trialSt.allowedRuns > 0 ? 'مسموح (1)' : 'مغلق — اضغط للسماح مرة واحدة'}
+                            </button>
+                            <button type="button" onclick="Auth.openFacilityModeModal()" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-black transition shadow-sm">
+                                🏥 وضع المنشأة
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+            document.body.insertBefore(bar, document.body.firstChild);
+        };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', run);
+        } else {
+            run();
+        }
+    },
+
+    refreshGovernanceBadges() {
+        const trialBtn = document.getElementById('gov-trial-permit-btn');
+        if (trialBtn) {
+            const st = this.getTrialState();
+            trialBtn.className = `px-2.5 py-1 rounded-lg ${st.allowedRuns > 0 ? 'bg-emerald-700 hover:bg-emerald-600 text-white' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'} font-black transition shadow-sm`;
+            trialBtn.textContent = `🎟️ التجريبي: ${st.allowedRuns > 0 ? 'مسموح (1)' : 'مغلق — اضغط للسماح مرة واحدة'}`;
+        }
+        const pendBadge = document.getElementById('gov-pending-users-badge');
+        if (pendBadge) {
+            const c = this.getPendingPermissionsCount();
+            pendBadge.textContent = `${c} جديد`;
+            pendBadge.classList.toggle('hidden', c <= 0);
+        }
+    },
+
+    // 1. نافذة تغيير كلمة المرور الخاصة بالمستخدم الحالي (متاحة في كل يوزر)
+    openChangeMyPasswordModal() {
+        const prof = this.getCurrentProfile();
+        if (!prof) return;
+        const users = this.getUsers();
+        const fullUser = users.find(u => u.id === prof.id);
+        if (!fullUser) return;
+
+        document.getElementById('alwagih-change-pw-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-change-pw-modal';
+        m.className = 'fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">🔑 تغيير كلمة المرور — ${prof.full_name}</h3>
+                    <button type="button" onclick="document.getElementById('alwagih-change-pw-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+                </div>
+                <div class="space-y-3 text-xs">
+                    ${!this.isClinicManagerMaster() ? `
+                        <div>
+                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">كلمة المرور الحالية</label>
+                            <input type="password" id="my-old-pw" placeholder="أدخل كلمة المرور الحالية" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                        </div>
+                    ` : `<div class="p-2.5 rounded-xl bg-sky-50 text-sky-800 font-bold">👑 وضع مدير العيادة: يمكنك تعيين كلمة المرور الجديدة مباشرة.</div>`}
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">كلمة المرور الجديدة</label>
+                        <input type="text" id="my-new-pw" placeholder="اكتب كلمة المرور الجديدة..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="Auth.submitChangeMyPassword()" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow">💾 حفظ كلمة المرور الجديدة</button>
+                    <button type="button" onclick="document.getElementById('alwagih-change-pw-modal').remove()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    submitChangeMyPassword() {
+        const prof = this.getCurrentProfile();
+        const fullUser = this.getUsers().find(u => u.id === prof?.id);
+        if (!fullUser) return;
+
+        if (!this.isClinicManagerMaster()) {
+            const oldIn = this.normalizeDigits(document.getElementById('my-old-pw')?.value || '').trim();
+            if (oldIn !== this.normalizeDigits(fullUser.password || '')) {
+                if (typeof Utils !== 'undefined') Utils.showToast('❌ كلمة المرور الحالية غير صحيحة', 'error');
+                return;
+            }
+        }
+        const newPw = this.normalizeDigits(document.getElementById('my-new-pw')?.value || '').trim();
+        if (!newPw || newPw.length < 3) {
+            if (typeof Utils !== 'undefined') Utils.showToast('يرجى إدخال كلمة مرور لا تقل عن 3 حروف أو أرقام', 'warning');
+            return;
+        }
+        this.updateUser(fullUser.id, { password: newPw, requirePassword: true });
+        document.getElementById('alwagih-change-pw-modal')?.remove();
+        if (typeof Utils !== 'undefined') Utils.showToast('✅ تم تغيير وحفظ كلمة المرور الخاصة بك بنجاح!', 'success');
+    },
+
+    // 2. نافذة مرور مدير العيادة لأي يوزر بدون باسورد (أو تنقل التجريبي خلال جلسته الوحيدة)
+    openQuickSwitchUserModal() {
+        const prof = this.getCurrentProfile();
+        const isTrial = prof && prof.role === 'trial';
+        const isMgr = this.isClinicManagerMaster() || (prof && (prof.role === 'admin' || prof.role === 'superadmin'));
+        if (!isMgr && !isTrial) return;
+
+        const users = this.getUsers().filter(u => u.active && u.permissionsGranted !== false && u.role !== 'trial');
+        document.getElementById('alwagih-switch-user-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-switch-user-modal';
+        m.className = 'fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">${isTrial ? '🧭 استكشاف جميع بوابات السيستم (الجلسة التجريبية)' : '👑 المرور المباشر لأي يوزر بدون باسورد (صلاحية مدير العيادة)'}</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">${isTrial ? 'تنقّل بحرية لتجربة كافة الشاشات خلال جلستك التجريبية الواحدة' : 'اضغط على أي مستخدم للدخول الفوري إلى شاشته بدون طلب كلمة المرور'}</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('alwagih-switch-user-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    ${users.map(u => `
+                        <button type="button" onclick="${isTrial ? `window.location.href=Auth.getRelativePath(Auth.ROLE_ROUTES['${u.role}']||'dashboards/admin/index.html')` : `Auth.managerSwitchToUser('${u.id}')`}"
+                            class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-slate-800 text-right transition flex items-center justify-between gap-2">
+                            <div>
+                                <div class="font-black text-slate-900 dark:text-white">${u.full_name}</div>
+                                <div class="text-[10px] text-slate-500 font-mono">${u.email} • ${u.role_label}</div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-[10px] font-black shrink-0">دخول فوري ←</span>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    // 3. نافذة تحكم مدير العيادة في اليوزر التجريبي (السماح لمرة واحدة فقط في كل مرة)
+    openTrialControlModal() {
+        const st = this.getTrialState();
+        const trialUser = this.getUsers().find(u => u.id === 'usr_trial_demo') || { email: 'trial@alwagih.com', password: '4738' };
+        document.getElementById('alwagih-trial-ctrl-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-trial-ctrl-modal';
+        m.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="text-base font-black text-slate-900 dark:text-white">🎟️ التحكم في اليوزر التجريبي (لمرة واحدة فقط)</h3>
+                    <button type="button" onclick="document.getElementById('alwagih-trial-ctrl-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+                </div>
+
+                <div class="p-4 rounded-2xl ${st.allowedRuns > 0 ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' : 'bg-rose-50 border border-rose-200 text-rose-900'} space-y-1.5 text-xs">
+                    <div class="font-black text-sm">
+                        الحالة الحالية: ${st.allowedRuns > 0 ? '🟢 مسموح بالتشغيل لمرة واحدة قادمة فقط' : '🔴 مستنفد / مغلق (يتطلب سماح مدير العيادة)'}
+                    </div>
+                    <div>بيانات دخول التجريبي: <code class="font-mono font-bold bg-white/80 px-2 py-0.5 rounded">${trialUser.email}</code> (أو <code class="font-mono font-bold">trial</code>) • الباسورد: <code class="font-mono font-bold">${trialUser.password || '4738'}</code></div>
+                    <div>إجمالي مرات التجربة السابقة: <strong>${st.usedCount || 0} مرة</strong></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" onclick="Auth.grantSingleTrialRun(); Auth.openTrialControlModal();"
+                        class="py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md transition">
+                        ✅ السماح بالتشغيل لمرة واحدة فقط
+                    </button>
+                    <button type="button" onclick="Auth.revokeTrialRun(); Auth.openTrialControlModal();"
+                        class="py-3 px-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-md transition">
+                        🔒 قفل / سحب الإذن فوراً
+                    </button>
+                </div>
+
+                ${(st.history && st.history.length > 0) ? `
+                    <div class="border-t border-slate-100 dark:border-slate-800 pt-3">
+                        <div class="text-[11px] font-black text-slate-600 mb-1.5">سجل تفعيلات وجلسات اليوزر التجريبي:</div>
+                        <div class="max-h-36 overflow-y-auto space-y-1 text-[11px]">
+                            ${st.history.map(h => `<div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 flex justify-between"><span>${h.action}</span><span class="font-mono text-slate-400">${h.at}</span></div>`).join('')}
+                        </div>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    // 4. نافذة مدير الريسبشن: إنشاء يوزرات لأكثر من موظف بدون صلاحيات
+    openCreateStaffUsersModal() {
+        const myCreated = this.getUsers().filter(u => !u.isSystemCore);
+        document.getElementById('alwagih-create-staff-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-create-staff-modal';
+        m.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">👥 إنشاء حسابات مستخدمين لموظفي المركز (بدون صلاحيات)</h3>
+                        <p class="text-[11px] text-amber-700 dark:text-amber-400 font-bold mt-0.5">⚠️ تُنشأ الحسابات هنا بدون أي صلاحيات، ويقوم «مدير العيادة» أو «المحاسب» فقط بمنح الصلاحيات وتفعيلها.</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('alwagih-create-staff-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+                </div>
+
+                <div id="staff-bulk-rows" class="space-y-2.5">
+                    ${[1, 2].map(n => `
+                        <div class="staff-new-row grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+                            <div class="sm:col-span-4">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">اسم الموظف #${n}</label>
+                                <input type="text" class="st-name w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950" placeholder="مثال: سارة أحمد">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">اسم الدخول / اليوزر</label>
+                                <input type="text" class="st-login w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono" placeholder="sara">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">المسمى / القسم</label>
+                                <input type="text" class="st-job w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950" placeholder="استقبال مسائي">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">الباسورد</label>
+                                <input type="text" class="st-pass w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono" value="4738">
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="Auth.appendStaffRowInput()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 text-xs font-bold">
+                        ➕ إضافة صف موظف آخر
+                    </button>
+                    <button type="button" onclick="Auth.submitBulkStaffUsers()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md">
+                        💾 إنشاء الحسابات وإرسالها لاعتماد الصلاحيات
+                    </button>
+                </div>
+
+                <div class="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2">
+                    <div class="text-xs font-black text-slate-700 dark:text-slate-200">الحسابات المنشأة للموظفين (${myCreated.length}):</div>
+                    ${myCreated.length === 0 ? `<div class="text-xs text-slate-400 py-3 text-center">لم يتم إنشاء حسابات موظفين إضافية بعد.</div>` : `
+                        <div class="space-y-1.5 max-h-48 overflow-y-auto text-xs">
+                            ${myCreated.map(u => `
+                                <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <strong>${u.full_name}</strong> <span class="font-mono text-sky-600">(${u.username})</span>
+                                        <span class="text-[10px] text-slate-500">• ${u.job_title || ''}</span>
+                                    </div>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${u.permissionsGranted ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                                        ${u.permissionsGranted ? `✅ مفعّل (${u.role_label})` : '⏳ بدون صلاحيات — بانتظار مدير العيادة أو المحاسب'}
+                                    </span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `}
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    appendStaffRowInput() {
+        const box = document.getElementById('staff-bulk-rows');
+        if (!box) return;
+        const n = box.querySelectorAll('.staff-new-row').length + 1;
+        const div = document.createElement('div');
+        div.className = 'staff-new-row grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs';
+        div.innerHTML = `
+            <div class="sm:col-span-4"><label class="block text-[10px] font-bold text-slate-500 mb-0.5">اسم الموظف #${n}</label><input type="text" class="st-name w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950" placeholder="اسم الموظف"></div>
+            <div class="sm:col-span-3"><label class="block text-[10px] font-bold text-slate-500 mb-0.5">اسم الدخول</label><input type="text" class="st-login w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono" placeholder="staff${n}"></div>
+            <div class="sm:col-span-3"><label class="block text-[10px] font-bold text-slate-500 mb-0.5">المسمى / القسم</label><input type="text" class="st-job w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950" placeholder="موظف استقبال"></div>
+            <div class="sm:col-span-2"><label class="block text-[10px] font-bold text-slate-500 mb-0.5">الباسورد</label><input type="text" class="st-pass w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono" value="4738"></div>
+        `;
+        box.appendChild(div);
+    },
+
+    submitBulkStaffUsers() {
+        const rows = document.querySelectorAll('#staff-bulk-rows .staff-new-row');
+        let created = 0;
+        const errors = [];
+        rows.forEach(r => {
+            const fullName = r.querySelector('.st-name')?.value.trim();
+            const identifier = r.querySelector('.st-login')?.value.trim();
+            const jobTitle = r.querySelector('.st-job')?.value.trim();
+            const password = r.querySelector('.st-pass')?.value.trim() || '4738';
+            if (!fullName && !identifier) return;
+            const res = this.createPendingStaffUser({ fullName, identifier, jobTitle, password });
+            if (res.user) created++;
+            else if (res.error) errors.push(res.error);
+        });
+        if (created > 0) {
+            if (typeof Utils !== 'undefined') {
+                Utils.showToast(`✅ تم إنشاء (${created}) حساب بدون صلاحيات — بانتظار منح الصلاحيات من مدير العيادة أو المحاسب`, 'success');
+            }
+            this.refreshGovernanceBadges();
+            this.openCreateStaffUsersModal();
+        } else if (errors.length > 0) {
+            if (typeof Utils !== 'undefined') Utils.showToast(`⚠️ ${errors[0]}`, 'warning');
+        } else {
+            if (typeof Utils !== 'undefined') Utils.showToast('يرجى إدخال بيانات موظف واحد على الأقل', 'warning');
+        }
+    },
+
+    // 5. نافذة مدير العيادة والمحاسب فقط: منح وتعديل الصلاحيات وإدارة كلمات المرور
+    openPermissionsGovernanceModal() {
+        if (!this.canGrantUserPermissions()) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ منح الصلاحيات حصري لمدير العيادة والمحاسب فقط!', 'error');
+            return;
+        }
+        const actor = this.getCurrentProfile();
+        const isMgr = this.isClinicManagerMaster() || (actor && (actor.role === 'admin' || actor.role === 'superadmin'));
+        const users = this.getUsers();
+
+        const roleOptions = [
+            { val: 'pending_staff', label: '⏳ بدون صلاحيات (معلّق)' },
+            { val: 'receptionist', label: '📋 ريسبشن (حجز وإيصالات)' },
+            { val: 'reception_manager', label: '🗂️ مدير ريسبشن (تعديل ومسح وفتح الزيارات)' },
+            { val: 'accountant', label: '💼 محاسب (مالية وتعاقدات ومنح صلاحيات)' },
+            { val: 'doctor', label: '🩺 طبيب عيادات' },
+            { val: 'dentist', label: '🦷 طبيب أسنان' },
+            { val: 'lab', label: '🧪 أخصائي معمل (LIS)' },
+            { val: 'radiology', label: '🩻 أخصائي أشعة (RIS)' },
+            { val: 'pharmacist', label: '💊 صيدلي (POS)' }
+        ];
+
+        document.getElementById('alwagih-perms-gov-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-perms-gov-modal';
+        m.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">🛡️ مركز إدارة المستخدمين ومنح الصلاحيات (حصري لمدير العيادة والمحاسب)</h3>
+                        <p class="text-[11px] text-slate-500">تفعيل حسابات الموظفين الجدد المنشأة من مدير الريسبشن، تحديد الصلاحيات الدقيقة، وتحديث كلمات المرور</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="Auth.openCreateStaffUsersModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">➕ إضافة مستخدم جديد</button>
+                        <button type="button" onclick="document.getElementById('alwagih-perms-gov-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    ${users.map(u => {
+                        const lockedForAcc = u.role === 'admin' && !isMgr;
+                        const p = u.permissions || {};
+                        return `
+                        <div class="p-4 rounded-2xl border ${u.permissionsGranted === false ? 'border-amber-400 bg-amber-50/50 dark:bg-amber-950/20' : (u.active ? 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40' : 'border-rose-300 bg-rose-50/40')} space-y-3 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-black text-sm text-slate-900 dark:text-white">${u.full_name}</span>
+                                    <span class="font-mono text-sky-600 bg-sky-50 dark:bg-slate-900 px-2 py-0.5 rounded-lg">${u.email} (${u.username})</span>
+                                    ${u.permissionsGranted === false ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px]">⏳ جديد بدون صلاحيات (أنشأه: ${u.createdBy || 'مدير الريسبشن'})</span>` : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">${u.role_label}</span>`}
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    ${isMgr && u.role !== 'trial' ? `<button type="button" onclick="Auth.managerSwitchToUser('${u.id}')" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black">🚀 دخول مباشر بدون باسورد</button>` : ''}
+                                    ${!u.isSystemCore ? `<button type="button" onclick="if(confirm('حذف هذا الحساب نهائياً؟')){Auth.deleteCustomUser('${u.id}');Auth.openPermissionsGovernanceModal();Auth.refreshGovernanceBadges();}" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200 text-[10px] font-bold">🗑️ حذف</button>` : ''}
+                                </div>
+                            </div>
+
+                            ${lockedForAcc ? `<div class="text-[11px] text-slate-500">👑 حساب مدير العيادة الرئيسي محمي بصلاحيات كاملة.</div>` : `
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                                <div class="sm:col-span-3">
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-0.5">الاسم المعروض</label>
+                                    <input type="text" id="gp-name-${u.id}" value="${u.full_name}" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                                </div>
+                                <div class="sm:col-span-4">
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-0.5">البوابة / الدور الوظيفي</label>
+                                    ${u.role === 'admin' || u.role === 'trial' ? `<input type="text" disabled value="${u.role_label}" class="w-full px-2.5 py-1.5 rounded-xl border bg-slate-100 text-slate-500">` : `
+                                    <select id="gp-role-${u.id}" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                                        ${roleOptions.map(ro => `<option value="${ro.val}" ${u.role === ro.val ? 'selected' : ''}>${ro.label}</option>`).join('')}
+                                    </select>`}
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-0.5">كلمة المرور</label>
+                                    <input type="text" id="gp-pass-${u.id}" value="${u.password || '4738'}" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold">
+                                </div>
+                                <div class="sm:col-span-1 flex items-center pb-1.5">
+                                    <label class="flex items-center gap-1 cursor-pointer font-bold">
+                                        <input type="checkbox" id="gp-act-${u.id}" ${u.active ? 'checked' : ''} class="w-4 h-4">
+                                        <span>نشط</span>
+                                    </label>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <button type="button" onclick="Auth.saveUserGovernanceRow('${u.id}')" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm">
+                                        ✅ حفظ ومنح الصلاحية
+                                    </button>
+                                </div>
+                            </div>
+
+                            ${(u.role !== 'admin' && u.role !== 'trial') ? `
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" id="gp-book-${u.id}" ${p.canBook ? 'checked' : ''}><span>الحجز والمواعيد</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" id="gp-bill-${u.id}" ${p.canBillPatients ? 'checked' : ''}><span>التحصيل والإيصالات</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" id="gp-price-${u.id}" ${p.canViewPrices ? 'checked' : ''}><span>رؤية الأسعار</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" id="gp-sheet-${u.id}" ${p.canWriteSheet ? 'checked' : ''}><span>الكتابة على الشيت</span></label>
+                                <label class="flex items-center gap-1.5 bg-sky-50/70 dark:bg-slate-900 p-2 rounded-xl border border-sky-200 dark:border-slate-700 cursor-pointer font-bold text-sky-900 dark:text-sky-300"><input type="checkbox" id="gp-edit-${u.id}" ${p.canEditRecords ? 'checked' : ''}><span>✏️ تعديل البيانات</span></label>
+                                <label class="flex items-center gap-1.5 bg-rose-50/70 dark:bg-slate-900 p-2 rounded-xl border border-rose-200 dark:border-slate-700 cursor-pointer font-bold text-rose-900 dark:text-rose-300"><input type="checkbox" id="gp-del-${u.id}" ${p.canDeleteRecords ? 'checked' : ''}><span>🗑️ مسح البيانات</span></label>
+                                <label class="flex items-center gap-1.5 bg-amber-50/70 dark:bg-slate-900 p-2 rounded-xl border border-amber-200 dark:border-slate-700 cursor-pointer font-bold text-amber-900 dark:text-amber-300"><input type="checkbox" id="gp-reopen-${u.id}" ${p.canReopenVisits ? 'checked' : ''}><span>🔓 فتح الزيارات للتعديل</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" id="gp-rx-${u.id}" ${p.canPrescribe ? 'checked' : ''}><span>الروشتة والفحوصات</span></label>
+                            </div>
+                            ` : ''}
+                            `}
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    saveUserGovernanceRow(userId) {
+        const users = this.getUsers();
+        const u = users.find(x => x.id === userId);
+        if (!u) return;
+
+        const newName = document.getElementById(`gp-name-${userId}`)?.value.trim() || u.full_name;
+        const newPass = this.normalizeDigits(document.getElementById(`gp-pass-${userId}`)?.value || '4738').trim() || '4738';
+        const isActive = document.getElementById(`gp-act-${userId}`) ? document.getElementById(`gp-act-${userId}`).checked : true;
+
+        if (u.role === 'admin' || u.role === 'trial') {
+            this.updateUser(userId, { full_name: newName, password: newPass, requirePassword: true, active: isActive });
+            if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم تحديث بيانات (${newName}) بنجاح`, 'success');
+            this.openPermissionsGovernanceModal();
+            return;
+        }
+
+        const roleSel = document.getElementById(`gp-role-${userId}`);
+        const targetRole = roleSel ? roleSel.value : u.role;
+        const roleLabelsMap = {
+            pending_staff: 'بدون صلاحيات (معلّق)',
+            receptionist: 'الريسبشن',
+            reception_manager: 'مدير الريسبشن',
+            accountant: 'المحاسب',
+            doctor: 'طبيب العيادات',
+            dentist: 'طبيب الأسنان',
+            lab: 'المعمل والتحاليل',
+            radiology: 'الأشعة التشخيصية',
+            pharmacist: 'الصيدلية ونقطة البيع'
+        };
+
+        const perms = {
+            ...(u.permissions || {}),
+            canBook: Boolean(document.getElementById(`gp-book-${userId}`)?.checked),
+            canBillPatients: Boolean(document.getElementById(`gp-bill-${userId}`)?.checked),
+            canViewPrices: Boolean(document.getElementById(`gp-price-${userId}`)?.checked),
+            canWriteSheet: Boolean(document.getElementById(`gp-sheet-${userId}`)?.checked),
+            canEditRecords: Boolean(document.getElementById(`gp-edit-${userId}`)?.checked),
+            canDeleteRecords: Boolean(document.getElementById(`gp-del-${userId}`)?.checked),
+            canReopenVisits: Boolean(document.getElementById(`gp-reopen-${userId}`)?.checked),
+            canPrescribe: Boolean(document.getElementById(`gp-rx-${userId}`)?.checked),
+            canPrintReceipts: Boolean(document.getElementById(`gp-bill-${userId}`)?.checked),
+            canReadSheet: true
+        };
+
+        this.updateUser(userId, { full_name: newName, password: newPass, requirePassword: true });
+        this.grantUserPermissions(userId, {
+            targetRole,
+            roleLabel: roleLabelsMap[targetRole] || u.role_label,
+            permissions: perms,
+            active: isActive
+        });
+
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast(`✅ تم اعتماد ومنح الصلاحيات لحساب (${newName}) بنجاح!`, 'success');
+        }
+        this.refreshGovernanceBadges();
+        this.openPermissionsGovernanceModal();
+    },
+
+    // 6. نافذة اختيار وتثبيت وضع تشغيل المنشأة (عيادات فقط | أشعة فقط | معمل فقط | أسنان فقط | صيدلية فقط | شامل)
+    openFacilityModeModal() {
+        const curState = this.getFacilityModeState();
+        document.getElementById('alwagih-fmode-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-fmode-modal';
+        m.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">🏥 اختيار وضع تشغيل المنشأة الطبية (بنفس هيكل اليوزرات والصلاحيات)</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">شغّل السيستم كمجمع شامل أو خصّصه بضغطة زر ليعمل كسيستم مستقل لمركز عيادات فقط أو أشعة فقط أو معمل فقط أو أسنان فقط أو صيدلية فقط</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('alwagih-fmode-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    ${Object.values(this.FACILITY_MODES).map(fm => `
+                        <button type="button" onclick="Auth.setFacilityMode('${fm.key}'); Auth.openFacilityModeModal();"
+                            class="p-4 rounded-2xl border-2 text-right transition ${curState.mode === fm.key ? 'border-teal-600 bg-teal-50/60 dark:bg-teal-950/30 shadow-md' : 'border-slate-200 dark:border-slate-700 hover:border-sky-400'} space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="font-black text-sm text-slate-900 dark:text-white">${fm.icon} ${fm.shortLabel}</span>
+                                ${curState.mode === fm.key ? `<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black">نشط ✓</span>` : ''}
+                            </div>
+                            <p class="text-[11px] text-slate-500 leading-relaxed">${fm.subtitle}</p>
+                        </button>
+                    `).join('')}
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <label class="flex items-center gap-2 font-bold cursor-pointer">
+                        <input type="checkbox" ${curState.lockedByManager ? 'checked' : ''} onchange="Auth.setFacilityMode('${curState.mode}', this.checked)" class="w-4 h-4">
+                        <span>🔒 تثبيت وضع المنشأة على الصفحة الرئيسية (يمنع تغييره من خارج حساب مدير العيادة)</span>
+                    </label>
+                    <button type="button" onclick="document.getElementById('alwagih-fmode-modal').remove(); location.reload();" class="px-4 py-2 rounded-xl bg-sky-600 text-white font-black">تطبيق وتحديث</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    // تحديث واجهة الصفحة الرئيسية (index.html) ديناميكياً حسب وضع تشغيل المنشأة المختار
+    applyFacilityModeToLoginPage() {
+        const box = document.getElementById('facility-mode-users-container');
+        if (!box) return;
+        const fMode = this.getFacilityMode();
+        const fState = this.getFacilityModeState();
+        const trialSt = this.getTrialState();
+        const isMgrMaster = this.isClinicManagerMaster();
+
+        // تحديث أزرار اختيار وضع المنشأة في أعلى صفحة الدخول
+        document.querySelectorAll('[data-fmode-btn]').forEach(btn => {
+            const k = btn.getAttribute('data-fmode-btn');
+            const active = k === fMode.key;
+            btn.className = active
+                ? 'btn-press px-3 py-2 rounded-2xl text-xs font-black bg-teal-600 text-white shadow-md border-2 border-teal-400 transition flex items-center gap-1.5'
+                : 'btn-press px-3 py-2 rounded-2xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5';
+        });
+
+        const titleEl = document.getElementById('fmode-live-title');
+        const subEl = document.getElementById('fmode-live-subtitle');
+        const lockEl = document.getElementById('fmode-lock-indicator');
+        if (titleEl) titleEl.textContent = `${fMode.icon} ${fMode.title}`;
+        if (subEl) subEl.textContent = fMode.subtitle;
+        if (lockEl) lockEl.classList.toggle('hidden', !fState.lockedByManager);
+
+        // إظهار/إخفاء الاختصارات التخصصية السفلية حسب وضع المنشأة
+        document.querySelectorAll('[data-fmode-portal]').forEach(el => {
+            const p = el.getAttribute('data-fmode-portal');
+            const show = fMode.key === 'poly' || fMode.specialistRoles.includes(p);
+            el.classList.toggle('hidden', !show);
+        });
+
+        const users = this.getUsers();
+        const specialistCards = [
+            { role: 'doctor', icon: '🩺', label: fMode.specialistCustomLabel || 'طبيب العيادات', desc: 'الكشف الطبي • الروشتة الإلكترونية (+124 دواء) • طلبات الفحوصات والتقارير', color: 'purple' },
+            { role: 'dentist', icon: '🦷', label: fMode.key === 'dental_only' ? fMode.specialistCustomLabel : 'طبيب الأسنان (بوابة مستقلة)', desc: 'مخطط الأسنان 32 سن • أشعة بانوراما وCBCT • روشتة وتحاليل الأسنان', color: 'cyan' },
+            { role: 'lab', icon: '🧪', label: fMode.key === 'lab_only' ? fMode.specialistCustomLabel : 'المعمل والتحاليل (LIS Pro)', desc: '+200 تحليل • باركود الأنابيب • التقرير المجمّع وDelta Check والقيم الحرجة', color: 'indigo' },
+            { role: 'radiology', icon: '🩻', label: fMode.key === 'radiology_only' ? fMode.specialistCustomLabel : 'الأشعة التشخيصية (RIS)', desc: '+170 فحص CT/MRI/X-Ray/سونار • بروتوكول أمان الصبغة • قوالب التقارير', color: 'purple' },
+            { role: 'pharmacist', icon: '💊', label: fMode.key === 'pharmacy_only' ? fMode.specialistCustomLabel : 'الصيدلية ونقطة البيع (POS)', desc: 'صرف الروشتات الإلكترونية • فاحص التداخلات • نقطة البيع وتواريخ الصلاحية', color: 'emerald' }
+        ].filter(sc => fMode.specialistRoles.includes(sc.role));
+
+        const coreRows = [
+            { id: 'usr_clinic_manager', role: 'admin', icon: '👑', label: `1. ${fMode.managerLabel}`, desc: 'كافة الصلاحيات • الأسعار والتقارير • المرور لأي يوزر بدون باسورد • تفعيل التجريبي', email: 'manager@alwagih.com', badge: isMgrMaster ? '👑 جلسة مدير نشطة' : 'كافة الصلاحيات' },
+            { id: 'usr_reception_manager', role: 'reception_manager', icon: '🗂️', label: `2. ${fMode.recMgrLabel}`, desc: 'تعديل ومسح البيانات • فتح الزيارات للتعديل • إنشاء يوزرات موظفين بدون صلاحيات', email: 'rec.manager@alwagih.com', badge: 'تعديل + فتح زيارات' },
+            { id: 'usr_receptionist', role: 'receptionist', icon: '📋', label: `3. ${fMode.recLabel}`, desc: 'الحجز وتأكيد المواعيد • إنشاء قوائم العمل • حساب المرضى وطباعة الإيصالات', email: 'reception@alwagih.com', badge: 'الحجز والإيصالات' },
+            { id: 'usr_accountant', role: 'accountant', icon: '💼', label: `4. ${fMode.accLabel}`, desc: 'الإيرادات والتعاقدات وفصل الشهور • تعديل ومسح وفتح الزيارات • منح صلاحيات اليوزرات', email: 'accountant@alwagih.com', badge: 'المالية والصلاحيات' }
+        ];
+
+        let stepNum = 5;
+        specialistCards.forEach(sc => {
+            const u = users.find(x => x.role === sc.role);
+            coreRows.push({
+                id: u ? u.id : sc.role,
+                role: sc.role,
+                icon: sc.icon,
+                label: `${stepNum++}. ${sc.label}`,
+                desc: sc.desc,
+                email: u ? u.email : `${sc.role}@alwagih.com`,
+                badge: 'بوابة تخصصية'
+            });
+        });
+
+        // إضافة الموظفين الإضافيين المفعّلين إن وجدوا
+        users.filter(u => !u.isSystemCore && u.permissionsGranted && u.active).forEach(cu => {
+            coreRows.push({
+                id: cu.id,
+                role: cu.role,
+                icon: '👤',
+                label: `${stepNum++}. ${cu.full_name} (${cu.role_label})`,
+                desc: cu.permissionsSummary || 'حساب موظف معتمد',
+                email: cu.username,
+                badge: 'موظف معتمد'
+            });
+        });
+
+        // اليوزر التجريبي لمرة واحدة دائماً في الأسفل بوضوح
+        coreRows.push({
+            id: 'usr_trial_demo',
+            role: 'trial',
+            icon: '🎟️',
+            label: `${stepNum}. يوزر تجريبي (تجربة كل السيستم لمرة واحدة)`,
+            desc: trialSt.allowedRuns > 0
+                ? 'متاح الآن للتجربة لمرة واحدة فقط — يُقفل تلقائياً بعدها حتى يسمح مدير العيادة'
+                : '🔒 مستنفد حالياً — يتطلب موافقة (مدير العيادة) للتشغيل مرة واحدة جديدة',
+            email: 'trial@alwagih.com',
+            badge: trialSt.allowedRuns > 0 ? '🟢 متاح (مرة واحدة)' : '🔴 يتطلب إذن المدير',
+            isTrialCard: true
+        });
+
+        box.innerHTML = coreRows.map(r => `
+            <button type="button" onclick="Auth.quickLogin('${r.id}')"
+                class="btn-press w-full text-start p-3 ${r.isTrialCard ? (trialSt.allowedRuns > 0 ? 'bg-amber-900/40 hover:bg-amber-600/90 border-amber-500/60' : 'bg-rose-950/50 hover:bg-rose-900/70 border-rose-500/50') : 'bg-slate-800/90 hover:bg-sky-600/90 border-slate-700 hover:border-sky-400'} text-white rounded-2xl border transition flex items-start justify-between gap-2 shadow-sm group">
+                <div class="space-y-0.5">
+                    <div class="font-black text-xs flex items-center gap-1.5 flex-wrap">
+                        <span>${r.icon}</span>
+                        <span>${r.label}</span>
+                        <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-white/10 text-sky-200 border border-white/15">${isMgrMaster && !r.isTrialCard ? '⚡ مرور المدير بدون باسورد' : r.badge}</span>
+                    </div>
+                    <div class="text-[10px] text-slate-300 group-hover:text-white">${r.desc}</div>
+                </div>
+                <span class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-sky-300 shrink-0">${r.email}</span>
+            </button>
+        `).join('');
     }
 };
 
 window.Auth = Auth;
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('facility-mode-users-container')) {
+        Auth.applyFacilityModeToLoginPage();
+    }
+});
