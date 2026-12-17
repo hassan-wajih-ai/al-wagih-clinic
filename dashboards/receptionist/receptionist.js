@@ -15,12 +15,18 @@ const ReceptionistApp = {
     _printAfterSave: false,
 
     async init() {
-        const authData = await Auth.protectRoute(['receptionist', 'admin', 'superadmin']);
+        const authData = await Auth.protectRoute(['receptionist', 'reception_manager', 'accountant', 'admin', 'superadmin', 'trial']);
         if (!authData) return;
 
         this.currentStaff = authData.profile;
         const nameEl = document.getElementById('user-display-name');
         if (nameEl) nameEl.textContent = this.currentStaff.full_name || 'مسؤول الاستقبال';
+
+        // إظهار زر إضافة يوزرات موظفين (بدون صلاحيات) لمدير الريسبشن ومدير العيادة
+        const staffCreatorBtn = document.getElementById('rec-create-staff-btn');
+        if (staffCreatorBtn && ['reception_manager', 'admin', 'superadmin'].includes(this.currentStaff.role)) {
+            staffCreatorBtn.classList.remove('hidden');
+        }
 
         // إظهار زر العودة للوحة المدير فقط لو المستخدم هو مدير العيادة
         const backAdminBtn = document.getElementById('rec-back-admin-btn');
@@ -193,6 +199,57 @@ const ReceptionistApp = {
             : 'alwagih_appointments';
     },
 
+    _overridesKey() {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+            ? BranchManager.storageKey('alwagih_visit_overrides_v1')
+            : 'alwagih_visit_overrides_v1';
+    },
+
+    _deletedIdsKey() {
+        return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+            ? BranchManager.storageKey('alwagih_deleted_visits_v1')
+            : 'alwagih_deleted_visits_v1';
+    },
+
+    getVisitOverridesMap() {
+        try { return JSON.parse(localStorage.getItem(this._overridesKey()) || '{}') || {}; } catch (e) { return {}; }
+    },
+
+    saveVisitOverride(apt) {
+        if (!apt) return;
+        const map = this.getVisitOverridesMap();
+        const key = String(apt.booking_code || apt.id);
+        map[key] = { ...apt };
+        if (apt.id) map[String(apt.id)] = { ...apt };
+        localStorage.setItem(this._overridesKey(), JSON.stringify(map));
+    },
+
+    getDeletedVisitIds() {
+        try { return JSON.parse(localStorage.getItem(this._deletedIdsKey()) || '[]') || []; } catch (e) { return []; }
+    },
+
+    markVisitDeleted(aptOrId) {
+        const list = new Set(this.getDeletedVisitIds());
+        if (typeof aptOrId === 'object' && aptOrId) {
+            if (aptOrId.id) list.add(String(aptOrId.id));
+            if (aptOrId.booking_code) list.add(String(aptOrId.booking_code));
+        } else if (aptOrId) {
+            list.add(String(aptOrId));
+        }
+        localStorage.setItem(this._deletedIdsKey(), JSON.stringify(Array.from(list)));
+    },
+
+    applyVisitOverridesAndDeletions(list) {
+        const deleted = new Set(this.getDeletedVisitIds());
+        const overrides = this.getVisitOverridesMap();
+        return (list || [])
+            .filter(a => !deleted.has(String(a.id)) && !deleted.has(String(a.booking_code || '')))
+            .map(a => {
+                const ov = overrides[String(a.id)] || overrides[String(a.booking_code || '')];
+                return ov ? { ...a, ...ov } : a;
+            });
+    },
+
     getStoredAppointments() {
         const key = this._apptKey();
         const stored = localStorage.getItem(key);
@@ -234,7 +291,8 @@ const ReceptionistApp = {
                 this.applyLiveBundleToUI(bundle);
                 if (bundle && (bundle.isolatedLocalBranch || (bundle.cases && bundle.cases.length > 0))) {
                     const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-                    this.appointments = bundle.isolatedLocalBranch ? (bundle.cases || []) : [...localUnsynced, ...bundle.cases];
+                    const mergedRaw = bundle.isolatedLocalBranch ? (bundle.cases || []) : [...localUnsynced, ...bundle.cases];
+                    this.appointments = this.applyVisitOverridesAndDeletions(mergedRaw);
                     this.saveStoredAppointments();
                     this.renderAppointmentsTable();
                     this.updateShiftSummaryKPIs();
@@ -299,7 +357,7 @@ const ReceptionistApp = {
         this.applyLiveBundleToUI(bundle);
         if (bundle && bundle.cases && bundle.cases.length > 0) {
             const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-            this.appointments = [...localUnsynced, ...bundle.cases];
+            this.appointments = this.applyVisitOverridesAndDeletions([...localUnsynced, ...bundle.cases]);
             this.saveStoredAppointments();
             this.renderAppointmentsTable();
             this.updateShiftSummaryKPIs();
@@ -518,8 +576,15 @@ const ReceptionistApp = {
                             ` : ''}
                             <button onclick="ReceptionistApp.syncSingleRow('${apt.id}')" title="تسميع الحالة في شيت جوجل" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">📤 شيت</button>
                             <button onclick="ReceptionistApp.printReceipt('${apt.id}')" title="طباعة إيصال وحساب المريض" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">🖨️ إيصال</button>
-                            ${apt.status !== 'cancelled' ? `
-                                <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'cancelled')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">إلغاء</button>
+
+                            ${Auth.canModifyVisits() ? (
+                                (apt.status === 'completed' || apt.status === 'cancelled')
+                                    ? `<button onclick="ReceptionistApp.reopenVisitForEdit('${apt.id}')" title="فتح الزيارة المغلقة للتعديل (صلاحية مدير الريسبشن والمحاسب ومدير العيادة)" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-sm transition">🔓 فتح للتعديل</button>`
+                                    : `<button onclick="ReceptionistApp.openEditVisitModal('${apt.id}')" title="تعديل بيانات الزيارة" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition">✏️ تعديل</button>`
+                            ) : ''}
+
+                            ${Auth.canDeleteVisits() ? `
+                                <button onclick="ReceptionistApp.deleteVisitRecord('${apt.id}')" title="مسح السجل نهائياً" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition">🗑️ مسح</button>
                             ` : ''}
                         </div>
                     </td>
@@ -1133,7 +1198,12 @@ const ReceptionistApp = {
                                 `}
                                 <button type="button" onclick="ReceptionistApp.checkoutAndPrintClinicBooking('${b.id}')" class="btn-press px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black shadow-sm">🧾 محاسبة وإيصال</button>
                                 <button type="button" onclick="ReceptionistApp.sendManualWhatsApp('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-green-100 hover:bg-green-200 text-green-800 text-[10px] font-bold" title="إرسال واتساب يدوي">💬</button>
-                                <button type="button" onclick="ReceptionistApp.deleteWeeklyClinicBooking('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] font-bold" title="حذف">🗑️</button>
+                                ${Auth.canModifyVisits() ? (
+                                    (b.status === 'completed' || b.status === 'cancelled')
+                                        ? `<button type="button" onclick="ReceptionistApp.reopenVisitForEdit('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-black" title="فتح الزيارة للتعديل">🔓 فتح للتعديل</button>`
+                                        : `<button type="button" onclick="ReceptionistApp.openEditVisitModal('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-black" title="تعديل">✏️</button>`
+                                ) : ''}
+                                ${Auth.canDeleteVisits() ? `<button type="button" onclick="ReceptionistApp.deleteWeeklyClinicBooking('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] font-bold" title="مسح">🗑️</button>` : ''}
                             </div>
                         </td>
                     </tr>`;
@@ -1188,6 +1258,10 @@ const ReceptionistApp = {
     },
 
     deleteWeeklyClinic(clinicId) {
+        if (!Auth.canDeleteVisits()) {
+            Utils.showToast('⛔ صلاحية المسح متاحة فقط لمدير الريسبشن، المحاسب، أو مدير العيادة', 'error');
+            return;
+        }
         if (typeof ClinicLists === 'undefined') return;
         if (typeof confirm === 'function' && !confirm('هل تريد حذف هذه العيادة من جدول اليوم؟')) return;
         ClinicLists.deleteClinic(clinicId);
@@ -1326,15 +1400,180 @@ const ReceptionistApp = {
     },
 
     deleteWeeklyClinicBooking(bookingId) {
-        if (typeof ClinicLists === 'undefined') return;
-        if (typeof confirm === 'function' && !confirm('هل تريد حذف هذا الحجز من قائمة العيادة؟')) return;
-        const next = ClinicLists.getAllAppointments().filter(a => a.id !== bookingId);
-        ClinicLists.saveAllAppointments(next);
-        this.appointments = next;
-        this.renderWeeklyClinicsWorkspace();
+        if (!Auth.canDeleteVisits()) {
+            Utils.showToast('⛔ صلاحية المسح متاحة فقط لمدير الريسبشن، المحاسب، أو مدير العيادة', 'error');
+            return;
+        }
+        this.deleteVisitRecord(bookingId);
+    },
+
+    reopenVisitForEdit(apptId) {
+        if (!Auth.canModifyVisits()) {
+            Utils.showToast('⛔ صلاحية فتح الزيارات للتعديل مقتصرة على مدير الريسبشن والمحاسب ومدير العيادة', 'error');
+            return;
+        }
+        const apt = this.appointments.find(a => String(a.id) === String(apptId) || String(a.booking_code) === String(apptId));
+        if (!apt) return;
+        apt.status = 'confirmed';
+        apt.reopened_for_edit = true;
+        apt.reopened_by = this.currentStaff?.full_name || 'مدير الريسبشن';
+        apt.reopened_at = new Date().toLocaleString('ar-EG');
+        this.saveVisitOverride(apt);
+        this.saveStoredAppointments();
+        if (typeof ClinicLists !== 'undefined') ClinicLists.saveAllAppointments(this.appointments);
+        Auth.logVisitPrivilegeAction('فتح زيارة مغلقة للتعديل', apt.booking_code || apt.id, `المريض: ${apt.patient_name || apt.patient?.full_name || ''}`);
         this.renderAppointmentsTable();
+        this.renderWeeklyClinicsWorkspace();
+        Utils.showToast('🔓 تم إعادة فتح الزيارة للتعديل — يمكنك تعديل البيانات وحفظها الآن', 'info');
+        this.openEditVisitModal(apt.id);
+    },
+
+    openEditVisitModal(apptId) {
+        if (!Auth.canModifyVisits()) {
+            Utils.showToast('⛔ صلاحية تعديل البيانات مقتصرة على مدير الريسبشن والمحاسب ومدير العيادة', 'error');
+            return;
+        }
+        const apt = this.appointments.find(a => String(a.id) === String(apptId) || String(a.booking_code) === String(apptId));
+        if (!apt) return;
+
+        const pName = apt.patient ? apt.patient.full_name : (apt.patient_name || '');
+        const pPhone = apt.patient ? apt.patient.phone : (apt.patient_phone || '');
+        const exDoc = apt.exam_doctor || apt.doctor_name || 'د. مؤمن البحيري';
+        const supDoc = apt.supervising_doctor || exDoc;
+        const proc = apt.procedure_name || apt.procedure_notes || 'كشف';
+        const amt = Number(apt.amount || 0);
+        const paid = Number(apt.patient_paid_amount !== undefined ? apt.patient_paid_amount : amt);
+
+        document.getElementById('rec-priv-edit-visit-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'rec-priv-edit-visit-modal';
+        m.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">✏️ تعديل بيانات الزيارة والحجز (${apt.booking_code || apt.id})</h3>
+                        <p class="text-[11px] text-amber-600 font-bold">صلاحية معتمدة: ${this.currentStaff?.role_label || 'مدير الريسبشن'}</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('rec-priv-edit-visit-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="block font-bold mb-1">اسم المريض</label>
+                        <input type="text" id="pev-name" value="${pName}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">رقم الهاتف</label>
+                        <input type="text" id="pev-phone" value="${pPhone}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">طبيب الكشف</label>
+                        <input type="text" id="pev-exdoc" value="${exDoc}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">الطبيب المشرف</label>
+                        <input type="text" id="pev-supdoc" value="${supDoc}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">الإجراء / الخدمة</label>
+                        <input type="text" id="pev-proc" value="${proc}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">تاريخ الزيارة</label>
+                        <input type="date" id="pev-date" value="${apt.date || new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">إجمالي المبلغ (ج.م)</label>
+                        <input type="number" id="pev-amt" value="${amt}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">المدفوع من المريض (ج.م)</label>
+                        <input type="number" id="pev-paid" value="${paid}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold mb-1">حالة الزيارة بعد التعديل</label>
+                        <select id="pev-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="pending" ${apt.status === 'pending' ? 'selected' : ''}>قيد الانتظار</option>
+                            <option value="confirmed" ${apt.status === 'confirmed' ? 'selected' : ''}>مؤكد (مفتوح)</option>
+                            <option value="completed" ${apt.status === 'completed' ? 'selected' : ''}>مكتمل (إغلاق الزيارة)</option>
+                            <option value="cancelled" ${apt.status === 'cancelled' ? 'selected' : ''}>ملغى</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="ReceptionistApp.saveEditedVisit('${apt.id}')" class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-md">💾 حفظ التعديلات وتسميع الشيت</button>
+                    <button type="button" onclick="document.getElementById('rec-priv-edit-visit-modal').remove()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    async saveEditedVisit(apptId) {
+        if (!Auth.canModifyVisits()) return;
+        const apt = this.appointments.find(a => String(a.id) === String(apptId) || String(a.booking_code) === String(apptId));
+        if (!apt) return;
+
+        const pName = document.getElementById('pev-name')?.value.trim() || apt.patient_name;
+        const pPhone = document.getElementById('pev-phone')?.value.trim() || '';
+        const exDoc = document.getElementById('pev-exdoc')?.value.trim() || apt.exam_doctor;
+        const supDoc = document.getElementById('pev-supdoc')?.value.trim() || exDoc;
+        const proc = document.getElementById('pev-proc')?.value.trim() || apt.procedure_name;
+        const dt = document.getElementById('pev-date')?.value || apt.date;
+        const amt = Number(document.getElementById('pev-amt')?.value || 0);
+        const paid = Number(document.getElementById('pev-paid')?.value || 0);
+        const st = document.getElementById('pev-status')?.value || apt.status;
+
+        apt.patient_name = pName;
+        apt.patient_phone = pPhone;
+        if (apt.patient) { apt.patient.full_name = pName; apt.patient.phone = pPhone; }
+        apt.exam_doctor = exDoc;
+        apt.doctor_name = exDoc;
+        apt.supervising_doctor = supDoc;
+        apt.procedure_name = proc;
+        apt.date = dt;
+        apt.amount = amt;
+        apt.patient_paid_amount = paid;
+        apt.remaining_balance = apt.payment_type === 'corporate' ? 0 : Math.max(0, amt - paid);
+        apt.status = st;
+
+        this.saveVisitOverride(apt);
+        this.saveStoredAppointments();
+        if (typeof ClinicLists !== 'undefined') ClinicLists.saveAllAppointments(this.appointments);
+        Auth.logVisitPrivilegeAction('تعديل بيانات زيارة', apt.booking_code || apt.id, `المريض: ${pName} • المبلغ: ${amt} ج.م`);
+
+        if (typeof SheetsSync !== 'undefined') {
+            await SheetsSync.syncCaseToSheet(apt, 'upsert_booking');
+            this.saveStoredAppointments();
+        }
+
+        document.getElementById('rec-priv-edit-visit-modal')?.remove();
+        this.renderAppointmentsTable();
+        this.renderWeeklyClinicsWorkspace();
         this.updateShiftSummaryKPIs();
-        Utils.showToast('🗑️ تم حذف الحجز من قائمة العيادة', 'info');
+        Utils.showToast(`✅ تم حفظ تعديلات الزيارة (${apt.booking_code || apt.id}) بنجاح!`, 'success');
+    },
+
+    deleteVisitRecord(apptId) {
+        if (!Auth.canDeleteVisits()) {
+            Utils.showToast('⛔ صلاحية مسح البيانات مقتصرة على مدير الريسبشن والمحاسب ومدير العيادة فقط', 'error');
+            return;
+        }
+        const apt = this.appointments.find(a => String(a.id) === String(apptId) || String(a.booking_code) === String(apptId));
+        if (!apt) return;
+        const pName = apt.patient ? apt.patient.full_name : (apt.patient_name || '');
+        if (typeof confirm === 'function' && !confirm(`تأكيد مسح وحذف زيارة المريض (${pName}) نهائياً؟`)) return;
+
+        this.markVisitDeleted(apt);
+        this.appointments = this.appointments.filter(a => String(a.id) !== String(apt.id));
+        this.saveStoredAppointments();
+        if (typeof ClinicLists !== 'undefined') ClinicLists.saveAllAppointments(this.appointments);
+        Auth.logVisitPrivilegeAction('مسح وحذف زيارة', apt.booking_code || apt.id, `تم حذف زيارة المريض: ${pName}`);
+
+        this.renderAppointmentsTable();
+        this.renderWeeklyClinicsWorkspace();
+        this.updateShiftSummaryKPIs();
+        Utils.showToast(`🗑️ تم مسح سجل الزيارة (${pName}) نهائياً وتوثيق العملية`, 'info');
     },
 
     async syncActiveClinicToSheet() {
