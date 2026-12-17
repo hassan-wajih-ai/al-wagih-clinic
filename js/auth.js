@@ -19,6 +19,7 @@ const Auth = {
     MANAGER_MASTER_KEY: 'alwagih_manager_master_session_v1',
     FACILITY_MODE_KEY: 'alwagih_facility_operating_mode_v1',
     VISIT_AUDIT_KEY: 'alwagih_visit_privileges_audit_v1',
+    DEPT_TASKS_KEY: 'alwagih_department_tasks_v1',
 
     ROLE_ROUTES: {
         admin: 'dashboards/admin/index.html',
@@ -26,6 +27,11 @@ const Auth = {
         trial: 'dashboards/admin/index.html',
         reception_manager: 'dashboards/receptionist/index.html',
         receptionist: 'dashboards/receptionist/index.html',
+        callcenter_manager: 'dashboards/callcenter/index.html',
+        callcenter: 'dashboards/callcenter/index.html',
+        hr: 'dashboards/hr/index.html',
+        purchasing: 'dashboards/purchasing/index.html',
+        warehouse: 'dashboards/warehouse/index.html',
         accountant: 'dashboards/accountant/index.html',
         doctor: 'dashboards/doctor/index.html',
         dentist: 'dashboards/dentist/index.html',
@@ -33,6 +39,144 @@ const Auth = {
         radiology: 'dashboards/radiology/index.html',
         pharmacist: 'dashboards/pharmacy/index.html',
         patient: 'dashboards/patient/index.html'
+    },
+
+    ROLE_DEPARTMENTS: {
+        admin: {
+            deptKey: 'admin', deptName: 'الإدارة العليا للمنشأة', subUserRole: 'receptionist', sampleJob: 'مساعد إداري', canCreateDeptUsers: true,
+            tasks: [
+                'مراجعة مؤشرات الإيرادات والمصروفات وصافي الربح اليومي لجميع الفروع',
+                'اعتماد ومنح صلاحيات المستخدمين الجدد المنشأين من مديري الأقسام',
+                'اعتماد التعاقدات الجديدة وتحديث قوائم أسعار الكشوفات والفحوصات',
+                'مراجعة نسب إشغال العيادات وتقارير الكول سنتر ومعدلات الحضور',
+                'التحقق من النسخ الاحتياطي المشفّر وسلامة مزامنة شيت جوجل'
+            ]
+        },
+        reception_manager: {
+            deptKey: 'reception', deptName: 'قسم الريسبشن والاستقبال', subUserRole: 'receptionist', sampleJob: 'موظف استقبال وريسبشن', canCreateDeptUsers: true,
+            tasks: [
+                'توزيع ورديات موظفي الاستقبال ومراجعة قوائم العيادات الأسبوعية (السبت — الخميس)',
+                'مراجعة طلبات تعديل أو إلغاء الحجوزات وفتح الزيارات المغلقة للتعديل عند الحاجة',
+                'مطابقة إيصالات التحصيل اليومية وتقفيل خزينة ورديات الاستقبال',
+                'متابعة الحجوزات المحوّلة من قسم الكول سنتر وتأكيد تسكين الغرف الـ 18',
+                'إنشاء حسابات لموظفي الريسبشن الجدد ورفعها للاعتماد من المدير أو المحاسب'
+            ]
+        },
+        receptionist: {
+            deptKey: 'reception', deptName: 'قسم الريسبشن والاستقبال', subUserRole: 'receptionist', sampleJob: 'موظف استقبال', canCreateDeptUsers: false,
+            tasks: [
+                'استقبال المرضى وتسجيل الحجوزات في قوائم الكشف والمتابعة والجلسات برقم ID المريض',
+                'تأكيد حضور المرضى وتفعيل شاشة صالة الانتظار والنداء الصوتي',
+                'تحصيل قيمة الكشف أو حصة التعاقد وطباعة الإيصال الرسمي للمريض',
+                'إرسال تأكيد الحجز عبر واتساب وتسميع الحالات في شيت جوجل',
+                'تسليم تقرير تقفيل الوردية اليومي لمدير الريسبشن والمحاسب'
+            ]
+        },
+        callcenter_manager: {
+            deptKey: 'callcenter', deptName: 'قسم الكول سنتر وخدمة العملاء (CRM)', subUserRole: 'callcenter', sampleJob: 'أخصائي كول سنتر وخدمة عملاء', canCreateDeptUsers: true,
+            tasks: [
+                'توزيع قوائم الاتصال اليومية وتأكيدات مواعيد الغد على موظفي الكول سنتر',
+                'مراقبة مؤشرات أداء الفريق (عدد المكالمات، نسبة التحويل لحجز فعلي، زمن الاستجابة)',
+                'مراجعة وحل شكاوى المرضى وتعديل أو فتح التذاكر والحجوزات الهاتفية المغلقة',
+                'متابعة حملات التسويق الرقمي (Leads) وتحليل أسباب الاعتذار أو الغياب (No-Show)',
+                'إنشاء حسابات لموظفي الكول سنتر الجدد وإسناد المهام اليومية لهم'
+            ]
+        },
+        callcenter: {
+            deptKey: 'callcenter', deptName: 'قسم الكول سنتر وخدمة العملاء (CRM)', subUserRole: 'callcenter', sampleJob: 'موظف كول سنتر', canCreateDeptUsers: false,
+            tasks: [
+                'استقبال المكالمات الواردة والرد على استفسارات الأسعار ومواعيد الأطباء والتعاقدات',
+                'تسجيل الحجوزات الهاتفية وتحويلها لحظياً لشاشة الريسبشن مع تعليمات التحضير',
+                'الاتصال بقائمة مواعيد الغد لتأكيد الحضور وتقليل نسبة الغياب (Zero No-Show)',
+                'التواصل مع العملاء المحتملين (CRM Leads) من إعلانات السوشيال ميديا وتحويلهم لحجوزات',
+                'إجراء مكالمات ما بعد الزيارة لقياس رضا المرضى (NPS) وتسجيل أي ملاحظات أو شكاوى'
+            ]
+        },
+        hr: {
+            deptKey: 'hr', deptName: 'قسم الموارد البشرية وشؤون العاملين (HR)', subUserRole: 'hr', sampleJob: 'أخصائي موارد بشرية وبصمة', canCreateDeptUsers: true,
+            tasks: [
+                'مراجعة سجل الحضور والانصراف بالبصمة البيومترية والتأخيرات والإضافي يومياً',
+                'تحديث ملفات وعقود الأطباء والتمريض والفنيين والإداريين ومواعيد الشفتات',
+                'اعتماد طلبات الإجازات والأذونات وتسجيل السلف والمكافآت والجزاءات الإدارية',
+                'إعداد ومراجعة مسير الرواتب الشهري وحساب نسب وعمولات الأطباء وإصدار قسائم القبض',
+                'إنشاء حسابات لموظفي قسم الموارد البشرية ومتابعة مهام شؤون العاملين'
+            ]
+        },
+        purchasing: {
+            deptKey: 'purchasing', deptName: 'قسم المشتريات والتعاقدات الموردة', subUserRole: 'purchasing', sampleJob: 'أخصائي مشتريات وموردين', canCreateDeptUsers: true,
+            tasks: [
+                'مراجعة طلبات الاحتياج والشراء (PR) الواردة من المخازن الأربعة والأقسام الطبية',
+                'طلب ومقارنة عروض الأسعار (RFQ) من الموردين المعتمدين لاختيار أفضل سعر وجودة',
+                'إصدار وطباعة أوامر الشراء الرسمية (Purchase Orders) ومتابعة مواعيد التوريد',
+                'مطابقة فواتير الموردين مع أذون الاستلام الفعلي بالمخازن (3-Way Match)',
+                'تحديث سجل الموردين وأرصدة الدفعات وإنشاء حسابات لموظفي قسم المشتريات'
+            ]
+        },
+        warehouse: {
+            deptKey: 'warehouse', deptName: 'قسم المخازن والإمداد الطبي', subUserRole: 'warehouse', sampleJob: 'أمين مخزن طبي', canCreateDeptUsers: true,
+            tasks: [
+                'فحص واستلام التوريدات الواردة بإذن إضافة رسمي (GRN) وتسجيل رقم التشغيلة والصلاحية',
+                'صرف المستلزمات والكواشف للعيادات والأسنان والمعمل والأشعة بسياسة FEFO',
+                'مراقبة الأصناف التي وصلت لحد إعادة الطلب وإرسال طلب شراء فوري لقسم المشتريات',
+                'متابعة تواريخ الصلاحية القريبة لمنع الهالك وإجراء الجرد الدوري للمخازن الأربعة',
+                'إنشاء حسابات لأمناء المخازن الفرعية وتوزيع مهام الجرد والاستلام'
+            ]
+        },
+        accountant: {
+            deptKey: 'accounting', deptName: 'قسم الحسابات والإدارة المالية', subUserRole: 'accountant', sampleJob: 'محاسب مالي ومطالبات', canCreateDeptUsers: true,
+            tasks: [
+                'مراجعة الإيرادات والمصروفات اليومية ومطابقة خزينة الاستقبال والأقسام',
+                'إصدار فواتير ومطالبات تحصيل شركات التأمين والنقابات ومتابعة السداد',
+                'مراجعة تقارير فصل الشهور الـ 12 وقائمة الدخل وتكلفة المستلزمات والرواتب',
+                'اعتماد ومنح الصلاحيات لحسابات الموظفين الجدد وتدقيق سجل التعديلات المالي'
+            ]
+        },
+        doctor: {
+            deptKey: 'clinics', deptName: 'القسم الطبي والعيادات التخصصية', subUserRole: 'doctor', sampleJob: 'طبيب مقيم / مساعد عيادة', canCreateDeptUsers: true,
+            tasks: [
+                'مراجعة قائمة حالات اليوم والاطلاع على الملف الطبي الموحّد EMR 360° لكل مريض',
+                'تسجيل التشخيص والعلامات الحيوية وكتابة الروشتة الإلكترونية المعتمدة',
+                'إرسال طلبات التحاليل والأشعة إلكترونياً ومتابعة نتائج الفحوصات',
+                'إصدار وطباعة التقارير الطبية الرسمية وتوصيات المتابعة'
+            ]
+        },
+        dentist: {
+            deptKey: 'dental', deptName: 'قسم عيادات وجراحة طب الأسنان', subUserRole: 'dentist', sampleJob: 'طبيب أسنان / مساعد أسنان', canCreateDeptUsers: true,
+            tasks: [
+                'تحديث مخطط الأسنان التفاعلي (32 سن FDI) وتوثيق خطة العلاج لكل حالة',
+                'إصدار طلبات أشعة البانوراما (OPG) والمقطعية ثلاثية الأبعاد (CBCT)',
+                'كتابة وطباعة روشتة الأسنان وطلب تحاليل السيولة والسكر قبل الجراحة'
+            ]
+        },
+        lab: {
+            deptKey: 'lab', deptName: 'قسم المعمل والتحاليل الطبية (LIS)', subUserRole: 'lab', sampleJob: 'أخصائي / فني تحاليل طبية', canCreateDeptUsers: true,
+            tasks: [
+                'سحب وترميز العينات بالباركود الحراري والتأكد من أنابيب السحب وشروط الصيام',
+                'إدخال ومراجعة نتائج التحاليل ومراقبة تنبيهات Delta Check والقيم الحرجة PANIC',
+                'اعتماد وطباعة التقرير المجمّع الموحد A4 ومتابعة التحاليل المحوّلة Outsource'
+            ]
+        },
+        radiology: {
+            deptKey: 'radiology', deptName: 'قسم الأشعة التشخيصية (RIS)', subUserRole: 'radiology', sampleJob: 'أخصائي / فني أشعة تشخيصية', canCreateDeptUsers: true,
+            tasks: [
+                'مراجعة طلبات التصوير الإشعاعي وتطبيق بروتوكول أمان الصبغة الإلزامي (Creatinine)',
+                'تنفيذ الفحوصات (CT, MRI, X-Ray, Ultrasound) وإرفاق الصور التشخيصية',
+                'كتابة واعتماد التقارير الإشعاعية بالقوالب الجاهزة وتسليمها للمريض والطبيب'
+            ]
+        },
+        pharmacist: {
+            deptKey: 'pharmacy', deptName: 'قسم الصيدلية الإكلينيكية (POS)', subUserRole: 'pharmacist', sampleJob: 'صيدلي / مساعد صيدلي', canCreateDeptUsers: true,
+            tasks: [
+                'استقبال وصرف الروشتات الإلكترونية ومراجعة فاحص التداخلات الدوائية والجرعات',
+                'إدارة نقطة البيع POS وطباعة ملصقات الجرعات ومراقبة تواريخ صلاحية الأدوية'
+            ]
+        },
+        trial: {
+            deptKey: 'admin', deptName: 'جولة استكشاف وتجربة النظام', subUserRole: 'receptionist', sampleJob: 'موظف تجريبي', canCreateDeptUsers: false,
+            tasks: [
+                'استكشاف بوابات العيادات والأسنان والمعمل والأشعة والكول سنتر وHR والمشتريات والمخازن'
+            ]
+        }
     },
 
     FACILITY_MODES: {
@@ -397,6 +541,132 @@ const Auth = {
             permissionsSummary: 'صرف الروشتات الإلكترونية • فاحص التداخلات الدوائية • نقطة البيع POS وتنبيهات الصلاحية'
         },
         {
+            id: 'usr_callcenter_manager',
+            username: 'cc_manager',
+            email: 'cc.manager@alwagih.com',
+            aliases: ['cc_manager', 'cc.manager', 'callcenter_manager', 'مدير الكول سنتر', 'مدير كول سنتر', 'مشرف الكول سنتر'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'مدير الكول سنتر وخدمة العملاء',
+            role: 'callcenter_manager',
+            role_label: 'مدير الكول سنتر',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — الكول سنتر' },
+            branches: { name: 'إدارة الكول سنتر وCRM' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: true,
+                canReadSheet: true,
+                canWriteSheet: true,
+                canBook: true,
+                canEditRecords: true,
+                canDeleteRecords: true,
+                canReopenVisits: true,
+                canCreatePendingUsers: true
+            },
+            permissionsSummary: 'إدارة الكول سنتر وCRM • توزيع المكالمات ومؤشرات الأداء • تعديل ومسح وفتح التذاكر والحجوزات • إنشاء يوزرات القسم'
+        },
+        {
+            id: 'usr_callcenter',
+            username: 'callcenter',
+            email: 'callcenter@alwagih.com',
+            aliases: ['callcenter', 'cc', 'الكول سنتر', 'كول سنتر', 'خدمة العملاء', 'موظف الكول سنتر'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'موظف الكول سنتر وخدمة العملاء',
+            role: 'callcenter',
+            role_label: 'الكول سنتر (CRM)',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — الكول سنتر' },
+            branches: { name: 'وحدة الاتصال والحجز الهاتفي' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: true,
+                canReadSheet: true,
+                canWriteSheet: true,
+                canBook: true,
+                canEditRecords: false,
+                canDeleteRecords: false,
+                canReopenVisits: false
+            },
+            permissionsSummary: 'المكالمات الواردة والصادرة • الحجز الهاتفي المباشر للريسبشن • تأكيد مواعيد الغد • متابعة العملاء والشكاوى'
+        },
+        {
+            id: 'usr_hr',
+            username: 'hr',
+            email: 'hr@alwagih.com',
+            aliases: ['hr', 'human_resources', 'الموارد البشرية', 'موارد بشرية', 'شؤون العاملين', 'مدير الموارد البشرية'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'مدير الموارد البشرية (HR)',
+            role: 'hr',
+            role_label: 'الموارد البشرية (HR)',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — الموارد البشرية' },
+            branches: { name: 'إدارة الموارد البشرية والرواتب' },
+            permissions: {
+                fullAccess: false,
+                canManageHR: true,
+                canCreatePendingUsers: true,
+                canPrintReceipts: true
+            },
+            permissionsSummary: 'ملفات الموظفين والأطباء والتمريض • البصمة والحضور والإجازات • الجزاءات والسلف • مسير الرواتب ونسب الأطباء • إنشاء يوزرات القسم'
+        },
+        {
+            id: 'usr_purchasing',
+            username: 'purchasing',
+            email: 'purchasing@alwagih.com',
+            aliases: ['purchasing', 'procurement', 'المشتريات', 'مشتريات', 'مدير المشتريات', 'التوريدات'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'مسؤول المشتريات والتعاقدات الموردة',
+            role: 'purchasing',
+            role_label: 'قسم المشتريات',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — المشتريات' },
+            branches: { name: 'إدارة المشتريات والموردين' },
+            permissions: {
+                fullAccess: false,
+                canManagePurchasing: true,
+                canViewPrices: true,
+                canCreatePendingUsers: true,
+                canPrintReceipts: true
+            },
+            permissionsSummary: 'سجل الموردين • طلبات الاحتياج من المخازن • مقارنة عروض الأسعار RFQ • أوامر الشراء الرسمية PO وفواتير التوريد • إنشاء يوزرات القسم'
+        },
+        {
+            id: 'usr_warehouse',
+            username: 'warehouse',
+            email: 'warehouse@alwagih.com',
+            aliases: ['warehouse', 'inventory', 'المخازن', 'مخازن', 'مدير المخازن', 'أمين المخزن'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'مدير المخازن والإمداد الطبي',
+            role: 'warehouse',
+            role_label: 'قسم المخازن',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            clinics: { name: 'مركز فيزيو إكسبيرت — المخازن' },
+            branches: { name: 'إدارة المخازن الفرعية الأربعة' },
+            permissions: {
+                fullAccess: false,
+                canManageWarehouse: true,
+                canViewPrices: true,
+                canCreatePendingUsers: true,
+                canPrintReceipts: true
+            },
+            permissionsSummary: 'إدارة الـ 4 مخازن الفرعية • أذون الاستلام GRN والتشغيلات • الصرف الداخلي FEFO • الجرد الفعلي وطلبات الشراء للنواقص • إنشاء يوزرات القسم'
+        },
+        {
             id: 'usr_trial_demo',
             username: 'trial',
             email: 'trial@alwagih.com',
@@ -602,7 +872,7 @@ const Auth = {
                 if (def.isSystemCore) {
                     existing.permissions = { ...(def.permissions || {}), ...(existing.permissions || {}) };
                     // ضمان صلاحيات التعديل والمسح وفتح الزيارات لمدير الريسبشن والمحاسب ومدير العيادة
-                    if (['admin', 'reception_manager', 'accountant'].includes(existing.role)) {
+                    if (['admin', 'reception_manager', 'callcenter_manager', 'accountant'].includes(existing.role)) {
                         existing.permissions.canEditRecords = true;
                         existing.permissions.canDeleteRecords = true;
                         existing.permissions.canReopenVisits = true;
@@ -655,13 +925,24 @@ const Auth = {
         return users[idx];
     },
 
-    // إنشاء حسابات موظفين جدد بدون صلاحيات (صلاحية مدير الريسبشن أو مدير العيادة)
-    createPendingStaffUser({ fullName, identifier, jobTitle, password }) {
+    // إنشاء حسابات موظفين جدد في القسم التابع للمستخدم (بدون صلاحيات مفعلة لحين اعتماد مدير العيادة أو المحاسب)
+    canCreateDepartmentStaff() {
+        const prof = this.getCurrentProfile();
+        if (!prof) return false;
+        if (this.isClinicManagerMaster()) return true;
+        const dInfo = this.ROLE_DEPARTMENTS[prof.role];
+        return Boolean((dInfo && dInfo.canCreateDeptUsers) || (prof.permissions && prof.permissions.canCreatePendingUsers));
+    },
+
+    createPendingStaffUser({ fullName, identifier, jobTitle, password, departmentName, suggestedRole }) {
         const creator = this.getCurrentProfile();
-        if (!creator || !['reception_manager', 'admin', 'superadmin', 'accountant'].includes(creator.role)) {
-            if (typeof Utils !== 'undefined') Utils.showToast('⛔ غير مصرح بإنشاء حسابات مستخدمين', 'error');
+        if (!creator || !this.canCreateDepartmentStaff()) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ إنشاء الحسابات متاح فقط لمديري ومسؤولي الأقسام', 'error');
             return { error: 'unauthorized' };
         }
+        const dInfo = this.ROLE_DEPARTMENTS[creator.role] || this.ROLE_DEPARTMENTS.reception_manager;
+        const deptLabel = String(departmentName || dInfo.deptName || 'قسم التشغيل').trim();
+        const sugRole = String(suggestedRole || dInfo.subUserRole || 'receptionist').trim();
 
         const cleanName = String(fullName || '').trim();
         let cleanLogin = String(identifier || '').toLowerCase().trim();
@@ -684,9 +965,11 @@ const Auth = {
             password: cleanPass,
             requirePassword: true,
             full_name: cleanName,
-            job_title: String(jobTitle || 'موظف استقبال').trim(),
+            job_title: String(jobTitle || dInfo.sampleJob || 'موظف بالقسم').trim(),
+            department_name: deptLabel,
+            suggested_role: sugRole,
             role: 'pending_staff',
-            role_label: 'حساب بدون صلاحيات (بانتظار التفعيل)',
+            role_label: `بانتظار التفعيل (${deptLabel})`,
             active: true,
             isSystemCore: false,
             permissionsGranted: false,
@@ -694,7 +977,7 @@ const Auth = {
             createdByRole: creator.role,
             createdAt: new Date().toISOString(),
             clinics: { name: 'نظام الوجيه الطبي' },
-            branches: { name: String(jobTitle || 'موظف جديد').trim() },
+            branches: { name: deptLabel },
             permissions: {
                 fullAccess: false,
                 canViewPrices: false,
@@ -708,7 +991,7 @@ const Auth = {
                 canBillPatients: false,
                 canPrescribe: false
             },
-            permissionsSummary: '⏳ بدون صلاحيات حالياً — بانتظار اعتماد ومنح الصلاحيات من مدير العيادة أو المحاسب'
+            permissionsSummary: `⏳ تابع لـ (${deptLabel}) — بانتظار اعتماد ومنح الصلاحيات من مدير العيادة أو المحاسب`
         };
 
         const users = this.getUsers();
@@ -1125,10 +1408,14 @@ const Auth = {
             return { user: { id: profile.id, email: profile.email }, profile };
         }
 
-        // السماح لمدير الريسبشن والمحاسب بدخول شاشة الاستقبال لتعديل/مسح/فتح الزيارات
+        // السماح لمدير الريسبشن والمحاسب بدخول شاشة الاستقبال، ولمدير الكول سنتر بدخول الكول سنتر
         const expandedAllowed = [...allowedRoles];
         if (expandedAllowed.includes('receptionist')) {
             if (!expandedAllowed.includes('reception_manager')) expandedAllowed.push('reception_manager');
+            if (!expandedAllowed.includes('accountant')) expandedAllowed.push('accountant');
+        }
+        if (expandedAllowed.includes('callcenter')) {
+            if (!expandedAllowed.includes('callcenter_manager')) expandedAllowed.push('callcenter_manager');
             if (!expandedAllowed.includes('accountant')) expandedAllowed.push('accountant');
         }
 
@@ -1214,6 +1501,11 @@ const Auth = {
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5">
+                        <!-- مهام اليوزر والقسم اليومية: متاحة لكل يوزر في السيستم -->
+                        <button type="button" onclick="Auth.openDepartmentTasksModal()" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-black transition shadow-sm">
+                            📋 مهام اليوزر والقسم
+                        </button>
+
                         <!-- متاح لكل يوزر في السيستم: تغيير كلمة المرور الخاصة به -->
                         ${!isTrial ? `
                             <button type="button" onclick="Auth.openChangeMyPasswordModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold transition">
@@ -1221,10 +1513,10 @@ const Auth = {
                             </button>
                         ` : ''}
 
-                        <!-- لمدير الريسبشن (ومدير العيادة): إنشاء يوزرات موظفين بدون صلاحيات -->
-                        ${(isRecMgr || isMgrMaster) ? `
+                        <!-- لكل مسؤول/مدير قسم: إنشاء يوزرات لموظفي القسم التابع له -->
+                        ${this.canCreateDepartmentStaff() ? `
                             <button type="button" onclick="Auth.openCreateStaffUsersModal()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-black transition shadow-sm">
-                                👥 إضافة يوزرات موظفين (بدون صلاحيات)
+                                👥 إضافة يوزرات موظفي القسم
                             </button>
                         ` : ''}
 
@@ -1426,9 +1718,131 @@ const Auth = {
         document.body.appendChild(m);
     },
 
-    // 4. نافذة مدير الريسبشن: إنشاء يوزرات لأكثر من موظف بدون صلاحيات
+    // 4-أ. نافذة مهام العمل اليومية لليوزر والقسم التابع له + إسناد مهام لموظفي القسم
+    getDepartmentTasksList(deptKey, roleKey) {
+        const storageKey = (typeof BranchManager !== 'undefined' && BranchManager.storageKey)
+            ? BranchManager.storageKey(`${this.DEPT_TASKS_KEY}_${deptKey}_${roleKey}`)
+            : `${this.DEPT_TASKS_KEY}_${deptKey}_${roleKey}`;
+        try {
+            const raw = localStorage.getItem(storageKey);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            }
+        } catch (e) {}
+        const dInfo = this.ROLE_DEPARTMENTS[roleKey] || this.ROLE_DEPARTMENTS.admin;
+        const seeded = (dInfo.tasks || []).map((t, i) => ({
+            id: `tsk_def_${i + 1}`,
+            title: t,
+            assignee: 'مهمة أساسية بالقسم',
+            done: false,
+            isOfficial: true
+        }));
+        localStorage.setItem(storageKey, JSON.stringify(seeded));
+        return seeded;
+    },
+
+    saveDepartmentTasksList(deptKey, roleKey, list) {
+        const storageKey = (typeof BranchManager !== 'undefined' && BranchManager.storageKey)
+            ? BranchManager.storageKey(`${this.DEPT_TASKS_KEY}_${deptKey}_${roleKey}`)
+            : `${this.DEPT_TASKS_KEY}_${deptKey}_${roleKey}`;
+        localStorage.setItem(storageKey, JSON.stringify(list));
+    },
+
+    openDepartmentTasksModal() {
+        const prof = this.getCurrentProfile();
+        if (!prof) return;
+        const dInfo = this.ROLE_DEPARTMENTS[prof.role] || this.ROLE_DEPARTMENTS.admin;
+        const tasks = this.getDepartmentTasksList(dInfo.deptKey, prof.role);
+        const deptStaff = this.getUsers().filter(u => u.role === prof.role || u.role === dInfo.subUserRole || u.department_name === dInfo.deptName);
+        const doneCount = tasks.filter(t => t.done).length;
+
+        document.getElementById('alwagih-dept-tasks-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-dept-tasks-modal';
+        m.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">📋 مهام العمل اليومية — ${prof.full_name} (${dInfo.deptName})</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">إنجاز المهام اليومية: <strong class="text-teal-600">${doneCount} من ${tasks.length}</strong> • يمكنك متابعة وإضافة مهام لموظفي قسمك</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('alwagih-dept-tasks-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+                </div>
+
+                <div class="space-y-2 text-xs">
+                    ${tasks.map(t => `
+                        <div class="p-3 rounded-2xl border ${t.done ? 'border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20' : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40'} flex items-center justify-between gap-2">
+                            <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                                <input type="checkbox" ${t.done ? 'checked' : ''} onchange="Auth.toggleDeptTaskDone('${t.id}')" class="w-4 h-4 mt-0.5 rounded text-teal-600">
+                                <div>
+                                    <div class="font-bold ${t.done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white'}">${t.title}</div>
+                                    <div class="text-[10px] text-slate-500 mt-0.5">👤 المسند إليه: ${t.assignee || prof.full_name} ${t.isOfficial ? '• <span class="text-teal-600 font-bold">مهمة قياسية للقسم</span>' : ''}</div>
+                                </div>
+                            </label>
+                            ${!t.isOfficial ? `<button type="button" onclick="Auth.deleteDeptTask('${t.id}')" class="text-rose-500 hover:text-rose-700 font-bold px-2">🗑️</button>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
+                    <div class="font-black text-slate-800 dark:text-slate-200">➕ إضافة / إسناد مهمة جديدة في (${dInfo.deptName}):</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <input type="text" id="new-dept-task-title" placeholder="اكتب تفاصيل المهمة اليومية للموظف أو القسم..." class="sm:col-span-7 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                        <select id="new-dept-task-assignee" class="sm:col-span-3 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="كل موظفي القسم">كل موظفي القسم</option>
+                            ${deptStaff.map(s => `<option value="${s.full_name}">${s.full_name}</option>`).join('')}
+                        </select>
+                        <button type="button" onclick="Auth.addCustomDeptTask()" class="sm:col-span-2 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black">إضافة</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    toggleDeptTaskDone(taskId) {
+        const prof = this.getCurrentProfile();
+        if (!prof) return;
+        const dInfo = this.ROLE_DEPARTMENTS[prof.role] || this.ROLE_DEPARTMENTS.admin;
+        const list = this.getDepartmentTasksList(dInfo.deptKey, prof.role);
+        const item = list.find(x => x.id === taskId);
+        if (item) item.done = !item.done;
+        this.saveDepartmentTasksList(dInfo.deptKey, prof.role, list);
+        this.openDepartmentTasksModal();
+    },
+
+    addCustomDeptTask() {
+        const prof = this.getCurrentProfile();
+        if (!prof) return;
+        const title = document.getElementById('new-dept-task-title')?.value.trim();
+        const assignee = document.getElementById('new-dept-task-assignee')?.value || prof.full_name;
+        if (!title) return;
+        const dInfo = this.ROLE_DEPARTMENTS[prof.role] || this.ROLE_DEPARTMENTS.admin;
+        const list = this.getDepartmentTasksList(dInfo.deptKey, prof.role);
+        list.push({ id: 'tsk_' + Date.now(), title, assignee, done: false, isOfficial: false });
+        this.saveDepartmentTasksList(dInfo.deptKey, prof.role, list);
+        this.openDepartmentTasksModal();
+    },
+
+    deleteDeptTask(taskId) {
+        const prof = this.getCurrentProfile();
+        if (!prof) return;
+        const dInfo = this.ROLE_DEPARTMENTS[prof.role] || this.ROLE_DEPARTMENTS.admin;
+        const list = this.getDepartmentTasksList(dInfo.deptKey, prof.role).filter(x => x.id !== taskId);
+        this.saveDepartmentTasksList(dInfo.deptKey, prof.role, list);
+        this.openDepartmentTasksModal();
+    },
+
+    // 4-ب. نافذة إنشاء يوزرات لموظفي القسم التابع للمستخدم الحالي
     openCreateStaffUsersModal() {
-        const myCreated = this.getUsers().filter(u => !u.isSystemCore);
+        const prof = this.getCurrentProfile();
+        const isMgrOrAcc = this.isClinicManagerMaster() || (prof && ['admin', 'superadmin', 'accountant'].includes(prof.role));
+        const dInfo = (prof && this.ROLE_DEPARTMENTS[prof.role]) || this.ROLE_DEPARTMENTS.reception_manager;
+        const allCustom = this.getUsers().filter(u => !u.isSystemCore);
+        const myCreated = isMgrOrAcc ? allCustom : allCustom.filter(u => u.createdByRole === prof?.role || u.department_name === dInfo.deptName);
+
         document.getElementById('alwagih-create-staff-modal')?.remove();
         const m = document.createElement('div');
         m.id = 'alwagih-create-staff-modal';
@@ -1437,8 +1851,8 @@ const Auth = {
             <div dir="rtl" class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                     <div>
-                        <h3 class="text-base font-black text-slate-900 dark:text-white">👥 إنشاء حسابات مستخدمين لموظفي المركز (بدون صلاحيات)</h3>
-                        <p class="text-[11px] text-amber-700 dark:text-amber-400 font-bold mt-0.5">⚠️ تُنشأ الحسابات هنا بدون أي صلاحيات، ويقوم «مدير العيادة» أو «المحاسب» فقط بمنح الصلاحيات وتفعيلها.</p>
+                        <h3 class="text-base font-black text-slate-900 dark:text-white">👥 إنشاء حسابات لموظفي (${dInfo.deptName})</h3>
+                        <p class="text-[11px] text-amber-700 dark:text-amber-400 font-bold mt-0.5">⚠️ تُنشأ حسابات موظفي قسمك بدون صلاحيات مفعّلة، ويقوم «مدير العيادة» أو «المحاسب» باعتماد وتفعيل الصلاحيات.</p>
                     </div>
                     <button type="button" onclick="document.getElementById('alwagih-create-staff-modal').remove()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
                 </div>
@@ -1447,16 +1861,16 @@ const Auth = {
                     ${[1, 2].map(n => `
                         <div class="staff-new-row grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
                             <div class="sm:col-span-4">
-                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">اسم الموظف #${n}</label>
-                                <input type="text" class="st-name w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950" placeholder="مثال: سارة أحمد">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">اسم الموظف بالقسم #${n}</label>
+                                <input type="text" class="st-name w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950" placeholder="مثال: محمد حسن">
                             </div>
                             <div class="sm:col-span-3">
                                 <label class="block text-[10px] font-bold text-slate-500 mb-0.5">اسم الدخول / اليوزر</label>
-                                <input type="text" class="st-login w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono" placeholder="sara">
+                                <input type="text" class="st-login w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono" placeholder="${dInfo.deptKey}_staff${n}">
                             </div>
                             <div class="sm:col-span-3">
-                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">المسمى / القسم</label>
-                                <input type="text" class="st-job w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950" placeholder="استقبال مسائي">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">المسمى الوظيفي بالقسم</label>
+                                <input type="text" class="st-job w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950" value="${dInfo.sampleJob}">
                             </div>
                             <div class="sm:col-span-2">
                                 <label class="block text-[10px] font-bold text-slate-500 mb-0.5">الباسورد</label>
@@ -1468,25 +1882,25 @@ const Auth = {
 
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <button type="button" onclick="Auth.appendStaffRowInput()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 text-xs font-bold">
-                        ➕ إضافة صف موظف آخر
+                        ➕ إضافة صف موظف آخر بالقسم
                     </button>
                     <button type="button" onclick="Auth.submitBulkStaffUsers()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md">
-                        💾 إنشاء الحسابات وإرسالها لاعتماد الصلاحيات
+                        💾 إنشاء يوزرات القسم وإرسالها لاعتماد الصلاحيات
                     </button>
                 </div>
 
                 <div class="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2">
-                    <div class="text-xs font-black text-slate-700 dark:text-slate-200">الحسابات المنشأة للموظفين (${myCreated.length}):</div>
-                    ${myCreated.length === 0 ? `<div class="text-xs text-slate-400 py-3 text-center">لم يتم إنشاء حسابات موظفين إضافية بعد.</div>` : `
+                    <div class="text-xs font-black text-slate-700 dark:text-slate-200">موظفو القسم المسجلون (${myCreated.length}):</div>
+                    ${myCreated.length === 0 ? `<div class="text-xs text-slate-400 py-3 text-center">لم يتم إنشاء حسابات موظفين إضافية في هذا القسم بعد.</div>` : `
                         <div class="space-y-1.5 max-h-48 overflow-y-auto text-xs">
                             ${myCreated.map(u => `
                                 <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <strong>${u.full_name}</strong> <span class="font-mono text-sky-600">(${u.username})</span>
-                                        <span class="text-[10px] text-slate-500">• ${u.job_title || ''}</span>
+                                        <span class="text-[10px] text-slate-500">• ${u.job_title || ''} • ${u.department_name || ''}</span>
                                     </div>
                                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black ${u.permissionsGranted ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                                        ${u.permissionsGranted ? `✅ مفعّل (${u.role_label})` : '⏳ بدون صلاحيات — بانتظار مدير العيادة أو المحاسب'}
+                                        ${u.permissionsGranted ? `✅ مفعّل (${u.role_label})` : '⏳ بانتظار منح الصلاحيات (المدير / المحاسب)'}
                                     </span>
                                 </div>
                             `).join('')}
@@ -1554,6 +1968,11 @@ const Auth = {
             { val: 'pending_staff', label: '⏳ بدون صلاحيات (معلّق)' },
             { val: 'receptionist', label: '📋 ريسبشن (حجز وإيصالات)' },
             { val: 'reception_manager', label: '🗂️ مدير ريسبشن (تعديل ومسح وفتح الزيارات)' },
+            { val: 'callcenter', label: '🎧 موظف كول سنتر وخدمة عملاء (CRM)' },
+            { val: 'callcenter_manager', label: '📞 مدير الكول سنتر (إدارة الفريق وتعديل التذاكر)' },
+            { val: 'hr', label: '👥 الموارد البشرية والرواتب (HR)' },
+            { val: 'purchasing', label: '🛒 المشتريات والموردين وأوامر الشراء (PO)' },
+            { val: 'warehouse', label: '📦 المخازن والإمداد الطبي (GRN / FEFO)' },
             { val: 'accountant', label: '💼 محاسب (مالية وتعاقدات ومنح صلاحيات)' },
             { val: 'doctor', label: '🩺 طبيب عيادات' },
             { val: 'dentist', label: '🦷 طبيب أسنان' },
@@ -1607,7 +2026,10 @@ const Auth = {
                                     <label class="block text-[10px] font-bold text-slate-500 mb-0.5">البوابة / الدور الوظيفي</label>
                                     ${u.role === 'admin' || u.role === 'trial' ? `<input type="text" disabled value="${u.role_label}" class="w-full px-2.5 py-1.5 rounded-xl border bg-slate-100 text-slate-500">` : `
                                     <select id="gp-role-${u.id}" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
-                                        ${roleOptions.map(ro => `<option value="${ro.val}" ${u.role === ro.val ? 'selected' : ''}>${ro.label}</option>`).join('')}
+                                        ${roleOptions.map(ro => {
+                                            const activeVal = (u.role === 'pending_staff' && u.suggested_role) ? u.suggested_role : u.role;
+                                            return `<option value="${ro.val}" ${activeVal === ro.val ? 'selected' : ''}>${ro.label}</option>`;
+                                        }).join('')}
                                     </select>`}
                                 </div>
                                 <div class="sm:col-span-2">
@@ -1670,6 +2092,11 @@ const Auth = {
             pending_staff: 'بدون صلاحيات (معلّق)',
             receptionist: 'الريسبشن',
             reception_manager: 'مدير الريسبشن',
+            callcenter: 'الكول سنتر (CRM)',
+            callcenter_manager: 'مدير الكول سنتر',
+            hr: 'الموارد البشرية (HR)',
+            purchasing: 'قسم المشتريات',
+            warehouse: 'قسم المخازن',
             accountant: 'المحاسب',
             doctor: 'طبيب العيادات',
             dentist: 'طبيب الأسنان',
@@ -1792,12 +2219,17 @@ const Auth = {
 
         const coreRows = [
             { id: 'usr_clinic_manager', role: 'admin', icon: '👑', label: `1. ${fMode.managerLabel}`, desc: 'كافة الصلاحيات • الأسعار والتقارير • المرور لأي يوزر بدون باسورد • تفعيل التجريبي', email: 'manager@alwagih.com', badge: isMgrMaster ? '👑 جلسة مدير نشطة' : 'كافة الصلاحيات' },
-            { id: 'usr_reception_manager', role: 'reception_manager', icon: '🗂️', label: `2. ${fMode.recMgrLabel}`, desc: 'تعديل ومسح البيانات • فتح الزيارات للتعديل • إنشاء يوزرات موظفين بدون صلاحيات', email: 'rec.manager@alwagih.com', badge: 'تعديل + فتح زيارات' },
+            { id: 'usr_reception_manager', role: 'reception_manager', icon: '🗂️', label: `2. ${fMode.recMgrLabel}`, desc: 'تعديل ومسح البيانات • فتح الزيارات للتعديل • إنشاء يوزرات لموظفي الريسبشن', email: 'rec.manager@alwagih.com', badge: 'تعديل + فتح زيارات' },
             { id: 'usr_receptionist', role: 'receptionist', icon: '📋', label: `3. ${fMode.recLabel}`, desc: 'الحجز وتأكيد المواعيد • إنشاء قوائم العمل • حساب المرضى وطباعة الإيصالات', email: 'reception@alwagih.com', badge: 'الحجز والإيصالات' },
-            { id: 'usr_accountant', role: 'accountant', icon: '💼', label: `4. ${fMode.accLabel}`, desc: 'الإيرادات والتعاقدات وفصل الشهور • تعديل ومسح وفتح الزيارات • منح صلاحيات اليوزرات', email: 'accountant@alwagih.com', badge: 'المالية والصلاحيات' }
+            { id: 'usr_callcenter_manager', role: 'callcenter_manager', icon: '📞', label: `4. مدير الكول سنتر (CRM)`, desc: 'توزيع قوائم الاتصال • مؤشرات الأداء • تعديل وفتح التذاكر والحجوزات • إنشاء يوزرات القسم', email: 'cc.manager@alwagih.com', badge: 'إدارة الكول سنتر' },
+            { id: 'usr_callcenter', role: 'callcenter', icon: '🎧', label: `5. موظف الكول سنتر وخدمة العملاء`, desc: 'المكالمات الواردة والصادرة • الحجز الهاتفي للريسبشن • تأكيد مواعيد الغد ومتابعة الشكاوى', email: 'callcenter@alwagih.com', badge: 'الحجز الهاتفي وCRM' },
+            { id: 'usr_accountant', role: 'accountant', icon: '💼', label: `6. ${fMode.accLabel}`, desc: 'الإيرادات والتعاقدات وفصل الشهور • تعديل ومسح وفتح الزيارات • منح صلاحيات اليوزرات', email: 'accountant@alwagih.com', badge: 'المالية والصلاحيات' },
+            { id: 'usr_hr', role: 'hr', icon: '👥', label: `7. الموارد البشرية (HR)`, desc: 'ملفات الموظفين والأطباء والتمريض • البصمة والإجازات • مسير الرواتب ونسب الأطباء • يوزرات القسم', email: 'hr@alwagih.com', badge: 'شؤون العاملين والرواتب' },
+            { id: 'usr_purchasing', role: 'purchasing', icon: '🛒', label: `8. قسم المشتريات والموردين`, desc: 'سجل الموردين • طلبات احتياج المخازن • عروض الأسعار وأوامر الشراء الرسمية PO • يوزرات القسم', email: 'purchasing@alwagih.com', badge: 'المشتريات والتوريد' },
+            { id: 'usr_warehouse', role: 'warehouse', icon: '📦', label: `9. قسم المخازن والإمداد الطبي`, desc: 'الـ 4 مخازن الفرعية • أذون الاستلام GRN • الصرف الداخلي FEFO • الجرد وطلبات الشراء • يوزرات القسم', email: 'warehouse@alwagih.com', badge: 'المخازن والجرد' }
         ];
 
-        let stepNum = 5;
+        let stepNum = 10;
         specialistCards.forEach(sc => {
             const u = users.find(x => x.role === sc.role);
             coreRows.push({
