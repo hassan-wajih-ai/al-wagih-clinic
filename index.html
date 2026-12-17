@@ -81,8 +81,31 @@
     </header>
 
     <!-- Main Content -->
-    <main class="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8 animate-fade-in">
-        <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+    <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 animate-fade-in gap-6">
+
+        <!-- Facility Operating Mode Switcher (6 Standalone/Integrated Modes with Unified Roles & Permissions) -->
+        <section class="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 id="fmode-live-title" class="text-sm sm:text-base font-black text-slate-900 dark:text-white">🏥 منظومة المجمع الطبي المتكامل 360°</h3>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">نفس هيكل اليوزرات والصلاحيات الموحد</span>
+                        <span id="fmode-lock-indicator" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">🔒 مثبت بواسطة المدير</span>
+                    </div>
+                    <p id="fmode-live-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">اختر أيقونة نوع منشأتك لتشغيل السيستم كمجمع شامل أو كسيستم مخصص لعيادات فقط أو أشعة فقط أو معمل فقط أو أسنان فقط أو صيدلية فقط:</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-fmode-btn="poly" onclick="Auth.setFacilityMode('poly')"><span>🏥</span><span>المجمع الشامل</span></button>
+                <button type="button" data-fmode-btn="clinics_only" onclick="Auth.setFacilityMode('clinics_only')"><span>🩺</span><span>مركز عيادات فقط</span></button>
+                <button type="button" data-fmode-btn="radiology_only" onclick="Auth.setFacilityMode('radiology_only')"><span>🩻</span><span>مركز أشعة فقط</span></button>
+                <button type="button" data-fmode-btn="lab_only" onclick="Auth.setFacilityMode('lab_only')"><span>🧪</span><span>معمل تحاليل فقط</span></button>
+                <button type="button" data-fmode-btn="dental_only" onclick="Auth.setFacilityMode('dental_only')"><span>🦷</span><span>عيادات أسنان فقط</span></button>
+                <button type="button" data-fmode-btn="pharmacy_only" onclick="Auth.setFacilityMode('pharmacy_only')"><span>💊</span><span>صيدلية فقط</span></button>
+            </div>
+        </section>
+
+        <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
             <!-- Information / Feature Highlights Column -->
             <div class="lg:col-span-5 space-y-5 animate-slide-up">
@@ -153,110 +176,19 @@
                     </div>
                 </div>
 
-                <!-- 3 Active Production Users Selector -->
+                <!-- Active Production Users Selector (Dynamic by Facility Mode) -->
                 <div class="p-4 sm:p-5 rounded-3xl bg-slate-900 text-white shadow-xl border border-slate-800 space-y-3">
                     <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                         <h4 class="text-xs font-black text-sky-300 flex items-center gap-1.5">
                             <span>🔐</span>
-                            <span data-i18n="active_users_heading">المستخدمون الثلاثة المفعّلون للعمل (اضغط لاختيار الحساب):</span>
+                            <span>حسابات المستخدمين والصلاحيات (اضغط لاختيار اليوزر):</span>
                         </h4>
-                        <span data-i18n="active_users_ready"
-                            class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">مفعّل
-                            وجاهز</span>
+                        <span
+                            class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">الباسورد الافتراضي: ٤٧٣٨</span>
                     </div>
 
-                    <div class="space-y-2 text-xs">
-                        <!-- User 1: Clinic Manager -->
-                        <button type="button" onclick="Auth.quickLogin('admin')"
-                            class="btn-press w-full text-start p-3 bg-slate-800/90 hover:bg-sky-600/90 text-white rounded-2xl border border-slate-700 hover:border-sky-400 transition flex items-start justify-between gap-2 shadow-sm group">
-                            <div class="space-y-0.5">
-                                <div class="font-black text-xs flex items-center gap-1.5">
-                                    <span>👑</span>
-                                    <span data-i18n="user_manager_title">1. مدير العيادة</span>
-                                </div>
-                                <div data-i18n="user_manager_desc" class="text-[10px] text-slate-300 group-hover:text-sky-100">رؤية كافة الأسعار •
-                                    طباعة كل شيء • الكتابة على شيت الحجز • إدارة اليوزرات</div>
-                            </div>
-                            <span
-                                class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-sky-300 shrink-0">manager@alwagih.com</span>
-                        </button>
-
-                        <!-- User 2: Receptionist (No Password - Direct Entry) -->
-                        <button type="button" onclick="Auth.quickLogin('receptionist')"
-                            class="btn-press w-full text-start p-3 bg-teal-900/50 hover:bg-teal-600/90 text-white rounded-2xl border border-teal-500/50 hover:border-teal-300 transition flex items-start justify-between gap-2 shadow-sm group">
-                            <div class="space-y-0.5">
-                                <div class="font-black text-xs flex items-center gap-1.5 flex-wrap">
-                                    <span>📋</span>
-                                    <span data-i18n="user_rec_title">2. الريسبشن</span>
-                                    <span data-i18n="user_rec_nopass"
-                                        class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-emerald-500/30 text-emerald-200 border border-emerald-400/40">⚡
-                                        دخول مباشر بدون باسورد</span>
-                                </div>
-                                <div data-i18n="user_rec_desc" class="text-[10px] text-slate-300 group-hover:text-teal-100">الحجز والإجراءات • عمل
-                                    العيادة • حساب المرضى والإيصالات • الكتابة على شيت الحجز</div>
-                            </div>
-                            <span
-                                class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-teal-300 shrink-0">reception@alwagih.com</span>
-                        </button>
-
-                        <!-- User 3: Clinic Doctor -->
-                        <button type="button" onclick="Auth.quickLogin('doctor')"
-                            class="btn-press w-full text-start p-3 bg-slate-800/90 hover:bg-purple-600/90 text-white rounded-2xl border border-slate-700 hover:border-purple-400 transition flex items-start justify-between gap-2 shadow-sm group">
-                            <div class="space-y-0.5">
-                                <div class="font-black text-xs flex items-center gap-1.5">
-                                    <span>🩺</span>
-                                    <span data-i18n="user_doc_title">3. طبيب العيادات</span>
-                                </div>
-                                <div data-i18n="user_doc_desc" class="text-[10px] text-slate-300 group-hover:text-purple-100">طلب أشعة • طلب تحاليل • طلب علاج (روشتة) باختيارات متاحة لكل فحص • تقارير طبية</div>
-                            </div>
-                            <span
-                                class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-purple-300 shrink-0">doctor@alwagih.com</span>
-                        </button>
-
-                        <!-- Standalone Portal 4: Dentist System (سيستم طبيب الأسنان المستقل) -->
-                        <button type="button" onclick="Auth.quickLogin('dentist')"
-                            class="btn-press w-full text-start p-3 bg-cyan-900/50 hover:bg-cyan-600/90 text-white rounded-2xl border border-cyan-500/50 hover:border-cyan-300 transition flex items-start justify-between gap-2 shadow-sm group">
-                            <div class="space-y-0.5">
-                                <div class="font-black text-xs flex items-center gap-1.5 flex-wrap">
-                                    <span>🦷</span>
-                                    <span>4. طبيب الأسنان (سيستم مستقل)</span>
-                                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-cyan-500/30 text-cyan-200 border border-cyan-400/40">⚡ دخول مباشر</span>
-                                </div>
-                                <div class="text-[10px] text-slate-300 group-hover:text-cyan-100">مخطط أسنان 32 سن • طلب أشعة أسنان • طلب علاج وروشتة • طلب معمل وتحاليل</div>
-                            </div>
-                            <span
-                                class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-cyan-300 shrink-0">dentist@alwagih.com</span>
-                        </button>
-
-                        <!-- Standalone Portal 5: Laboratory System (أيقونة سيستم المعمل الكامل المستقل) -->
-                        <button type="button" onclick="Auth.quickLogin('lab')"
-                            class="btn-press w-full text-start p-3 bg-indigo-900/50 hover:bg-indigo-600/90 text-white rounded-2xl border border-indigo-500/50 hover:border-indigo-300 transition flex items-start justify-between gap-2 shadow-sm group">
-                            <div class="space-y-0.5">
-                                <div class="font-black text-xs flex items-center gap-1.5 flex-wrap">
-                                    <span>🔬</span>
-                                    <span>5. سيستم المعمل والتحاليل (مستقل كامل)</span>
-                                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-indigo-500/30 text-indigo-200 border border-indigo-400/40">⚡ دخول مباشر</span>
-                                </div>
-                                <div class="text-[10px] text-slate-300 group-hover:text-indigo-100">استقبال وحجز تحاليل • سحب عينات بالباركود • تقرير مجمّع وDelta Check • حسابات المعمل</div>
-                            </div>
-                            <span
-                                class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-indigo-300 shrink-0">lab@alwagih.com</span>
-                        </button>
-
-                        <!-- Standalone Portal 6: Radiology System (أيقونة سيستم الأشعة المستقل RIS) -->
-                        <button type="button" onclick="Auth.quickLogin('radiology')"
-                            class="btn-press w-full text-start p-3 bg-purple-900/50 hover:bg-purple-600/90 text-white rounded-2xl border border-purple-500/50 hover:border-purple-300 transition flex items-start justify-between gap-2 shadow-sm group">
-                            <div class="space-y-0.5">
-                                <div class="font-black text-xs flex items-center gap-1.5 flex-wrap">
-                                    <span>🩻</span>
-                                    <span>6. سيستم الأشعة التشخيصية (RIS مستقل)</span>
-                                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-purple-500/30 text-purple-200 border border-purple-400/40">⚡ دخول مباشر</span>
-                                </div>
-                                <div class="text-[10px] text-slate-300 group-hover:text-purple-100">CT / MRI / X-Ray / سونار / أسنان • أمان الصبغة • قوالب تقارير جاهزة • حسابات الأشعة</div>
-                            </div>
-                            <span
-                                class="font-mono text-[10px] px-2 py-1 rounded-lg bg-slate-950/60 text-purple-300 shrink-0">radiology@alwagih.com</span>
-                        </button>
+                    <div id="facility-mode-users-container" class="space-y-2 text-xs max-h-[430px] overflow-y-auto pr-0.5">
+                        <!-- يتم تعبئتها ديناميكياً حسب وضع المنشأة وحالة اليوزر التجريبي عبر Auth.applyFacilityModeToLoginPage() -->
                     </div>
 
                     <!-- Linked Google Sheet Badge -->
@@ -309,7 +241,7 @@
                                     class="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium">👁️
                                     إظهار / إخفاء</button>
                             </div>
-                            <input type="password" id="password" placeholder="أدخل كلمة المرور (الريسبشن بدون باسورد)"
+                            <input type="password" id="password" placeholder="أدخل كلمة المرور (الافتراضية: ٤٧٣٨ أو 4738)"
                                 data-i18n-placeholder="password_placeholder"
                                 class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
                         </div>
@@ -333,15 +265,15 @@
                                 class="btn-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-500 hover:to-teal-500 text-white text-xs font-black transition shadow-md">
                                 <span>🎬</span> <span>العرض التقديمي والفيديو الاحترافي</span>
                             </a>
-                            <button type="button" onclick="Auth.quickLogin('dentist')"
+                            <button type="button" data-fmode-portal="dentist" onclick="Auth.quickLogin('dentist')"
                                 class="btn-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/60 hover:bg-cyan-100 text-cyan-800 dark:text-cyan-300 text-xs font-black transition border border-cyan-300 dark:border-cyan-800 shadow-sm">
                                 <span>🦷</span> <span>بوابة طبيب الأسنان المستقلة</span>
                             </button>
-                            <button type="button" onclick="Auth.quickLogin('lab')"
+                            <button type="button" data-fmode-portal="lab" onclick="Auth.quickLogin('lab')"
                                 class="btn-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-300 text-xs font-black transition border border-indigo-300 dark:border-indigo-800 shadow-sm">
                                 <span>🔬</span> <span>سيستم المعمل والتحاليل المستقل (LIS)</span>
                             </button>
-                            <button type="button" onclick="Auth.quickLogin('radiology')"
+                            <button type="button" data-fmode-portal="radiology" onclick="Auth.quickLogin('radiology')"
                                 class="btn-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 text-purple-800 dark:text-purple-300 text-xs font-black transition border border-purple-300 dark:border-purple-800 shadow-sm">
                                 <span>🩻</span> <span>سيستم الأشعة المستقل (RIS)</span>
                             </button>
@@ -349,10 +281,10 @@
                                 class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900 text-sky-700 dark:text-sky-300 text-xs font-bold transition border border-sky-200 dark:border-sky-800 shadow-sm">
                                 <span>📺</span> <span data-i18n="tv_queue_btn">شاشة صالة الانتظار والنداء الذكي (TV Queue)</span>
                             </a>
-                            <a href="dashboards/pharmacy/index.html" target="_blank"
-                                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900 text-teal-700 dark:text-teal-300 text-xs font-bold transition border border-teal-200 dark:border-teal-800 shadow-sm">
+                            <button type="button" data-fmode-portal="pharmacist" onclick="Auth.quickLogin('pharmacist')"
+                                class="btn-press inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900 text-teal-700 dark:text-teal-300 text-xs font-bold transition border border-teal-200 dark:border-teal-800 shadow-sm">
                                 <span>💊</span> <span data-i18n="pharmacy_pos_btn">صيدلية المجمع ونقطة البيع (Pharmacy POS)</span>
-                            </a>
+                            </button>
                         </div>
                     </div>
                 </div>
