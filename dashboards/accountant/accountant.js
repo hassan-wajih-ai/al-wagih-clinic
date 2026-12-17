@@ -141,6 +141,28 @@ const AccountantApp = {
             this.financialRecords = this.getMockFinancialRecords();
         }
 
+        // تطبيق أي تعديلات أو حذف معتمد من مدير الريسبشن / المحاسب / مدير العيادة
+        try {
+            const delSet = new Set(JSON.parse(localStorage.getItem(this._k('alwagih_deleted_visits_v1')) || '[]'));
+            const ovMap = JSON.parse(localStorage.getItem(this._k('alwagih_visit_overrides_v1')) || '{}') || {};
+            this.financialRecords = this.financialRecords
+                .filter(r => !delSet.has(String(r.id)))
+                .map(r => {
+                    const ov = ovMap[String(r.id)];
+                    if (!ov) return r;
+                    return {
+                        ...r,
+                        patient_name: ov.patient_name || r.patient_name,
+                        doctor_name: ov.exam_doctor || ov.doctor_name || r.doctor_name,
+                        procedure_name: ov.procedure_name || r.procedure_name,
+                        date: ov.date || r.date,
+                        gross_amount: ov.amount !== undefined ? Number(ov.amount) : r.gross_amount,
+                        patient_paid: ov.patient_paid_amount !== undefined ? Number(ov.patient_paid_amount) : r.patient_paid,
+                        status: ov.status || r.status
+                    };
+                });
+        } catch (e) {}
+
         this.renderFinancialTable();
         this.renderContractsSelect();
         this.renderAuditLogsTable();
@@ -316,11 +338,23 @@ const AccountantApp = {
                                 <button onclick="FinancialBilling.openCollectionInvoiceModal({mode:'${rec.payment_type === 'corporate' ? 'corporate_claim' : 'cash_patient'}', patientName:'${safePat}', companyName:'${safeComp}'})" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200 transition">
                                     🧾 فاتورة
                                 </button>
-                                <button onclick="AccountantApp.openVoidModal('${safeId}')" class="px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
-                                    إلغاء
+                                <button onclick="AccountantApp.openVoidModal('${safeId}')" class="px-2 py-1 text-[10px] font-bold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition">
+                                    إغلاق / إلغاء
+                                </button>
+                                <button onclick="AccountantApp.deleteFinancialRecord('${safeId}')" class="px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition">
+                                    🗑️ مسح
                                 </button>
                             </div>
-                        ` : '<span class="text-slate-400 text-[10px]">مغلق</span>'}
+                        ` : `
+                            <div class="flex items-center justify-center gap-1 flex-wrap">
+                                <button onclick="AccountantApp.reopenFinancialRecord('${safeId}')" class="btn-press px-2.5 py-1 text-[10px] font-black rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm transition">
+                                    🔓 فتح للتعديل
+                                </button>
+                                <button onclick="AccountantApp.deleteFinancialRecord('${safeId}')" class="px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition">
+                                    🗑️ مسح
+                                </button>
+                            </div>
+                        `}
                     </td>
                 </tr>
             `;
@@ -390,6 +424,58 @@ const AccountantApp = {
         document.getElementById('void-record-id').value = recordId;
         document.getElementById('void-reason-input').value = '';
         document.getElementById('void-modal').classList.remove('hidden');
+    },
+
+    reopenFinancialRecord(recordId) {
+        const rec = this.financialRecords.find(r => String(r.id) === String(recordId));
+        if (!rec) return;
+        rec.status = 'confirmed';
+        try {
+            const ovKey = this._k('alwagih_visit_overrides_v1');
+            const ovMap = JSON.parse(localStorage.getItem(ovKey) || '{}') || {};
+            ovMap[String(rec.id)] = { ...(ovMap[String(rec.id)] || {}), status: 'confirmed' };
+            localStorage.setItem(ovKey, JSON.stringify(ovMap));
+        } catch (e) {}
+        this.auditLogs.unshift({
+            timestamp: new Date().toLocaleString('ar-EG'),
+            action_type: 'فتح زيارة مغلقة للتعديل',
+            authorized_by: this.currentAccountant?.full_name || 'المحاسب',
+            reason: 'إعادة فتح الزيارة للتعديل المالي / الإداري',
+            notes: `الحالة #${rec.id} — ${rec.patient_name}`
+        });
+        localStorage.setItem(this._k('alwagih_financial_audit_logs'), JSON.stringify(this.auditLogs));
+        this.renderFinancialTable();
+        this.renderAuditLogsTable();
+        this.updateFinancialKPIs();
+        Utils.showToast(`🔓 تم فتح زيارة (${rec.patient_name}) للتعديل بنجاح`, 'success');
+        if (typeof FinancialBilling !== 'undefined') {
+            FinancialBilling.openCollectAndEditModal(rec.id);
+        }
+    },
+
+    deleteFinancialRecord(recordId) {
+        const rec = this.financialRecords.find(r => String(r.id) === String(recordId));
+        if (!rec) return;
+        if (typeof confirm === 'function' && !confirm(`تأكيد مسح وحذف سجل الزيارة (${rec.patient_name}) نهائياً؟`)) return;
+        try {
+            const delKey = this._k('alwagih_deleted_visits_v1');
+            const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
+            delSet.add(String(rec.id));
+            localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
+        } catch (e) {}
+        this.financialRecords = this.financialRecords.filter(r => String(r.id) !== String(recordId));
+        this.auditLogs.unshift({
+            timestamp: new Date().toLocaleString('ar-EG'),
+            action_type: 'مسح وحذف سجل زيارة',
+            authorized_by: this.currentAccountant?.full_name || 'المحاسب',
+            reason: 'مسح معتمد بصلاحية المحاسب / الإدارة',
+            notes: `الحالة #${rec.id} — ${rec.patient_name}`
+        });
+        localStorage.setItem(this._k('alwagih_financial_audit_logs'), JSON.stringify(this.auditLogs));
+        this.renderFinancialTable();
+        this.renderAuditLogsTable();
+        this.updateFinancialKPIs();
+        Utils.showToast(`🗑️ تم مسح سجل الزيارة (${rec.patient_name}) نهائياً`, 'info');
     },
 
     // فتح نافذة التعديل المصرح
