@@ -6450,15 +6450,20 @@ const ClinicAdminApp = {
             const bundle = await SheetsSync.fetchAllClinicData();
             this.adminSheetBundle = bundle;
 
-            if (bundle && bundle.kpis) {
-                const kpis = bundle.kpis;
+            const exact = (typeof SheetsSync !== 'undefined' && typeof SheetsSync.computeExactFinancialSummary === 'function')
+                ? SheetsSync.computeExactFinancialSummary()
+                : null;
+            const kpis = exact ? exact.kpis : (bundle && bundle.kpis ? bundle.kpis : null);
+            if (kpis) {
+                if (bundle) bundle.kpis = kpis;
                 const setKpi = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
                 setKpi('adm-gs-kpi-rev', `${(kpis.totalRevenue || 0).toLocaleString()} ج.م`);
                 setKpi('adm-gs-kpi-exp', `${(kpis.totalExpenses || 0).toLocaleString()} ج.م`);
                 setKpi('adm-gs-kpi-net', `${(kpis.netProfit || 0).toLocaleString()} ج.م`);
-                setKpi('adm-gs-kpi-count', `${(kpis.totalBookings || bundle.cases.length || 0).toLocaleString()} حالة`);
+                setKpi('adm-gs-kpi-count', `${(kpis.totalBookings || (bundle && bundle.cases ? bundle.cases.length : 0) || 0).toLocaleString()} حالة`);
                 setKpi('adm-gs-kpi-avg', `${(kpis.avgSessionPrice || 0).toLocaleString()} ج.م`);
                 setKpi('adm-gs-kpi-treasury', `${(kpis.treasuryBalance || 0).toLocaleString()} ج.م`);
+                setKpi('adm-gs-kpi-treasury-sub', `💵 درج كاش: ${(kpis.treasuryCashBalance ?? kpis.treasuryBalance ?? 0).toLocaleString()} • 💳 إلكتروني: ${(kpis.electronicCollected || 0).toLocaleString()}`);
             }
 
             const apptKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';

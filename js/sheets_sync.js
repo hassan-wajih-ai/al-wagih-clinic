@@ -660,30 +660,14 @@ const SheetsSync = {
             if (delVis.size) cases = cases.filter(c => !delVis.has(String(c.id)) && !delVis.has(String(c.booking_code || '')));
         } catch (e) {}
 
+        // محرك الحسابات الدقيق بالقرش الصحيح (صفر أخطاء حسابية + حساب دقيق لرصيد الخزنة)
+        const fin = this.computeExactFinancialSummary(cases, expenses);
         const activeCases = cases.filter(c => c.status !== 'cancelled' && c.status !== 'voided');
-        const totalRevenue = activeCases.reduce((s, c) => s + Number(c.amount || c.gross_amount || 0), 0);
-        const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-        const confirmedBookings = activeCases.filter(c => c.status === 'confirmed' || c.status === 'completed').length;
-
-        const dailyMap = {};
-        activeCases.forEach(c => {
-            const d = String(c.date || new Date().toISOString().split('T')[0]).slice(0, 10);
-            if (!dailyMap[d]) dailyMap[d] = { date: d, revenue: 0, expenses: 0, net: 0 };
-            dailyMap[d].revenue += Number(c.amount || c.gross_amount || 0);
-        });
-        expenses.forEach(e => {
-            const d = String(e.date || new Date().toISOString().split('T')[0]).slice(0, 10);
-            if (!dailyMap[d]) dailyMap[d] = { date: d, revenue: 0, expenses: 0, net: 0 };
-            dailyMap[d].expenses += Number(e.amount || 0);
-        });
-        const dailyBreakdown = Object.values(dailyMap)
-            .map(row => ({ ...row, net: row.revenue - row.expenses }))
-            .sort((a, b) => b.date.localeCompare(a.date));
-
+        const dailyBreakdown = fin.dailyBreakdown;
         const todayStr = new Date().toISOString().split('T')[0];
         const todayRow = dailyBreakdown.find(d => d.date === todayStr)
             || dailyBreakdown[0]
-            || { date: todayStr, revenue: 0, expenses: 0, net: 0 };
+            || { date: todayStr, revenue: 0, collected: 0, expenses: 0, net: 0 };
 
         const supMap = {};
         const examMap = {};
@@ -697,18 +681,10 @@ const SheetsSync = {
         const topExpMap = {};
         expenses.forEach(e => {
             const k = e.description || 'مصروف';
-            topExpMap[k] = (topExpMap[k] || 0) + Number(e.amount || 0);
+            topExpMap[k] = this._fromCents(this._toCents(topExpMap[k] || 0) + this._toCents(e.amount || 0));
         });
 
-        const kpis = {
-            totalRevenue: Math.round(totalRevenue),
-            totalExpenses: Math.round(totalExpenses),
-            netProfit: Math.round(totalRevenue - totalExpenses),
-            totalBookings: activeCases.length,
-            confirmedBookings,
-            avgSessionPrice: activeCases.length > 0 ? Math.round(totalRevenue / activeCases.length) : 0,
-            treasuryBalance: Math.round(totalRevenue - totalExpenses)
-        };
+        const kpis = fin.kpis;
 
         const procedures = this.extractProceduresFromCases(activeCases);
         const bundle = {
@@ -718,7 +694,9 @@ const SheetsSync = {
             expenses,
             procedures,
             kpis,
+            financialSummary: fin,
             dailyBreakdown,
+            monthlyBreakdown: fin.monthlyBreakdown,
             latestDaySummary: todayRow,
             supervisingDoctors: Object.entries(supMap).map(([name, sessions]) => ({ name, sessions })).sort((a, b) => b.sessions - a.sessions),
             examDoctors: Object.entries(examMap).map(([name, casesCount]) => ({ name, cases: casesCount })).sort((a, b) => b.cases - a.cases),
@@ -1979,26 +1957,567 @@ function doPost(e) {
         this._renderFinControlBody();
     },
 
+    // =========================================================================
+    // محرك الحسابات المالية الدقيقة بالقرش الصحيح (Zero-Error Accounting & Treasury Engine)
+    // + استيراد شيتات إكسل شغل الشهر (الإيرادات) والمصروفات مع تسميع فوري بكل شاشات النظام
+    // =========================================================================
+    _toCents(val) {
+        const n = typeof val === 'number' && !isNaN(val) ? val : this.parseArabicNumber(val);
+        return Math.round((Number(n) || 0) * 100);
+    },
+
+    _fromCents(cents) {
+        return Math.round(Number(cents) || 0) / 100;
+    },
+
+    getOpeningTreasuryBalance() {
+        try {
+            const raw = localStorage.getItem(this._k('alwagih_treasury_opening_v1'));
+            if (!raw) return 0;
+            const parsed = JSON.parse(raw);
+            return this._fromCents(this._toCents(parsed.amount || 0));
+        } catch (e) {
+            return 0;
+        }
+    },
+
+    getOpeningTreasuryMeta() {
+        try {
+            const raw = localStorage.getItem(this._k('alwagih_treasury_opening_v1'));
+            if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { amount: 0, note: '', updatedAt: '' };
+    },
+
+    setOpeningTreasuryBalance(amount, note = '') {
+        if (!this.canManageFinancials()) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ تعديل الرصيد الافتتاحي للخزنة متاح فقط لمدير العيادات ومدير الحسابات', 'error');
+            return false;
+        }
+        const cleanAmt = this._fromCents(this._toCents(amount));
+        const meta = {
+            amount: cleanAmt,
+            note: String(note || '').trim(),
+            updatedAt: new Date().toISOString()
+        };
+        try {
+            localStorage.setItem(this._k('alwagih_treasury_opening_v1'), JSON.stringify(meta));
+        } catch (e) {}
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'treasury_opening_set',
+                entity: 'treasury',
+                entityId: 'opening_balance',
+                summary: `ضبط الرصيد الافتتاحي للخزنة: ${cleanAmt.toLocaleString()} ج.م${meta.note ? ' — ' + meta.note : ''}`
+            });
+        }
+        this._notifyFinancialsChanged();
+        if (typeof Utils !== 'undefined') Utils.showToast(`🏦 تم حفظ الرصيد الافتتاحي للخزنة (${cleanAmt.toLocaleString()} ج.م) وتحديث كل الشاشات!`, 'success');
+        return true;
+    },
+
+    /**
+     * الحساب الموحد الدقيق لكل الإيرادات والمصروفات وصافي الربح ورصيد الخزنة (بالقرش الصحيح بدون أخطاء عشرية)
+     */
+    computeExactFinancialSummary(casesInput = null, expensesInput = null) {
+        const cases = Array.isArray(casesInput) ? casesInput : this.getAllRevenues();
+        const expenses = Array.isArray(expensesInput) ? expensesInput : this.getAllExpenses();
+
+        let grossC = 0;
+        let discC = 0;
+        let refC = 0;
+        let cashPaidC = 0;
+        let visaPaidC = 0;
+        let walletPaidC = 0;
+        let remC = 0;
+        let corpClaimC = 0;
+        let activeCount = 0;
+        let confirmedCount = 0;
+
+        const dailyMap = {};
+        const monthlyMap = {};
+        const ensureDay = (d) => {
+            if (!dailyMap[d]) dailyMap[d] = { date: d, revC: 0, colC: 0, expC: 0 };
+            return dailyMap[d];
+        };
+        const ensureMonth = (m) => {
+            if (!monthlyMap[m]) monthlyMap[m] = { month: m, casesCount: 0, revC: 0, colC: 0, expC: 0, corpC: 0 };
+            return monthlyMap[m];
+        };
+
+        for (let i = 0; i < cases.length; i++) {
+            const c = cases[i];
+            if (!c) continue;
+            const st = String(c.status || 'confirmed').toLowerCase();
+            const rC = Math.max(0, this._toCents(c.refund_amount || 0));
+            refC += rC;
+            if (st === 'cancelled' || st === 'voided') continue;
+
+            activeCount++;
+            if (st === 'confirmed' || st === 'completed' || st === 'in_progress') confirmedCount++;
+
+            const gC = Math.max(0, this._toCents(c.amount !== undefined ? c.amount : (c.gross_amount || 0)));
+            const dC = Math.max(0, Math.min(gC, this._toCents(c.discount_amount || 0)));
+            const netCaseC = Math.max(0, gC - dC - rC);
+            const isCorp = c.payment_type === 'corporate' || String(c.payment_method_label || '').includes('تعاقد');
+
+            let paidC = 0;
+            if (c.patient_paid_amount !== undefined && c.patient_paid_amount !== null && c.patient_paid_amount !== '') {
+                paidC = Math.max(0, this._toCents(c.patient_paid_amount));
+            } else if (c.patient_paid !== undefined && c.patient_paid !== null && c.patient_paid !== '') {
+                paidC = Math.max(0, this._toCents(c.patient_paid));
+            } else {
+                paidC = isCorp ? 0 : Math.max(0, gC - dC);
+            }
+
+            let claimC = 0;
+            if (isCorp) {
+                if (c.company_claim_amount !== undefined && c.company_claim_amount !== null && c.company_claim_amount !== '') {
+                    claimC = Math.max(0, this._toCents(c.company_claim_amount));
+                } else if (c.company_claim !== undefined && c.company_claim !== null && c.company_claim !== '') {
+                    claimC = Math.max(0, this._toCents(c.company_claim));
+                } else {
+                    claimC = Math.max(0, gC - dC - paidC);
+                }
+            }
+
+            let caseRemC = 0;
+            if (!isCorp) {
+                if (c.remaining_balance !== undefined && c.remaining_balance !== null && c.remaining_balance !== '') {
+                    caseRemC = Math.max(0, this._toCents(c.remaining_balance));
+                } else {
+                    caseRemC = Math.max(0, gC - dC - paidC);
+                }
+            }
+
+            grossC += gC;
+            discC += dC;
+            corpClaimC += claimC;
+            remC += caseRemC;
+
+            const payLbl = String(c.payment_method_label || 'كاش').toLowerCase();
+            if (payLbl.includes('فيزا') || payLbl.includes('visa') || payLbl.includes('بطاق') || payLbl.includes('بنك') || payLbl.includes('تحويل')) {
+                visaPaidC += paidC;
+            } else if (payLbl.includes('فودافون') || payLbl.includes('إنستا') || payLbl.includes('انستا') || payLbl.includes('محفظ') || payLbl.includes('instapay') || payLbl.includes('wallet')) {
+                walletPaidC += paidC;
+            } else {
+                cashPaidC += paidC;
+            }
+
+            const dateStr = String(c.date || new Date().toISOString().split('T')[0]).slice(0, 10);
+            const monthStr = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : new Date().toISOString().slice(0, 7);
+            const dRow = ensureDay(dateStr);
+            dRow.revC += netCaseC;
+            dRow.colC += Math.max(0, paidC - rC);
+
+            const mRow = ensureMonth(monthStr);
+            mRow.casesCount++;
+            mRow.revC += netCaseC;
+            mRow.colC += Math.max(0, paidC - rC);
+            mRow.corpC += claimC;
+        }
+
+        let totalExpC = 0;
+        let cashExpC = 0;
+        let bankExpC = 0;
+
+        for (let i = 0; i < expenses.length; i++) {
+            const e = expenses[i];
+            if (!e) continue;
+            const amtC = Math.max(0, this._toCents(e.amount || 0));
+            totalExpC += amtC;
+            const payStr = String(e.payment_method || e.notes || '').toLowerCase();
+            if (payStr.includes('بنك') || payStr.includes('تحويل') || payStr.includes('فيزا') || payStr.includes('bank')) {
+                bankExpC += amtC;
+            } else {
+                cashExpC += amtC;
+            }
+
+            const dateStr = String(e.date || new Date().toISOString().split('T')[0]).slice(0, 10);
+            const monthStr = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : new Date().toISOString().slice(0, 7);
+            ensureDay(dateStr).expC += amtC;
+            ensureMonth(monthStr).expC += amtC;
+        }
+
+        const openingC = this._toCents(this.getOpeningTreasuryBalance());
+        const netRevC = Math.max(0, grossC - discC - refC);
+        const electronicPaidC = visaPaidC + walletPaidC;
+        const totalCollectedC = cashPaidC + electronicPaidC - refC;
+        const netProfitC = netRevC - totalExpC;
+        const treasuryCashC = openingC + cashPaidC - refC - cashExpC;
+        const treasuryTotalC = openingC + totalCollectedC - totalExpC;
+
+        const dailyBreakdown = Object.values(dailyMap)
+            .map(r => ({
+                date: r.date,
+                revenue: this._fromCents(r.revC),
+                collected: this._fromCents(r.colC),
+                expenses: this._fromCents(r.expC),
+                net: this._fromCents(r.revC - r.expC)
+            }))
+            .sort((a, b) => b.date.localeCompare(a.date));
+
+        const monthlyBreakdown = Object.values(monthlyMap)
+            .map(r => ({
+                month: r.month,
+                casesCount: r.casesCount,
+                revenue: this._fromCents(r.revC),
+                collected: this._fromCents(r.colC),
+                expenses: this._fromCents(r.expC),
+                net: this._fromCents(r.revC - r.expC),
+                corporateClaims: this._fromCents(r.corpC)
+            }))
+            .sort((a, b) => b.month.localeCompare(a.month));
+
+        const kpis = {
+            grossRevenue: this._fromCents(grossC),
+            totalDiscounts: this._fromCents(discC),
+            totalRefunds: this._fromCents(refC),
+            totalRevenue: this._fromCents(netRevC),
+            cashCollected: this._fromCents(cashPaidC),
+            visaCollected: this._fromCents(visaPaidC),
+            walletCollected: this._fromCents(walletPaidC),
+            electronicCollected: this._fromCents(electronicPaidC),
+            totalCollected: this._fromCents(totalCollectedC),
+            totalRemaining: this._fromCents(remC),
+            corporateClaims: this._fromCents(corpClaimC),
+            totalExpenses: this._fromCents(totalExpC),
+            cashExpenses: this._fromCents(cashExpC),
+            bankExpenses: this._fromCents(bankExpC),
+            openingTreasury: this._fromCents(openingC),
+            netProfit: this._fromCents(netProfitC),
+            treasuryCashBalance: this._fromCents(treasuryCashC),
+            treasuryBalance: this._fromCents(treasuryTotalC),
+            totalBookings: activeCount,
+            confirmedBookings: confirmedCount,
+            avgSessionPrice: activeCount > 0 ? this._fromCents(Math.round(netRevC / activeCount)) : 0
+        };
+
+        return { kpis, dailyBreakdown, monthlyBreakdown };
+    },
+
+    /**
+     * استيراد شيت إكسل «شغل الشهر والإيرادات» وتسميعه فوراً في كل شاشات النظام (المحاسب + المدير + الريسبشن + سجل المرضى)
+     */
+    bulkImportRevenues(records = [], opts = {}) {
+        if (!Array.isArray(records) || records.length === 0) {
+            return { ok: false, added: 0, skipped: 0, totalAmount: 0, error: 'لا توجد صفوف صالحة للاستيراد' };
+        }
+        const apptKey = this._k('alwagih_appointments');
+        let existing = this.getAllRevenues();
+        const targetMonths = new Set();
+        const prepared = [];
+        const patientsBatch = [];
+        const baseTs = Date.now();
+        let totalAmountC = 0;
+        let totalCollectedC = 0;
+
+        for (let i = 0; i < records.length; i++) {
+            const r = records[i];
+            if (!r) continue;
+            const dateStr = this.normalizeSheetDate(r.date, r.date) || new Date().toISOString().split('T')[0];
+            const monthKey = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : new Date().toISOString().slice(0, 7);
+            targetMonths.add(monthKey);
+
+            const amount = Math.max(0, this._fromCents(this._toCents(r.amount || 0)));
+            const discount = Math.max(0, Math.min(amount, this._fromCents(this._toCents(r.discount || 0))));
+            const refund = Math.max(0, this._fromCents(this._toCents(r.refund || 0)));
+            const payLabel = String(r.payment_method_label || 'كاش').trim() || 'كاش';
+            const isCorp = Boolean(r.isCorporate) || payLabel.includes('تعاقد') || payLabel.includes('شرك') || payLabel.includes('تأمين') || payLabel.includes('تامين') || Boolean(r.contract_name);
+
+            let paid = 0;
+            if (r.paid !== undefined && r.paid !== null && String(r.paid).trim() !== '') {
+                paid = Math.max(0, this._fromCents(this._toCents(r.paid)));
+            } else {
+                paid = isCorp ? 0 : Math.max(0, this._fromCents(this._toCents(amount) - this._toCents(discount)));
+            }
+            const netAfterDiscC = Math.max(0, this._toCents(amount) - this._toCents(discount));
+            const paidC = this._toCents(paid);
+            const claim = isCorp ? this._fromCents(Math.max(0, netAfterDiscC - paidC)) : 0;
+            const remaining = isCorp ? 0 : this._fromCents(Math.max(0, netAfterDiscC - paidC));
+
+            const patientName = String(r.patient_name || 'حالة إيراد شهري').trim();
+            const phone = this.normalizeEgyptPhone(r.patient_phone || '');
+            const docName = String(r.doctor_name || 'د. مؤمن البحيري').trim() || 'د. مؤمن البحيري';
+            const supDoc = String(r.supervising_doctor || docName).trim() || docName;
+            const procName = String(r.procedure_name || 'كشف / جلسة').trim() || 'كشف / جلسة';
+            const code = String(r.booking_code || (`XLS-${monthKey.replace('-', '')}-${String(i + 1).padStart(3, '0')}`)).trim();
+
+            const rec = {
+                id: `xls_rev_${baseTs}_${i}`,
+                booking_code: code,
+                date: dateStr,
+                time_slot: r.time_slot || '12:00',
+                patient_name: patientName,
+                patient_phone: phone,
+                doctor_name: docName,
+                exam_doctor: docName,
+                supervising_doctor: supDoc,
+                procedure_name: procName,
+                procedure_notes: r.notes ? `${procName} | ${r.notes}` : procName,
+                amount,
+                discount_amount: discount,
+                refund_amount: refund,
+                payment_type: isCorp ? 'corporate' : 'cash',
+                payment_method_label: isCorp ? (r.contract_name ? `تعاقد - ${r.contract_name}` : payLabel) : payLabel,
+                contract_name: isCorp ? (r.contract_name || payLabel) : '',
+                patient_paid_amount: paid,
+                remaining_balance: remaining,
+                company_claim_amount: claim,
+                status: r.status || 'completed',
+                admin_notes: r.notes || `مستورد من شيت شغل الشهر (${monthKey})`,
+                imported_from_excel: true,
+                import_month: monthKey,
+                from_google_sheet: false,
+                sheet_synced: false
+            };
+
+            prepared.push(rec);
+            totalAmountC += Math.max(0, netAfterDiscC - this._toCents(refund));
+            totalCollectedC += Math.max(0, paidC - this._toCents(refund));
+
+            if (patientName && patientName !== 'حالة إيراد شهري') {
+                patientsBatch.push({
+                    name: patientName,
+                    phone: phone === '—' ? '' : phone,
+                    contract_type: isCorp ? 'company' : 'cash',
+                    company_name: isCorp ? (r.contract_name || '') : ''
+                });
+            }
+        }
+
+        if (opts.replaceMonth && targetMonths.size > 0) {
+            existing = existing.filter(a => {
+                const m = String(a.date || '').slice(0, 7);
+                return !targetMonths.has(m);
+            });
+        }
+
+        const merged = [...prepared, ...existing];
+        try {
+            localStorage.setItem(apptKey, JSON.stringify(merged));
+        } catch (e) {
+            return { ok: false, added: 0, error: e.message || 'امتلاء مساحة التخزين بالمتصفح' };
+        }
+
+        // مزامنة المرضى المستوردين تلقائياً مع سجل المرضى الموحد
+        if (patientsBatch.length > 0 && typeof PatientRegistry !== 'undefined' && typeof PatientRegistry.bulkUpsertPatients === 'function') {
+            try { PatientRegistry.bulkUpsertPatients(patientsBatch); } catch (e) {}
+        }
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'monthly_revenues_excel_import',
+                entity: 'revenue',
+                entityId: Array.from(targetMonths).join(',') || 'excel',
+                summary: `استيراد شيت شغل الشهر والإيرادات (${prepared.length} حركة • إجمالي: ${this._fromCents(totalAmountC).toLocaleString()} ج.م • محصّل: ${this._fromCents(totalCollectedC).toLocaleString()} ج.م${opts.replaceMonth ? ' — استبدال الشهر' : ''})`
+            });
+        }
+
+        this._notifyFinancialsChanged();
+        return {
+            ok: true,
+            added: prepared.length,
+            totalAmount: this._fromCents(totalAmountC),
+            totalCollected: this._fromCents(totalCollectedC),
+            months: Array.from(targetMonths),
+            summary: this.computeExactFinancialSummary()
+        };
+    },
+
+    /**
+     * استيراد شيت إكسل «المصروفات الشهرية» وتسميعه فوراً في المحاسب ومدير العيادات ورصيد الخزنة
+     */
+    bulkImportExpenses(records = [], opts = {}) {
+        if (!Array.isArray(records) || records.length === 0) {
+            return { ok: false, added: 0, totalAmount: 0, error: 'لا توجد صفوف مصروفات صالحة للاستيراد' };
+        }
+        const expKey = this._k('alwagih_local_expenses');
+        let existing = this.getAllExpenses();
+        const targetMonths = new Set();
+        const prepared = [];
+        const baseTs = Date.now();
+        let totalExpC = 0;
+
+        for (let i = 0; i < records.length; i++) {
+            const r = records[i];
+            if (!r) continue;
+            const amount = Math.max(0, this._fromCents(this._toCents(r.amount || 0)));
+            const desc = String(r.description || '').trim();
+            if (!desc || amount <= 0) continue;
+            const dateStr = this.normalizeSheetDate(r.date, r.date) || new Date().toISOString().split('T')[0];
+            const monthKey = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : new Date().toISOString().slice(0, 7);
+            targetMonths.add(monthKey);
+
+            const payMethod = String(r.payment_method || 'كاش (خزنة)').trim() || 'كاش (خزنة)';
+            const notesParts = [];
+            if (r.category) notesParts.push(r.category);
+            if (r.notes) notesParts.push(r.notes);
+            if (!notesParts.length) notesParts.push(`مستورد من شيت المصروفات (${monthKey})`);
+
+            prepared.push({
+                id: `xls_exp_${baseTs}_${i}`,
+                date: dateStr,
+                description: desc,
+                amount,
+                payment_method: payMethod,
+                category: r.category || '',
+                notes: notesParts.join(' • '),
+                imported_from_excel: true,
+                import_month: monthKey,
+                from_google_sheet: false
+            });
+            totalExpC += this._toCents(amount);
+        }
+
+        if (prepared.length === 0) {
+            return { ok: false, added: 0, totalAmount: 0, error: 'لم يتم العثور على بنود مصروفات بمبالغ أكبر من صفر' };
+        }
+
+        if (opts.replaceMonth && targetMonths.size > 0) {
+            existing = existing.filter(e => {
+                const m = String(e.date || '').slice(0, 7);
+                return !targetMonths.has(m);
+            });
+        }
+
+        const merged = [...prepared, ...existing];
+        try {
+            localStorage.setItem(expKey, JSON.stringify(merged));
+        } catch (e) {
+            return { ok: false, added: 0, error: e.message || 'امتلاء مساحة التخزين بالمتصفح' };
+        }
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'monthly_expenses_excel_import',
+                entity: 'expense',
+                entityId: Array.from(targetMonths).join(',') || 'excel',
+                summary: `استيراد شيت المصروفات (${prepared.length} بند • إجمالي: ${this._fromCents(totalExpC).toLocaleString()} ج.م${opts.replaceMonth ? ' — استبدال الشهر' : ''})`
+            });
+        }
+
+        this._notifyFinancialsChanged();
+        return {
+            ok: true,
+            added: prepared.length,
+            totalAmount: this._fromCents(totalExpC),
+            months: Array.from(targetMonths),
+            summary: this.computeExactFinancialSummary()
+        };
+    },
+
+    /**
+     * نافذة معادلة رصيد الخزنة الفعلي وضبط الرصيد الافتتاحي (للمحاسب ومدير العيادات)
+     */
+    openTreasurySettingsModal() {
+        const fin = this.computeExactFinancialSummary();
+        const k = fin.kpis;
+        const meta = this.getOpeningTreasuryMeta();
+        const canEdit = this.canManageFinancials();
+
+        document.getElementById('alwagih-treasury-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-treasury-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-5 sm:p-6 border-2 border-amber-400 shadow-2xl space-y-4 my-auto text-xs text-slate-800 dark:text-slate-100">
+                <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-10 h-10 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center text-xl shadow">🏦</span>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">معادلة رصيد الخزنة الفعلي والرصيد الافتتاحي (صفر أخطاء حسابية)</h3>
+                            <p class="text-[11px] text-slate-500">تطابق لحظي 100% بين المحاسب ومدير العيادات — محسوب بدقة القرش الصحيح</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('alwagih-treasury-modal')?.remove()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold">✕</button>
+                </div>
+
+                <!-- بطاقتان رئيسيتان لرصيد الخزنة -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/50 dark:to-slate-900 border-2 border-amber-300 dark:border-amber-700">
+                        <div class="text-[11px] font-black text-amber-800 dark:text-amber-300">🏦 إجمالي رصيد الخزنة والبنوك الفعلي</div>
+                        <div class="text-2xl font-black font-mono text-amber-900 dark:text-amber-200 mt-1">${k.treasuryBalance.toLocaleString()} ج.م</div>
+                        <div class="text-[10px] text-amber-700/80 mt-1">الافتتاحي (${k.openingTreasury.toLocaleString()}) + المحصّل الفعلي (${k.totalCollected.toLocaleString()}) − المصروفات (${k.totalExpenses.toLocaleString()})</div>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/50 dark:to-slate-900 border-2 border-emerald-300 dark:border-emerald-700">
+                        <div class="text-[11px] font-black text-emerald-800 dark:text-emerald-300">💵 النقدية الفعلية بالدرج (كاش فقط)</div>
+                        <div class="text-2xl font-black font-mono text-emerald-900 dark:text-emerald-200 mt-1">${k.treasuryCashBalance.toLocaleString()} ج.م</div>
+                        <div class="text-[10px] text-emerald-700/80 mt-1">💳 فيزا: ${k.visaCollected.toLocaleString()} ج.م • 📱 إنستاباي/محفظة: ${k.walletCollected.toLocaleString()} ج.م</div>
+                    </div>
+                </div>
+
+                <!-- جدول المطابقة التفصيلي -->
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                    <table class="w-full text-right text-xs">
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            <tr class="bg-slate-50 dark:bg-slate-950"><td class="p-2.5 font-bold">1. الرصيد الافتتاحي للخزنة (عهدة البداية)</td><td class="p-2.5 font-mono font-black text-left text-slate-900 dark:text-white">+${k.openingTreasury.toLocaleString()} ج.م</td></tr>
+                            <tr><td class="p-2.5 font-bold text-emerald-700">2. إجمالي الإيرادات الصافية (${k.totalBookings} حركة بعد الخصم ${k.totalDiscounts.toLocaleString()} والمرتجع ${k.totalRefunds.toLocaleString()})</td><td class="p-2.5 font-mono font-bold text-left text-emerald-700">${k.totalRevenue.toLocaleString()} ج.م</td></tr>
+                            <tr class="bg-emerald-50/40 dark:bg-emerald-950/20"><td class="p-2.5 font-black text-emerald-800 dark:text-emerald-300">3. المحصّل الفعلي داخل الخزنة والبنوك (كاش ${k.cashCollected.toLocaleString()} + فيزا ${k.visaCollected.toLocaleString()} + محفظة ${k.walletCollected.toLocaleString()} − مرتجع ${k.totalRefunds.toLocaleString()})</td><td class="p-2.5 font-mono font-black text-left text-emerald-800 dark:text-emerald-300">+${k.totalCollected.toLocaleString()} ج.م</td></tr>
+                            <tr><td class="p-2.5 font-bold text-rose-700">4. إجمالي المصروفات (كاش ${k.cashExpenses.toLocaleString()} + بنكي ${k.bankExpenses.toLocaleString()})</td><td class="p-2.5 font-mono font-black text-left text-rose-700">-${k.totalExpenses.toLocaleString()} ج.م</td></tr>
+                            <tr class="bg-sky-50/50 dark:bg-sky-950/20"><td class="p-2.5 font-bold text-sky-800 dark:text-sky-300">📊 صافي الربح المحاسبي (صافي الإيراد − المصروفات)</td><td class="p-2.5 font-mono font-black text-left text-sky-800 dark:text-sky-300">${k.netProfit.toLocaleString()} ج.م</td></tr>
+                            <tr><td class="p-2.5 font-bold text-purple-700">🏢 مطالبات شركات وتعاقدات آجلة (غير داخلة بالخزنة حتى التحصيل)</td><td class="p-2.5 font-mono font-bold text-left text-purple-700">${k.corporateClaims.toLocaleString()} ج.م</td></tr>
+                            <tr><td class="p-2.5 font-bold text-slate-600">💳 متبقي آجل على المرضى (غير داخل بالخزنة حتى السداد)</td><td class="p-2.5 font-mono font-bold text-left text-slate-600">${k.totalRemaining.toLocaleString()} ج.م</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                ${canEdit ? `
+                <div class="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800 space-y-2">
+                    <div class="font-black text-amber-900 dark:text-amber-200">⚙️ ضبط الرصيد الافتتاحي للخزنة (مثال: رصيد مرحّل من الشهر السابق):</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <input type="number" id="tr-opening-amt" step="0.01" value="${meta.amount || 0}" placeholder="الرصيد الافتتاحي (ج.م)" class="sm:col-span-4 px-3 py-2 rounded-xl border border-amber-300 bg-white dark:bg-slate-950 font-mono font-black text-amber-900 dark:text-amber-200">
+                        <input type="text" id="tr-opening-note" value="${String(meta.note || '').replace(/"/g, '&quot;')}" placeholder="ملاحظة (مثال: مرحّل من الشهر السابق)..." class="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                        <button type="button" onclick="SheetsSync._saveOpeningTreasuryFromModal()" class="sm:col-span-3 btn-press py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black shadow">💾 حفظ الرصيد</button>
+                    </div>
+                </div>` : ''}
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="document.getElementById('alwagih-treasury-modal')?.remove(); if(typeof PatientRegistry!=='undefined') PatientRegistry.openExcelImportModal('revenues');" class="btn-press px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">📥 رفع شيت شغل الشهر</button>
+                        <button type="button" onclick="document.getElementById('alwagih-treasury-modal')?.remove(); if(typeof PatientRegistry!=='undefined') PatientRegistry.openExcelImportModal('expenses');" class="btn-press px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black">📥 رفع شيت المصروفات</button>
+                    </div>
+                    <button type="button" onclick="document.getElementById('alwagih-treasury-modal')?.remove()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إغلاق</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    _saveOpeningTreasuryFromModal() {
+        const amt = document.getElementById('tr-opening-amt')?.value || '0';
+        const note = document.getElementById('tr-opening-note')?.value || '';
+        if (this.setOpeningTreasuryBalance(amt, note)) {
+            this.openTreasurySettingsModal();
+        }
+    },
+
     _renderFinControlBody() {
         const revs = this.getAllRevenues();
         const exps = this.getAllExpenses();
-        const totRev = revs.filter(r => r.status !== 'cancelled' && r.status !== 'voided').reduce((s, r) => s + Number(r.amount || 0), 0);
-        const totExp = exps.reduce((s, e) => s + Number(e.amount || 0), 0);
+        const fin = this.computeExactFinancialSummary(revs, exps);
+        const k = fin.kpis;
 
         const kpiBox = document.getElementById('fin-ctrl-kpis');
         if (kpiBox) {
+            kpiBox.className = 'grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0';
             kpiBox.innerHTML = `
                 <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
-                    <div class="text-[11px] font-bold text-emerald-700">💰 إجمالي الإيرادات (${revs.length} سجل)</div>
-                    <div class="text-lg font-black font-mono text-emerald-800 dark:text-emerald-300">${totRev.toLocaleString()} ج.م</div>
+                    <div class="text-[11px] font-bold text-emerald-700">💰 إجمالي الإيرادات (${k.totalBookings} سجل)</div>
+                    <div class="text-lg font-black font-mono text-emerald-800 dark:text-emerald-300">${k.totalRevenue.toLocaleString()} ج.م</div>
                 </div>
                 <div class="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800">
                     <div class="text-[11px] font-bold text-rose-700">💸 إجمالي المصروفات (${exps.length} بند)</div>
-                    <div class="text-lg font-black font-mono text-rose-700 dark:text-rose-300">${totExp.toLocaleString()} ج.م</div>
+                    <div class="text-lg font-black font-mono text-rose-700 dark:text-rose-300">${k.totalExpenses.toLocaleString()} ج.م</div>
                 </div>
                 <div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800">
-                    <div class="text-[11px] font-bold text-sky-700">📊 صافي الإيراد بعد المصروفات</div>
-                    <div class="text-lg font-black font-mono text-sky-800 dark:text-sky-300">${(totRev - totExp).toLocaleString()} ج.م</div>
+                    <div class="text-[11px] font-bold text-sky-700">📊 صافي الربح</div>
+                    <div class="text-lg font-black font-mono text-sky-800 dark:text-sky-300">${k.netProfit.toLocaleString()} ج.م</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800">
+                    <div class="text-[11px] font-bold text-amber-800 dark:text-amber-300">🏦 رصيد الخزنة الفعلي</div>
+                    <div class="text-lg font-black font-mono text-amber-900 dark:text-amber-200">${k.treasuryBalance.toLocaleString()} ج.م</div>
                 </div>
             `;
         }

@@ -587,6 +587,26 @@ const PatientRegistry = {
                 ['كمامات طبية جراحية', 'الشركة المصرية للمستلزمات', 'main', '40', '85', '01009988776']
             ],
             fileName: 'template-purchasing-alwagih.csv'
+        },
+        revenues: {
+            title: 'استيراد شيت شغل الشهر والإيرادات (يسمّع في المحاسب + المدير + الريسبشن + سجل المرضى + الخزنة)',
+            headers: ['التاريخ', 'اسم المريض', 'الهاتف', 'الطبيب', 'الإجراء', 'المبلغ', 'المدفوع', 'الخصم', 'طريقة الدفع', 'الشركة', 'ملاحظات'],
+            sample: [
+                ['2026-12-01', 'أحمد محمود علي', '01011223344', 'د. مؤمن البحيري', 'كشف', '300', '300', '0', 'كاش', '', 'شغل شهر ديسمبر'],
+                ['2026-12-02', 'سارة إبراهيم حسن', '01122334455', 'د. معتز علاء', 'جلسة ليزر بارد', '450', '450', '0', 'فيزا', '', ''],
+                ['2026-12-03', 'خالد سعيد محمد', '01233445566', 'د. محمد جمال', 'كشف وجلسة', '600', '120', '60', 'تعاقد', 'شركة مصر للتأمين', 'تحمل 20%']
+            ],
+            fileName: 'template-monthly-revenues-alwagih.csv'
+        },
+        expenses: {
+            title: 'استيراد شيت المصروفات الشهرية (يسمّع في المحاسب + المدير + رصيد الخزنة تلقائياً)',
+            headers: ['التاريخ', 'بيان المصروف', 'المبلغ', 'طريقة الصرف', 'القسم', 'ملاحظات'],
+            sample: [
+                ['2026-12-01', 'إيجار العيادات الشهري', '15000', 'تحويل بنكي', 'إدارة', 'إيجار شهر ديسمبر'],
+                ['2026-12-02', 'مستلزمات تعقيم وملايات وجل سونار', '1850', 'كاش (خزنة)', 'مخازن', 'فاتورة رقم 412'],
+                ['2026-12-05', 'فاتورة كهرباء ومياه وإنترنت', '2400', 'كاش (خزنة)', 'مرافق', 'سداد من الخزنة']
+            ],
+            fileName: 'template-monthly-expenses-alwagih.csv'
         }
     },
 
@@ -678,7 +698,7 @@ const PatientRegistry = {
         const cleanRows = (matrix || []).filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''));
         if (cleanRows.length === 0) return [];
         // البحث الذكي عن صف العناوين الحقيقي داخل أول 15 صف (لتجاوز صفوف العناوين الفارغة أو اسم المركز أعلى الشيت)
-        const headerHints = ['الاسم', 'اسم', 'مريض', 'الموظف', 'الصنف', 'name', 'patient', 'employee', 'item', 'هاتف', 'موبايل', 'تليفون', 'phone', 'العنوان', 'السن', 'التعاقد', 'التاريخ', 'date', 'كود', 'code'];
+        const headerHints = ['الاسم', 'اسم', 'مريض', 'الموظف', 'الصنف', 'name', 'patient', 'employee', 'item', 'هاتف', 'موبايل', 'تليفون', 'phone', 'العنوان', 'السن', 'التعاقد', 'التاريخ', 'date', 'كود', 'code', 'بيان', 'مصروف', 'المصروف', 'البند', 'المبلغ', 'القيمه', 'الاجمالي', 'ايراد', 'السعر', 'المدفوع', 'الدفع', 'الطبيب', 'الاجراء', 'amount', 'price', 'paid', 'expense', 'revenue', 'description', 'doctor', 'procedure'];
         let hdrIdx = 0;
         let bestScore = -1;
         const scanMax = Math.min(15, cleanRows.length);
@@ -828,9 +848,81 @@ const PatientRegistry = {
         return '';
     },
 
+    _isSummaryExcelRow(row) {
+        const vals = Object.values(row || {}).map(v => this._normAr(v)).filter(Boolean);
+        if (vals.length === 0) return true;
+        const summaryTerms = ['الاجمالي', 'اجمالي', 'المجموع', 'مجموع', 'صافي', 'total', 'grand total', 'subtotal', 'sum'];
+        return vals.some(v => summaryTerms.some(t => v === t || v.startsWith(t + ' ') || v.startsWith(t + ':')));
+    },
+
+    _parseFinanceNum(val) {
+        if (typeof SheetsSync !== 'undefined' && typeof SheetsSync.parseArabicNumber === 'function') {
+            return SheetsSync.parseArabicNumber(val);
+        }
+        const s = String(val || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/,/g, '').trim();
+        const m = s.match(/-?\d+(?:\.\d+)?/);
+        return m ? parseFloat(m[0]) : 0;
+    },
+
+    _parseRevenueRow(r) {
+        if (this._isSummaryExcelRow(r)) return null;
+        const amountRaw = this._pickCol(r, ['المبلغ', 'القيمه', 'الاجمالي', 'السعر', 'الايراد', 'قيمة الاجراء', 'قيمه الكشف', 'amount', 'total', 'price', 'revenue', 'gross']);
+        const paidRaw = this._pickCol(r, ['المدفوع', 'المحصل', 'المقبوض', 'الكاش المدفوع', 'paid', 'collected']);
+        const discRaw = this._pickCol(r, ['الخصم', 'خصم', 'discount']);
+        const refRaw = this._pickCol(r, ['المرتجع', 'مرتجع', 'refund']);
+        const amount = Math.max(0, this._parseFinanceNum(amountRaw || paidRaw));
+        const paidVal = paidRaw !== '' ? Math.max(0, this._parseFinanceNum(paidRaw)) : '';
+        const discount = Math.max(0, this._parseFinanceNum(discRaw));
+        const refund = Math.max(0, this._parseFinanceNum(refRaw));
+
+        let name = this._pickCol(r, ['اسم المريض', 'المريض', 'الاسم', 'اسم الحاله', 'الحاله', 'بيان الايراد', 'البيان', 'patient', 'name']);
+        const proc = this._pickCol(r, ['الاجراء', 'نوع الاجراء', 'الخدمه', 'الجلسه', 'النوع', 'الكشف', 'procedure', 'service', 'type']) || 'كشف / جلسة';
+        if (!name && amount <= 0) return null;
+        if (!name) name = proc || 'حالة إيراد شهري';
+
+        const payMethod = this._pickCol(r, ['طريقه الدفع', 'الدفع', 'السداد', 'نوع الدفع', 'التعاقد', 'payment', 'method']) || 'كاش';
+        const company = this._pickCol(r, ['الشركه', 'اسم الشركه', 'جهه التعاقد', 'التامين', 'النقابه', 'company', 'contract', 'insurance']);
+        const isCorporate = payMethod.includes('تعاقد') || payMethod.includes('شرك') || payMethod.includes('تأمين') || payMethod.includes('تامين') || payMethod.includes('نقاب') || payMethod.toLowerCase().includes('corp') || Boolean(company);
+
+        return {
+            date: this._pickCol(r, ['التاريخ', 'تاريخ', 'اليوم', 'date']),
+            booking_code: this._pickCol(r, ['كود الحجز', 'الكود', 'رقم الفاتوره', 'code', 'invoice']),
+            patient_name: name,
+            patient_phone: this._pickCol(r, ['الهاتف', 'الموبايل', 'تليفون', 'رقم الهاتف', 'phone', 'mobile']),
+            doctor_name: this._pickCol(r, ['طبيب الكشف', 'الطبيب', 'الدكتور', 'دكتور', 'doctor']) || 'د. مؤمن البحيري',
+            supervising_doctor: this._pickCol(r, ['الطبيب المشرف', 'المشرف', 'supervising']),
+            procedure_name: proc,
+            amount,
+            paid: paidVal,
+            discount,
+            refund,
+            payment_method_label: payMethod,
+            contract_name: company || (isCorporate ? payMethod : ''),
+            isCorporate,
+            notes: this._pickCol(r, ['ملاحظات', 'تفاصيل', 'notes', 'remarks'])
+        };
+    },
+
+    _parseExpenseRow(r) {
+        if (this._isSummaryExcelRow(r)) return null;
+        const amountRaw = this._pickCol(r, ['المبلغ', 'القيمه', 'التكلفه', 'المصروف', 'الاجمالي', 'amount', 'cost', 'value', 'total']);
+        const amount = Math.max(0, this._parseFinanceNum(amountRaw));
+        const desc = this._pickCol(r, ['بيان المصروف', 'البيان', 'البند', 'الوصف', 'اسم المصروف', 'تفاصيل المصروف', 'description', 'item', 'expense', 'title', 'name']);
+        if (!desc || amount <= 0) return null;
+        return {
+            date: this._pickCol(r, ['التاريخ', 'تاريخ', 'اليوم', 'date']),
+            description: desc,
+            amount,
+            payment_method: this._pickCol(r, ['طريقه الصرف', 'طريقه الدفع', 'الدفع', 'الخزنه', 'المصدر', 'payment', 'method']) || 'كاش (خزنة)',
+            category: this._pickCol(r, ['القسم', 'التصنيف', 'الفئه', 'category', 'department']),
+            notes: this._pickCol(r, ['ملاحظات', 'تفاصيل', 'notes', 'remarks'])
+        };
+    },
+
     _setPreviewRows(rawRows) {
         const list = (rawRows || []).filter(r => Object.values(r).some(v => String(v || '').trim() !== ''));
         this._pendingImportRows = list;
+        const target = this._pendingImportTarget || 'patients';
         const preview = document.getElementById('excel-import-preview');
         const status = document.getElementById('excel-import-status');
         const btn = document.getElementById('excel-confirm-btn');
@@ -841,9 +933,63 @@ const PatientRegistry = {
             if (btn) btn.disabled = true;
             return;
         }
-        const cols = Object.keys(list[0]).slice(0, 8);
+
+        let finSummaryBanner = '';
+        let effectiveCount = list.length;
+        if (target === 'revenues') {
+            const parsed = list.map(r => this._parseRevenueRow(r)).filter(Boolean);
+            const skipped = list.length - parsed.length;
+            effectiveCount = parsed.length;
+            let netRevC = 0, colC = 0, corpC = 0;
+            parsed.forEach(p => {
+                const aC = Math.round(p.amount * 100);
+                const dC = Math.round(Math.min(p.amount, p.discount) * 100);
+                const rC = Math.round(p.refund * 100);
+                const pC = p.paid !== '' ? Math.round(p.paid * 100) : (p.isCorporate ? 0 : Math.max(0, aC - dC));
+                netRevC += Math.max(0, aC - dC - rC);
+                colC += Math.max(0, pC - rC);
+                if (p.isCorporate) corpC += Math.max(0, aC - dC - pC);
+            });
+            finSummaryBanner = `
+                <div class="mb-3 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-right space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span class="font-black text-emerald-900 dark:text-emerald-200">🧮 المراجعة الحسابية الدقيقة قبل الحفظ (${parsed.length} حركة${skipped > 0 ? ` • تم تجاهل ${skipped} صف إجمالي/فارغ لمنع التكرار` : ''}):</span>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 rounded-xl border border-amber-300">
+                            <input type="checkbox" id="excel-replace-month-chk" class="rounded">
+                            <span>🔄 استبدال إيرادات نفس الشهر فقط (بدلاً من الإضافة)</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200"><div class="text-[10px] text-slate-500">صافي الإيراد بالشيت</div><strong class="font-mono text-sm text-emerald-700">${(Math.round(netRevC) / 100).toLocaleString()} ج.م</strong></div>
+                        <div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-200"><div class="text-[10px] text-slate-500">المحصّل الفعلي (يدخل الخزنة)</div><strong class="font-mono text-sm text-amber-700">${(Math.round(colC) / 100).toLocaleString()} ج.م</strong></div>
+                        <div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-purple-200"><div class="text-[10px] text-slate-500">مطالبات شركات (آجل)</div><strong class="font-mono text-sm text-purple-700">${(Math.round(corpC) / 100).toLocaleString()} ج.م</strong></div>
+                    </div>
+                </div>`;
+        } else if (target === 'expenses') {
+            const parsed = list.map(r => this._parseExpenseRow(r)).filter(Boolean);
+            const skipped = list.length - parsed.length;
+            effectiveCount = parsed.length;
+            let totExpC = 0;
+            parsed.forEach(p => { totExpC += Math.round(p.amount * 100); });
+            finSummaryBanner = `
+                <div class="mb-3 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-right space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span class="font-black text-rose-900 dark:text-rose-200">🧮 المراجعة الحسابية الدقيقة للمصروفات (${parsed.length} بند${skipped > 0 ? ` • تم تجاهل ${skipped} صف إجمالي/فارغ لمنع التكرار` : ''}):</span>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 rounded-xl border border-amber-300">
+                            <input type="checkbox" id="excel-replace-month-chk" class="rounded">
+                            <span>🔄 استبدال مصروفات نفس الشهر فقط (بدلاً من الإضافة)</span>
+                        </label>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 flex items-center justify-between">
+                        <span class="font-bold text-slate-700 dark:text-slate-300">إجمالي المصروفات بالشيت (سيُخصم تلقائياً من صافي الربح ورصيد الخزنة):</span>
+                        <strong class="font-mono text-base font-black text-rose-700">${(Math.round(totExpC) / 100).toLocaleString()} ج.م</strong>
+                    </div>
+                </div>`;
+        }
+
+        const cols = Object.keys(list[0]).slice(0, 9);
         if (preview) {
-            preview.innerHTML = `
+            preview.innerHTML = finSummaryBanner + `
                 <table class="w-full text-right text-[11px]">
                     <thead class="bg-emerald-50 dark:bg-emerald-950"><tr>${cols.map(c => `<th class="p-2 font-black">${c}</th>`).join('')}</tr></thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -853,8 +999,8 @@ const PatientRegistry = {
                 ${list.length > 15 ? `<div class="p-2 text-slate-500 font-bold">... وعدد ${list.length - 15} صف إضافي جاهز للاستيراد السريع</div>` : ''}
             `;
         }
-        if (status) status.textContent = `✅ تم قراءة (${list.length}) سجل جاهز للاستيراد والحفظ فوراً`;
-        if (btn) btn.disabled = false;
+        if (status) status.textContent = effectiveCount > 0 ? `✅ تم قراءة (${effectiveCount}) سجل جاهز للاستيراد والحفظ فوراً` : '⚠️ لا توجد سجلات صالحة بمبالغ/بيانات مكتملة';
+        if (btn) btn.disabled = effectiveCount === 0;
     },
 
     confirmExcelImport() {
@@ -952,6 +1098,34 @@ const PatientRegistry = {
                 count++;
             });
             if (typeof WarehouseEngine._renderBody === 'function') WarehouseEngine._renderBody();
+        } else if (target === 'revenues' && typeof SheetsSync !== 'undefined' && typeof SheetsSync.bulkImportRevenues === 'function') {
+            const parsed = rows.map(r => this._parseRevenueRow(r)).filter(Boolean);
+            const replaceMonth = Boolean(document.getElementById('excel-replace-month-chk')?.checked);
+            const res = SheetsSync.bulkImportRevenues(parsed, { replaceMonth });
+            if (!res.ok) {
+                if (typeof Utils !== 'undefined') Utils.showToast(`❌ تعذر استيراد شيت الإيرادات: ${res.error || ''}`, 'error');
+                return 0;
+            }
+            document.getElementById('alwagih-excel-import-modal')?.remove();
+            const tr = res.summary ? res.summary.kpis.treasuryBalance : 0;
+            if (typeof Utils !== 'undefined') {
+                Utils.showToast(`🎉 تم استيراد شغل الشهر (${res.added} حركة • إجمالي ${res.totalAmount.toLocaleString()} ج.م) — رصيد الخزنة الآن: ${tr.toLocaleString()} ج.م 🏦`, 'success');
+            }
+            return res.added;
+        } else if (target === 'expenses' && typeof SheetsSync !== 'undefined' && typeof SheetsSync.bulkImportExpenses === 'function') {
+            const parsed = rows.map(r => this._parseExpenseRow(r)).filter(Boolean);
+            const replaceMonth = Boolean(document.getElementById('excel-replace-month-chk')?.checked);
+            const res = SheetsSync.bulkImportExpenses(parsed, { replaceMonth });
+            if (!res.ok) {
+                if (typeof Utils !== 'undefined') Utils.showToast(`❌ تعذر استيراد شيت المصروفات: ${res.error || ''}`, 'error');
+                return 0;
+            }
+            document.getElementById('alwagih-excel-import-modal')?.remove();
+            const tr = res.summary ? res.summary.kpis.treasuryBalance : 0;
+            if (typeof Utils !== 'undefined') {
+                Utils.showToast(`🎉 تم استيراد شيت المصروفات (${res.added} بند • إجمالي ${res.totalAmount.toLocaleString()} ج.م) — رصيد الخزنة الآن: ${tr.toLocaleString()} ج.م 🏦`, 'success');
+            }
+            return res.added;
         } else if (target === 'purchasing' && typeof PurchasingApp !== 'undefined') {
             rows.forEach(r => {
                 const item = this._pickCol(r, ['اسم الصنف', 'الصنف', 'item', 'name']);

@@ -91,6 +91,9 @@ const RoleCommandMenu = {
                     title: '💰 المالية والتسعير والتعاقدات والتقارير',
                     color: 'emerald',
                     items: [
+                        { icon: '📥', label: 'استيراد شيت شغل الشهر (إيرادات Excel)', desc: 'رفع شيت إيرادات الشهر ليسمّع في كل النظام والخزنة بدقة', action: () => typeof PatientRegistry !== 'undefined' && PatientRegistry.openExcelImportModal('revenues') },
+                        { icon: '📥', label: 'استيراد شيت المصروفات (Excel)', desc: 'رفع شيت المصروفات الشهرية ليُخصم تلقائياً من الربح والخزنة', action: () => typeof PatientRegistry !== 'undefined' && PatientRegistry.openExcelImportModal('expenses') },
+                        { icon: '🏦', label: 'معادلة رصيد الخزنة والرصيد الافتتاحي', desc: 'مطابقة الخزنة (الافتتاحي + المحصّل الفعلي − المصروفات)', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openTreasurySettingsModal() },
                         { icon: '💰', label: 'الأسعار والإجراءات والفحوصات', desc: 'إضافة وتعديل وحذف أسعار العيادة والمعمل والأشعة', action: () => typeof CatalogManager !== 'undefined' && CatalogManager.openMasterCatalogModal('sheet_procs') },
                         { icon: '🤝', label: 'إدارة التعاقدات والخصم', desc: 'شركات التأمين والنقابات ونسب التحمل Co-Pay', action: () => typeof CatalogManager !== 'undefined' && CatalogManager.openMasterCatalogModal('contracts') },
                         { icon: '🧾', label: 'فواتير ومطالبات التحصيل', desc: 'استوديو فواتير الكاش ومطالبات الشركات A4', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCollectionInvoiceModal({ mode: 'cash_patient' }) },
@@ -142,6 +145,9 @@ const RoleCommandMenu = {
                 title: '🧾 الفوترة والتحصيل والمصروفات اليومية',
                 color: 'emerald',
                 items: [
+                    { icon: '📥', label: 'استيراد شيت شغل الشهر (إيرادات Excel)', desc: 'رفع شيت إيرادات الشهر ليسمّع في المحاسب والمدير والخزنة بدقة', action: () => typeof PatientRegistry !== 'undefined' && PatientRegistry.openExcelImportModal('revenues') },
+                    { icon: '📥', label: 'استيراد شيت المصروفات (Excel)', desc: 'رفع شيت مصروفات الشهر ليُخصم تلقائياً من الربح والخزنة', action: () => typeof PatientRegistry !== 'undefined' && PatientRegistry.openExcelImportModal('expenses') },
+                    { icon: '🏦', label: 'معادلة رصيد الخزنة والرصيد الافتتاحي', desc: 'حساب دقيق لرصيد الخزنة والدرج والإلكتروني بالقرش', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openTreasurySettingsModal() },
                     { icon: '🧾', label: 'فاتورة تحصيل (مريض / كاش)', desc: 'إصدار وطباعة فاتورة تحصيل رسمية A4', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCollectionInvoiceModal({ mode: 'cash_patient' }) },
                     { icon: '🏢', label: 'مطالبة وفاتورة شركات', desc: 'تجميع مطالبات شركات التأمين والنقابات', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCollectionInvoiceModal({ mode: 'corporate_claim' }) },
                     { icon: '💸', label: 'تسجيل مصروف يومي', desc: 'قيد مصروف تشغيلي جديد في الدفتر المالي', action: () => typeof AccountantApp !== 'undefined' && AccountantApp.openAddExpenseModal() },

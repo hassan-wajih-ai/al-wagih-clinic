@@ -407,30 +407,28 @@ const AccountantApp = {
     },
 
     updateFinancialKPIs() {
-        const kpis = this.sheetBundle && this.sheetBundle.kpis ? this.sheetBundle.kpis : null;
-        const totalCash = kpis && kpis.totalRevenue > 0
-            ? kpis.totalRevenue
-            : this.financialRecords.filter(r => r.status !== 'voided' && r.status !== 'cancelled').reduce((sum, r) => sum + Number(r.patient_paid || 0), 0);
+        const exact = (typeof SheetsSync !== 'undefined' && typeof SheetsSync.computeExactFinancialSummary === 'function')
+            ? SheetsSync.computeExactFinancialSummary()
+            : null;
+        const k = exact ? exact.kpis : (this.sheetBundle && this.sheetBundle.kpis ? this.sheetBundle.kpis : null);
 
-        const totalExpenses = kpis ? kpis.totalExpenses : 0;
-        const netProfit = kpis && kpis.totalRevenue > 0 ? kpis.netProfit : (totalCash - totalExpenses);
-        const treasury = kpis ? kpis.treasuryBalance : netProfit;
-
-        const totalCorporateClaims = this.financialRecords
-            .filter(r => r.status !== 'voided' && r.status !== 'cancelled')
-            .reduce((sum, r) => sum + Number(r.company_claim || 0), 0);
-
-        const totalDiscounts = this.financialRecords
-            .filter(r => r.status !== 'voided' && r.status !== 'cancelled')
-            .reduce((sum, r) => sum + Number(r.discount_amount || 0), 0);
+        const totalRevenue = k ? k.totalRevenue : this.financialRecords.filter(r => r.status !== 'voided' && r.status !== 'cancelled').reduce((sum, r) => sum + Number(r.patient_paid || 0), 0);
+        const totalExpenses = k ? k.totalExpenses : 0;
+        const netProfit = k ? k.netProfit : (totalRevenue - totalExpenses);
+        const treasury = k ? k.treasuryBalance : netProfit;
+        const treasuryCash = k ? (k.treasuryCashBalance ?? treasury) : treasury;
+        const electronicCol = k ? (k.electronicCollected || 0) : 0;
+        const totalCorporateClaims = k ? (k.corporateClaims || 0) : this.financialRecords.filter(r => r.status !== 'voided' && r.status !== 'cancelled').reduce((sum, r) => sum + Number(r.company_claim || 0), 0);
+        const totalDiscounts = k ? (k.totalDiscounts || 0) : this.financialRecords.filter(r => r.status !== 'voided' && r.status !== 'cancelled').reduce((sum, r) => sum + Number(r.discount_amount || 0), 0);
 
         const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-        setEl('kpi-acc-cash', Utils.formatCurrency(totalCash));
+        setEl('kpi-acc-cash', Utils.formatCurrency(totalRevenue));
         setEl('kpi-acc-expenses', Utils.formatCurrency(totalExpenses));
         setEl('kpi-acc-net', Utils.formatCurrency(netProfit));
         setEl('kpi-acc-treasury', Utils.formatCurrency(treasury));
+        setEl('kpi-acc-treasury-sub', `💵 درج كاش: ${treasuryCash.toLocaleString()} • 💳 إلكتروني: ${electronicCol.toLocaleString()}`);
         setEl('kpi-acc-corp', Utils.formatCurrency(totalCorporateClaims));
-        setEl('kpi-acc-cases', `${kpis ? kpis.totalBookings : this.financialRecords.length} / ${kpis ? kpis.avgSessionPrice : 0} ج.م`);
+        setEl('kpi-acc-cases', `${k ? k.totalBookings : this.financialRecords.length} / ${k ? k.avgSessionPrice : 0} ج.م`);
         setEl('kpi-acc-discount', Utils.formatCurrency(totalDiscounts));
         setEl('kpi-acc-overrides', `${this.auditLogs.length} حركات مصرحة`);
     },
