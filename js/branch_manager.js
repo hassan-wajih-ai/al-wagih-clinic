@@ -9,11 +9,111 @@
  */
 
 const BranchManager = {
+    TENANTS_KEY: 'alwagih_tenants_v1',
+    ACTIVE_TENANT_KEY: 'alwagih_active_tenant_id',
     BRANCHES_KEY: 'alwagih_branches_v1',
     ACTIVE_BRANCH_KEY: 'alwagih_active_branch_id',
 
+    DEFAULT_TENANT: {
+        id: 'ten_main',
+        code: 'ORG-01',
+        name: 'مجموعة الوجيه الطبية التخصصية',
+        nameEn: 'Al Wagih Medical Group',
+        createdAt: '2026-01-01',
+        isMain: true
+    },
+
+    getTenants() {
+        try {
+            const raw = localStorage.getItem(this.TENANTS_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    if (!parsed.some(t => t.id === 'ten_main')) parsed.unshift({ ...this.DEFAULT_TENANT });
+                    return parsed;
+                }
+            }
+        } catch (e) {}
+        const init = [{ ...this.DEFAULT_TENANT }];
+        localStorage.setItem(this.TENANTS_KEY, JSON.stringify(init));
+        return init;
+    },
+
+    saveTenants(list) {
+        try { localStorage.setItem(this.TENANTS_KEY, JSON.stringify(list)); } catch (e) {}
+        return list;
+    },
+
+    getActiveTenantId() {
+        try {
+            const saved = localStorage.getItem(this.ACTIVE_TENANT_KEY);
+            if (saved && this.getTenants().some(t => t.id === saved)) return saved;
+        } catch (e) {}
+        return 'ten_main';
+    },
+
+    getActiveTenant() {
+        const id = this.getActiveTenantId();
+        return this.getTenants().find(t => t.id === id) || { ...this.DEFAULT_TENANT };
+    },
+
+    addTenant({ name, nameEn = '', firstBranchName = 'الفرع الرئيسي', address = 'القاهرة / الإسكندرية', phone = '' }) {
+        const cleanName = String(name || '').trim();
+        if (!cleanName) return null;
+        const tenants = this.getTenants();
+        const tenant = {
+            id: 'ten_' + Date.now(),
+            code: 'ORG-' + String(tenants.length + 1).padStart(2, '0'),
+            name: cleanName,
+            nameEn: String(nameEn || cleanName).trim(),
+            createdAt: new Date().toISOString().slice(0, 10),
+            isMain: false
+        };
+        tenants.push(tenant);
+        this.saveTenants(tenants);
+
+        // إنشاء أول فرع معزول تحت المنشأة الجديدة تلقائياً
+        const firstBranch = this.addBranch({
+            name: `${cleanName} — ${firstBranchName}`,
+            clinicName: cleanName,
+            address,
+            phone,
+            manager: 'مدير المنشأة',
+            tenantId: tenant.id,
+            active: true
+        });
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'branch_manage',
+                entity: 'tenant',
+                entityId: tenant.id,
+                summary: `إنشاء كيان/منشأة مستقلة جديدة: ${cleanName} (${tenant.code}) مع فرع أول معزول`
+            });
+        }
+        return { tenant, firstBranch };
+    },
+
+    setActiveTenant(tenantId, reloadPage = true) {
+        const tenant = this.getTenants().find(t => t.id === tenantId);
+        if (!tenant) return null;
+        localStorage.setItem(this.ACTIVE_TENANT_KEY, tenant.id);
+        const tenantBranches = this.getBranches().filter(b => (b.tenantId || 'ten_main') === tenant.id && b.active !== false);
+        if (tenantBranches.length > 0) {
+            localStorage.setItem(this.ACTIVE_BRANCH_KEY, tenantBranches[0].id);
+        }
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast(`🏛️ تم التبديل إلى المنشأة: ${tenant.name} (بيانات معزولة 100%)`, 'success');
+        }
+        if (reloadPage && typeof window !== 'undefined' && window.location && window.location.reload) {
+            setTimeout(() => window.location.reload(), 300);
+        }
+        return tenant;
+    },
+
     MAIN_BRANCH: {
         id: 'br_main',
+        tenantId: 'ten_main',
         code: 'BR-MAIN-01',
         name: 'الفرع الرئيسي',
         short_name: 'الفرع الرئيسي',
@@ -63,6 +163,13 @@ const BranchManager = {
 
     getActiveBranchId() {
         try {
+            // إذا كان المستخدم الحالي مقيّداً بفرع محدد (عزل صلاحيات الفروع) يتم إلزامه بفرعه تلقائياً
+            const prof = (typeof Auth !== 'undefined' && Auth.getCurrentProfile) ? Auth.getCurrentProfile() : null;
+            if (prof && prof.assignedBranchId && !['admin', 'superadmin'].includes(prof.role) && !(typeof Auth !== 'undefined' && Auth.isClinicManagerMaster && Auth.isClinicManagerMaster())) {
+                if (this.getBranches().some(b => b.id === prof.assignedBranchId && b.active !== false)) {
+                    return prof.assignedBranchId;
+                }
+            }
             const saved = localStorage.getItem(this.ACTIVE_BRANCH_KEY);
             if (saved && this.getBranches().some(b => b.id === saved && b.active !== false)) {
                 return saved;
@@ -93,6 +200,11 @@ const BranchManager = {
     },
 
     setActiveBranch(branchId, reloadPage = true) {
+        const prof = (typeof Auth !== 'undefined' && Auth.getCurrentProfile) ? Auth.getCurrentProfile() : null;
+        if (prof && prof.assignedBranchId && prof.assignedBranchId !== branchId && !['admin', 'superadmin'].includes(prof.role) && !(typeof Auth !== 'undefined' && Auth.isClinicManagerMaster && Auth.isClinicManagerMaster())) {
+            if (typeof Utils !== 'undefined') Utils.showToast('🔒 حسابك مقيّد بالفرع المخصص لك فقط ولا يمكن التنقل لفروع أخرى', 'error');
+            return null;
+        }
         const branch = this.getBranches().find(b => b.id === branchId);
         if (!branch) return null;
         if (branch.active === false) {
@@ -118,22 +230,26 @@ const BranchManager = {
     canManageBranches() {
         const p = (typeof Auth !== 'undefined' && Auth.getCurrentProfile) ? Auth.getCurrentProfile() : null;
         if (!p) return false;
-        return p.role === 'admin' || p.role === 'superadmin' || p.role === 'accountant';
+        return p.role === 'admin' || p.role === 'superadmin' || p.role === 'accountant' || p.role === 'branch_manager';
     },
 
-    addBranch({ name, code, address, phone, manager, clinicName, spreadsheetId, webAppUrl, active = true }) {
+    addBranch({ name, code, address, phone, manager, clinicName, spreadsheetId, webAppUrl, tenantId, active = true }) {
         const list = this.getBranches();
         const cleanName = String(name || '').trim();
         if (!cleanName) return null;
 
         const cleanSheetId = this._extractSpreadsheetId(spreadsheetId || '');
+        const resolvedTenantId = tenantId || this.getActiveTenantId();
+        const tenantObj = this.getTenants().find(t => t.id === resolvedTenantId) || this.DEFAULT_TENANT;
         const rec = {
-            id: 'br_' + Date.now(),
+            id: 'br_' + Date.now() + '_' + Math.floor(Math.random() * 90 + 10),
+            tenantId: resolvedTenantId,
+            tenantName: tenantObj.name,
             code: String(code || ('BR-' + String(list.length + 1).padStart(2, '0'))).trim(),
             name: cleanName,
             short_name: cleanName,
-            clinicName: String(clinicName || `مجمع الوجيه الطبي — ${cleanName}`).trim(),
-            clinicNameEn: `Al Wagih Medical Center — ${cleanName}`,
+            clinicName: String(clinicName || `${tenantObj.name} — ${cleanName}`).trim(),
+            clinicNameEn: `${tenantObj.nameEn || 'Al Wagih Medical Center'} — ${cleanName}`,
             address: String(address || 'الإسكندرية').trim(),
             phone: String(phone || '01000402463').trim(),
             manager: String(manager || 'مدير الفرع').trim(),
@@ -148,6 +264,14 @@ const BranchManager = {
         list.push(rec);
         this.saveBranches(list);
         this.populateAllBranchSwitchers();
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'branch_manage',
+                entity: 'branch',
+                entityId: rec.id,
+                summary: `إضافة وتفعيل فرع جديد معزول: ${rec.name} (تابع لـ ${tenantObj.name})`
+            });
+        }
         return rec;
     },
 
@@ -310,6 +434,24 @@ const BranchManager = {
                     <button type="button" onclick="document.getElementById('bm-branches-manager-modal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold">✕</button>
                 </div>
 
+                <!-- Multi-Tenant Organization Switcher & Creator -->
+                <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-2.5 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="font-black text-indigo-900 dark:text-indigo-200">🏛️ الهيكلية متعددة المنشآت والكيانات (Multi-Tenant):</div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            ${this.getTenants().map(t => {
+                                const curTen = this.getActiveTenantId() === t.id;
+                                return `<button type="button" onclick="BranchManager.setActiveTenant('${t.id}', true)" class="px-2.5 py-1 rounded-xl font-black text-[11px] ${curTen ? 'bg-indigo-600 text-white shadow' : 'bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200'}">🏛️ ${t.name}</button>`;
+                            }).join('')}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <input type="text" id="bm-t-name" placeholder="➕ اسم عيادة / منشأة طبية مستقلة جديدة (Multi-Tenant)..." class="sm:col-span-6 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold">
+                        <input type="text" id="bm-t-addr" placeholder="المدينة / العنوان" class="sm:col-span-3 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                        <button type="button" onclick="BranchManager._submitAddTenant()" class="sm:col-span-3 btn-press py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow">🏛️ إنشاء منشأة مستقلة</button>
+                    </div>
+                </div>
+
                 <!-- Add New Branch Form -->
                 <form id="bm-add-branch-form" onsubmit="BranchManager._submitAddBranch(event)" class="p-4 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-3 text-xs">
                     <div class="font-black text-sky-900 dark:text-sky-200">➕ إضافة وتفعيل فرع جديد ببيانات وحسابات منفصلة تماماً:</div>
@@ -388,6 +530,22 @@ const BranchManager = {
             </div>
         `;
         modal.classList.remove('hidden');
+    },
+
+    _submitAddTenant() {
+        const name = document.getElementById('bm-t-name')?.value?.trim() || '';
+        const address = document.getElementById('bm-t-addr')?.value?.trim() || 'مصر';
+        if (!name) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يرجى كتابة اسم المنشأة الجديدة أولاً', 'warning');
+            document.getElementById('bm-t-name')?.focus();
+            return;
+        }
+        const res = this.addTenant({ name, address });
+        if (res && res.tenant) {
+            if (typeof Utils !== 'undefined') Utils.showToast(`🏛️ تم إنشاء المنشأة المستقلة «${res.tenant.name}» مع فرعها المعزول!`, 'success');
+            this.setActiveTenant(res.tenant.id, false);
+            this.openBranchesModal();
+        }
     },
 
     _submitAddBranch(e) {

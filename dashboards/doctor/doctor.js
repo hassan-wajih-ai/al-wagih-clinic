@@ -251,9 +251,30 @@ const DoctorApp = {
         this.currentPrescriptionItems = [];
         this.renderPrescriptionItems();
         this.checkInteractions();
+        this._renderPatientSafetyAlert(apt, pid);
 
         Utils.showToast(`جاري الآن فحص المريض: ${patientName}`, 'info');
         this.renderWaitingList();
+    },
+
+    _renderPatientSafetyAlert(apt, pid) {
+        const box = document.getElementById('doc-patient-safety-alert');
+        if (!box) return;
+        const emr = (typeof PatientEMR360 !== 'undefined' && PatientEMR360.getEmrProfile && pid) ? PatientEMR360.getEmrProfile(pid) : {};
+        const allergies = apt.allergies || emr.allergies || '';
+        const chronic = apt.chronic_diseases || emr.chronicDiseases || '';
+        const nid = apt.national_id || emr.nationalId || '';
+        if (!allergies && !chronic && !nid) {
+            box.classList.add('hidden');
+            return;
+        }
+        box.innerHTML = `
+            <div class="font-black text-rose-800 dark:text-rose-300 flex items-center gap-1.5">🚨 تنبيه السلامة الإكلينيكية لملف المريض الموحد:</div>
+            ${allergies ? `<div class="font-bold text-rose-700 dark:text-rose-200">🚫 حساسيات مسجلة (Allergies): <span class="underline">${allergies}</span></div>` : ''}
+            ${chronic ? `<div class="font-bold text-amber-800 dark:text-amber-300">❤️‍🩹 أمراض مزمنة (Chronic Diseases): ${chronic}</div>` : ''}
+            ${nid ? `<div class="text-[11px] text-slate-600 dark:text-slate-300 font-mono">🪪 الرقم القومي: ${nid}</div>` : ''}
+        `;
+        box.classList.remove('hidden');
     },
 
     /**
@@ -433,11 +454,14 @@ const DoctorApp = {
         if (!this.activeAppointment) return;
         const patientName = this.activeAppointment.patient ? this.activeAppointment.patient.full_name : this.activeAppointment.patient_name;
         const patientPhone = this.activeAppointment.patient?.phone || this.activeAppointment.patient_phone || '';
+        const freeLabEl = document.getElementById('doc-lab-free-text');
+        const freeLab = freeLabEl ? freeLabEl.value.trim() : '';
         const testSelect = document.getElementById('doc-lab-test-select');
-        const testVal = testSelect.value;
-        const testItem = window.MedicalCatalog ? MedicalCatalog.getLabTest(testVal) : null;
-        const testName = testItem ? (testItem.name_ar + ' (' + testItem.name_en + ')') : (testSelect.options[testSelect.selectedIndex]?.text || 'تحليل طبي');
+        const testVal = freeLab ? 'FREE_TEXT' : testSelect.value;
+        const testItem = (!freeLab && window.MedicalCatalog) ? MedicalCatalog.getLabTest(testVal) : null;
+        const testName = freeLab || (testItem ? (testItem.name_ar + ' (' + testItem.name_en + ')') : (testSelect.options[testSelect.selectedIndex]?.text || 'تحليل طبي'));
         const notes = document.getElementById('doc-lab-notes').value.trim();
+        if (freeLabEl) freeLabEl.value = '';
 
         // 1. تحديث نص الروشتة الحالية
         const currentRx = document.getElementById('prescription-input').value;
@@ -579,11 +603,14 @@ const DoctorApp = {
         if (!this.activeAppointment) return;
         const patientName = this.activeAppointment.patient ? this.activeAppointment.patient.full_name : this.activeAppointment.patient_name;
         const patientPhone = this.activeAppointment.patient?.phone || this.activeAppointment.patient_phone || '';
+        const freeRadEl = document.getElementById('doc-rad-free-text');
+        const freeRad = freeRadEl ? freeRadEl.value.trim() : '';
         const examSelect = document.getElementById('doc-rad-exam-select');
-        const examVal = examSelect.value;
-        const examItem = window.MedicalCatalog ? MedicalCatalog.getRadiologyExam(examVal) : null;
-        const examName = examItem ? (examItem.name_ar + ' (' + examItem.name_en + ')') : (examSelect.options[examSelect.selectedIndex]?.text || 'فحص أشعة');
+        const examVal = freeRad ? 'FREE_TEXT' : examSelect.value;
+        const examItem = (!freeRad && window.MedicalCatalog) ? MedicalCatalog.getRadiologyExam(examVal) : null;
+        const examName = freeRad || (examItem ? (examItem.name_ar + ' (' + examItem.name_en + ')') : (examSelect.options[examSelect.selectedIndex]?.text || 'فحص أشعة'));
         const notes = document.getElementById('doc-rad-notes').value.trim();
+        if (freeRadEl) freeRadEl.value = '';
 
         // 1. تحديث نص الروشتة الحالية
         const currentRx = document.getElementById('prescription-input').value;
@@ -855,6 +882,13 @@ const DoctorApp = {
     },
 
     openMyCommissionsModal() {
+        if (typeof DoctorCommissions !== 'undefined' && typeof DoctorCommissions.openModal === 'function') {
+            const prof = (typeof Auth !== 'undefined' && Auth.getCurrentProfile) ? Auth.getCurrentProfile() : null;
+            const isMgr = prof && ['admin', 'superadmin', 'branch_manager', 'accountant'].includes(prof.role);
+            const docName = (!isMgr && this.currentDoctor && this.currentDoctor.full_name) ? this.currentDoctor.full_name : '';
+            DoctorCommissions.openModal({ doctorOnly: docName });
+            return;
+        }
         const modal = document.getElementById('doctor-my-commissions-modal');
         if (modal) modal.classList.remove('hidden');
     },
@@ -1571,6 +1605,37 @@ const DoctorApp = {
     closePrintPrescriptionModal() {
         const modal = document.getElementById('doctor-prescription-print-modal');
         if (modal) modal.classList.add('hidden');
+    },
+
+    downloadRxPDF() {
+        const html = this.renderRxPreviewHTML(this.currentRxPrintFormat || 'a4');
+        const apt = this.activeAppointment || {};
+        const pName = apt.patient ? apt.patient.full_name : (apt.patient_name || 'المريض');
+        if (typeof Utils !== 'undefined' && typeof Utils.openPrintPreview === 'function') {
+            Utils.openPrintPreview(`روشتة طبية PDF — ${pName}`, html);
+            Utils.showToast('📄 افتح نافذة الطباعة واختر "حفظ بتنسيق PDF / Save as PDF" للتحميل الفوري', 'info');
+        } else {
+            this.printCurrentPrescription();
+        }
+    },
+
+    sendRxWhatsApp() {
+        const apt = this.activeAppointment || {};
+        const pName = apt.patient ? apt.patient.full_name : (apt.patient_name || 'المريض الكريم');
+        const rawPhone = String(apt.patient?.phone || apt.patient_phone || '').replace(/[^\d]/g, '');
+        if (!rawPhone) {
+            Utils.showToast('⚠️ لا يوجد رقم هاتف مسجل لهذا المريض', 'warning');
+            return;
+        }
+        const intl = rawPhone.startsWith('20') ? rawPhone : (rawPhone.startsWith('0') ? '2' + rawPhone : '20' + rawPhone);
+        const diag = document.getElementById('diagnosis-input')?.value?.trim() || 'كشف طبي';
+        const meds = (this.currentPrescriptionItems || []).map((m, i) => `${i + 1}. ${m.drug_name} — ${m.dosage || ''} (${m.instructions || ''})`).join('\n');
+        const freeRx = document.getElementById('prescription-input')?.value?.trim() || '';
+        const center = (typeof CenterBranding !== 'undefined' && CenterBranding.getPrintCenterName) ? CenterBranding.getPrintCenterName() : 'مجمع الوجيه الطبي التخصصي';
+        const doc = this.currentDoctor?.full_name || 'الطبيب المعالج';
+        const msg = `🏥 ${center}\n🩺 الروشتة الطبية — ${doc}\n👤 المريض: ${pName}\n📋 التشخيص: ${diag}\n\n💊 العلاج والفحوصات:\n${meds}${meds && freeRx ? '\n' : ''}${freeRx || 'حسب إرشادات الطبيب'}\n\nتمنياتنا لكم بالشفاء العاجل 🌸`;
+        window.open(`https://wa.me/${intl}?text=${encodeURIComponent(msg)}`, '_blank');
+        Utils.showToast(`💬 تم تجهيز الروشتة لإرسالها عبر واتساب للمريض (${pName})`, 'success');
     },
 
     switchRxPrintFormat(format) {

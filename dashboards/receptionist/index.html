@@ -506,8 +506,36 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">رقم الهاتف / واتساب *</label>
-                        <input type="tel" id="modal-patient-phone" required placeholder="01012345678" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500 font-mono">
+                        <input type="tel" id="modal-patient-phone" required oninput="ReceptionistApp.checkPatientDuplicate()" placeholder="01012345678" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500 font-mono">
                     </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الرقم القومي (منع التكرار — 14 رقم)</label>
+                        <input type="text" id="modal-patient-national-id" maxlength="14" oninput="ReceptionistApp.checkPatientDuplicate()" placeholder="مثال: 29001010200123" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نوع الحجز (Queue)</label>
+                        <select id="modal-booking-mode" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold">
+                            <option value="walk_in">🚶 دخول مباشر (Walk-In)</option>
+                            <option value="pre_booked">📅 حجز مسبق (Pre-Booked)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- تنبيه منع التكرار الفوري -->
+                <div id="modal-duplicate-alert" class="hidden p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-400 text-xs flex flex-wrap items-center justify-between gap-2"></div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-rose-700 dark:text-rose-400 mb-1">🚫 حساسيات أدوية / مواد (Allergies)</label>
+                        <input type="text" id="modal-patient-allergies" placeholder="مثال: حساسية بنسلين، سلفا، صبغة..." class="w-full px-3 py-2 text-xs rounded-xl border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-amber-700 dark:text-amber-400 mb-1">❤️‍🩹 أمراض مزمنة (Chronic Diseases)</label>
+                        <input type="text" id="modal-patient-chronic" placeholder="مثال: ضغط مرتفع، سكر نوع 2، ربو..." class="w-full px-3 py-2 text-xs rounded-xl border border-amber-200 dark:border-amber-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">تاريخ الجلسة / الكشف</label>
                         <input type="date" id="modal-date" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono">
@@ -600,57 +628,99 @@
         </div>
     </div>
 
-    <!-- Modal: Shift Closeout & Handover -->
-    <div id="shift-closeout-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 animate-scale-in text-slate-800 dark:text-slate-100">
+    <!-- Modal: Shift Closeout & Cash Drawer Reconciliation -->
+    <div id="shift-closeout-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto animate-scale-in text-slate-800 dark:text-slate-100">
             <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-                <h3 class="font-bold text-slate-900 dark:text-white text-base">إغلاق وتسليم الوردية (Shift Closeout)</h3>
+                <div>
+                    <h3 class="font-black text-slate-900 dark:text-white text-base">🔐 إقفال وتسليم الوردية ومطابقة الخزنة (Shift Closing)</h3>
+                    <p class="text-[11px] text-slate-500">تفصيل الكاش والفيزا والمحافظ والخصومات والمرتجعات ومطابقة الجرد الفعلي للخزنة</p>
+                </div>
                 <button onclick="document.getElementById('shift-closeout-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg">✕</button>
             </div>
 
             <div class="space-y-3 text-xs">
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-3 gap-2.5">
                     <div class="p-3 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800">
-                        <span class="text-slate-500 dark:text-slate-400 block">إجمالي الحالات المسجلة:</span>
-                        <span id="modal-closeout-cases" class="font-bold text-base text-slate-800 dark:text-white">0</span>
+                        <span class="text-slate-500 block">إجمالي الحالات:</span>
+                        <span id="modal-closeout-cases" class="font-black text-base font-mono text-slate-800 dark:text-white">0</span>
+                    </div>
+                    <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800">
+                        <span class="text-emerald-700 dark:text-emerald-300 block">مؤكدة ومكتملة:</span>
+                        <span id="modal-closeout-completed" class="font-black text-base font-mono text-emerald-800 dark:text-emerald-200">0</span>
                     </div>
                     <div class="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-200 dark:border-rose-900">
-                        <span class="text-rose-600 dark:text-rose-400 block">حالات ملغية:</span>
-                        <span id="modal-closeout-cancelled" class="font-bold text-base text-rose-800 dark:text-rose-300">0</span>
+                        <span class="text-rose-600 dark:text-rose-400 block">ملغية / مستردة:</span>
+                        <span id="modal-closeout-cancelled" class="font-black text-base font-mono text-rose-800 dark:text-rose-300">0</span>
                     </div>
                 </div>
-                <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-2xl border border-emerald-200 dark:border-emerald-800">
-                    <span class="text-emerald-700 dark:text-emerald-300 block">الحالات المؤكدة والمكتملة:</span>
-                    <span id="modal-closeout-completed" class="font-bold text-base text-emerald-800 dark:text-emerald-200">0</span>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-800">
+                        <span class="text-emerald-700 dark:text-emerald-300 block text-[11px] font-bold">💵 كاش بالخزنة</span>
+                        <span id="modal-closeout-cash-only" class="font-black text-sm font-mono text-emerald-800 dark:text-emerald-200">0 ج.م</span>
+                    </div>
+                    <div class="p-3 bg-sky-50/70 dark:bg-sky-950/30 rounded-2xl border border-sky-200 dark:border-sky-800">
+                        <span class="text-sky-700 dark:text-sky-300 block text-[11px] font-bold">💳 فيزا / بطاقة</span>
+                        <span id="modal-closeout-visa" class="font-black text-sm font-mono text-sky-800 dark:text-sky-200">0 ج.م</span>
+                    </div>
+                    <div class="p-3 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-2xl border border-indigo-200 dark:border-indigo-800">
+                        <span class="text-indigo-700 dark:text-indigo-300 block text-[11px] font-bold">📱 إنستاباي / محفظة</span>
+                        <span id="modal-closeout-wallet" class="font-black text-sm font-mono text-indigo-800 dark:text-indigo-200">0 ج.م</span>
+                    </div>
+                    <div class="p-3 bg-purple-50/70 dark:bg-purple-950/30 rounded-2xl border border-purple-200 dark:border-purple-800">
+                        <span class="text-purple-700 dark:text-purple-300 block text-[11px] font-bold">🏢 تعاقدات آجلة</span>
+                        <span id="modal-closeout-corp" class="font-black text-sm font-mono text-purple-800 dark:text-purple-200">0 ج.م</span>
+                    </div>
                 </div>
-                <div class="p-3 bg-sky-50 dark:bg-sky-950/40 rounded-2xl border border-sky-200 dark:border-sky-800">
-                    <span class="text-sky-700 dark:text-sky-300 block">صافي التحصيل النقدي الفعلي (تسليم عهدة):</span>
-                    <span id="modal-closeout-revenue" class="font-bold text-base text-sky-800 dark:text-sky-200">0 ج.م</span>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    <div class="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-2xl border border-amber-200 dark:border-amber-800">
+                        <span class="text-amber-700 dark:text-amber-300 block text-[11px] font-bold">🏷️ إجمالي الخصومات</span>
+                        <span id="modal-closeout-discounts" class="font-black text-sm font-mono text-amber-800 dark:text-amber-200">0 ج.م</span>
+                    </div>
+                    <div class="p-3 bg-rose-50 dark:bg-rose-950/30 rounded-2xl border border-rose-200 dark:border-rose-800">
+                        <span class="text-rose-700 dark:text-rose-300 block text-[11px] font-bold">↩️ إجمالي المرتجعات</span>
+                        <span id="modal-closeout-refunds" class="font-black text-sm font-mono text-rose-700 dark:text-rose-300">0 ج.م</span>
+                    </div>
+                    <div class="p-3 bg-slate-900 text-white rounded-2xl col-span-2 sm:col-span-1">
+                        <span class="text-sky-300 block text-[11px] font-bold">💰 صافي الكاش المتوقع بالخزنة</span>
+                        <span id="modal-closeout-revenue" class="font-black text-base font-mono text-emerald-400">0 ج.م</span>
+                    </div>
                 </div>
-                <div class="p-3 bg-purple-50 dark:bg-purple-950/40 rounded-2xl border border-purple-200 dark:border-purple-800">
-                    <span class="text-purple-700 dark:text-purple-300 block">مطالبات الشركات المتعاقدة الآجلة:</span>
-                    <span id="modal-closeout-corp" class="font-bold text-base text-purple-800 dark:text-purple-200">0 ج.م</span>
+
+                <!-- جرد الخزنة الفعلي ومطابقة العهدة -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border-2 border-teal-300 dark:border-teal-800 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="font-black text-slate-800 dark:text-white">🧮 الجرد الفعلي للنقدية الموجودة بالدرج (ج.م):</label>
+                        <span id="closeout-drawer-diff-badge" class="px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800">✅ مطابق 100% للخزنة</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input type="number" id="closeout-actual-cash" min="0" oninput="ReceptionistApp.recalcShiftDrawerDiff()" class="w-full px-3 py-2 rounded-xl border border-teal-400 bg-white dark:bg-slate-900 font-mono font-black text-sm text-emerald-700">
+                        <input type="text" id="closeout-handover-notes" placeholder="ملاحظات تسليم الوردية أو سبب أي فرق..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    </div>
                 </div>
             </div>
 
-            <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button type="button" onclick="document.getElementById('shift-closeout-modal').classList.add('hidden')" class="btn-press px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">إلغاء</button>
-                <button type="button" onclick="ReceptionistApp.exportShiftExcel()" class="btn-press px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-500/20 flex items-center gap-1.5 transition">
-                    <span>📗 تصدير تقرير الوردية التفصيلي (Excel)</span>
+                <button type="button" onclick="ReceptionistApp.exportShiftExcel()" class="btn-press px-4 py-2 rounded-xl text-xs font-bold text-slate-800 dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200">📗 Excel</button>
+                <button type="button" onclick="ReceptionistApp.finalizeAndPrintShiftCloseout()" class="btn-press px-5 py-2.5 rounded-xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-500/20 flex items-center gap-1.5 transition">
+                    <span>🔐🖨️ اعتماد إقفال الوردية وطباعة التقرير</span>
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- Modal: Patient Payment Checkout & Instant Receipt Print -->
-    <div id="rec-checkout-modal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 text-slate-800 dark:text-slate-100">
+    <!-- Modal: Patient Payment Checkout & Instant Receipt Print (Cash / Visa / Manager Discount) -->
+    <div id="rec-checkout-modal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto text-slate-800 dark:text-slate-100">
             <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <div class="flex items-center gap-2">
                     <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base font-bold">💰</span>
                     <div>
-                        <h4 class="font-black text-sm">محاسبة المريض وطباعة الإيصال الفوري</h4>
-                        <p class="text-[11px] text-slate-500" id="checkout-patient-subtitle">تأكيد التحصيل وحفظ الحساب وطباعة الإيصال</p>
+                        <h4 class="font-black text-sm">محاسبة المريض وإصدار الفاتورة (كاش / فيزا)</h4>
+                        <p class="text-[11px] text-slate-500" id="checkout-patient-subtitle">تأكيد التحصيل + خصم بصلاحية مدير + طباعة الإيصال</p>
                     </div>
                 </div>
                 <button type="button" onclick="document.getElementById('rec-checkout-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500">✕</button>
@@ -671,10 +741,28 @@
                         <label class="block text-xs font-bold mb-1">طريقة السداد</label>
                         <select id="checkout-pay-method" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
                             <option value="كاش">💵 كاش</option>
+                            <option value="فيزا">💳 فيزا / بطاقة بنكية</option>
                             <option value="فودافون كاش / إنستاباي">📱 فودافون كاش / إنستاباي</option>
-                            <option value="فيزا">💳 فيزا</option>
                             <option value="تعاقد">🏢 تعاقد</option>
                         </select>
+                    </div>
+                </div>
+                <!-- خصم بصلاحية مدير -->
+                <div class="p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800 space-y-2 text-xs">
+                    <div class="font-black text-amber-900 dark:text-amber-300">🏷️ خصم إضافي (بصلاحية مدير ومسجل بسجل التدقيق):</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold mb-0.5">قيمة الخصم (ج.م)</label>
+                            <input type="number" id="checkout-discount-input" value="0" min="0" oninput="ReceptionistApp.onCheckoutDiscountChange()" class="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 bg-white dark:bg-slate-950 font-mono font-black">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold mb-0.5">سبب الخصم</label>
+                            <input type="text" id="checkout-discount-reason" placeholder="مثال: حالة إنسانية" class="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 bg-white dark:bg-slate-950">
+                        </div>
+                        <div id="checkout-manager-pin-wrap">
+                            <label class="block text-[10px] font-bold mb-0.5">كود اعتماد المدير *</label>
+                            <input type="password" id="checkout-manager-pin" placeholder="4738" class="w-full px-2.5 py-1.5 rounded-xl border border-amber-400 bg-white dark:bg-slate-950 font-mono">
+                        </div>
                     </div>
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
@@ -755,7 +843,9 @@
     <!-- Scripts -->
     <script src="../../js/config.js"></script>
     <script src="../../js/utils.js"></script>
+    <script src="../../js/audit_log.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/doctor_commissions.js"></script>
     <script src="../../js/role_command_menu.js"></script>
     <script src="../../js/branch_manager.js"></script>
     <script src="../../js/center_branding.js"></script>

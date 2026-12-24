@@ -35,6 +35,9 @@ const PatientEMR360 = {
         const map = this.getEmrProfilesMap();
         return map[pid] || {
             pid,
+            nationalId: '',
+            phone: '',
+            fullName: '',
             bloodType: 'غير محدد',
             chronicDiseases: '',
             allergies: '',
@@ -50,6 +53,71 @@ const PatientEMR360 = {
         map[pid] = { ...this.getEmrProfile(pid), ...data, pid, updatedAt: new Date().toISOString() };
         this.saveEmrProfilesMap(map);
         return map[pid];
+    },
+
+    /**
+     * فحص منع التكرار الفوري برقم الموبايل أو الرقم القومي (14 رقم)
+     */
+    findDuplicatePatient({ phone = '', nationalId = '' } = {}) {
+        const cleanPhone = String(phone || '').replace(/[^\d]/g, '');
+        const cleanNid = String(nationalId || '').replace(/[^\d]/g, '');
+        if (cleanPhone.length < 7 && cleanNid.length < 6) return null;
+
+        // 1. البحث في ملفات EMR المحفوظة
+        const emrMap = this.getEmrProfilesMap();
+        for (const [pid, rec] of Object.entries(emrMap)) {
+            const pPhone = String(rec.phone || '').replace(/[^\d]/g, '');
+            const pNid = String(rec.nationalId || '').replace(/[^\d]/g, '');
+            if (cleanNid.length >= 6 && pNid && pNid === cleanNid) {
+                return { matchedBy: 'nationalId', patient_id: pid, full_name: rec.fullName || '', phone: rec.phone || '', nationalId: rec.nationalId, emr: rec };
+            }
+            if (cleanPhone.length >= 7 && pPhone && pPhone === cleanPhone) {
+                return { matchedBy: 'phone', patient_id: pid, full_name: rec.fullName || '', phone: rec.phone || '', nationalId: rec.nationalId || '', emr: rec };
+            }
+        }
+
+        // 2. البحث في سجل الحجوزات بالفرع
+        try {
+            const appts = JSON.parse(localStorage.getItem(this._k('alwagih_appointments')) || '[]') || [];
+            for (const a of appts) {
+                const aPhone = String(a.patient_phone || a.patient?.phone || '').replace(/[^\d]/g, '');
+                const aNid = String(a.national_id || '').replace(/[^\d]/g, '');
+                if (cleanNid.length >= 6 && aNid && aNid === cleanNid) {
+                    const pid = a.patient_id || '';
+                    return { matchedBy: 'nationalId', patient_id: pid, full_name: a.patient_name || a.patient?.full_name || '', phone: a.patient_phone || '', nationalId: aNid, emr: pid ? this.getEmrProfile(pid) : {} };
+                }
+                if (cleanPhone.length >= 7 && aPhone && aPhone === cleanPhone) {
+                    const pid = a.patient_id || '';
+                    return { matchedBy: 'phone', patient_id: pid, full_name: a.patient_name || a.patient?.full_name || '', phone: a.patient_phone || '', nationalId: aNid || '', emr: pid ? this.getEmrProfile(pid) : {} };
+                }
+            }
+        } catch (e) {}
+        return null;
+    },
+
+    registerOrUpdateUnifiedPatient({ patientId = '', name = '', phone = '', nationalId = '', age = '', allergies = '', chronicDiseases = '' } = {}) {
+        const existing = this.findDuplicatePatient({ phone, nationalId });
+        const finalPid = patientId
+            || (existing && existing.patient_id)
+            || ((typeof ClinicLists !== 'undefined' && ClinicLists.getOrCreatePatientId) ? ClinicLists.getOrCreatePatientId(name, phone) : ('PID-' + String(Date.now()).slice(-6)));
+        const cur = this.getEmrProfile(finalPid);
+        const updated = this.saveEmrProfile(finalPid, {
+            fullName: name || cur.fullName || '',
+            phone: phone || cur.phone || '',
+            nationalId: nationalId || cur.nationalId || '',
+            age: age || cur.age || '',
+            allergies: allergies !== '' ? allergies : (cur.allergies || ''),
+            chronicDiseases: chronicDiseases !== '' ? chronicDiseases : (cur.chronicDiseases || '')
+        });
+        if (!existing && typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'patient_create',
+                entity: 'patient',
+                entityId: finalPid,
+                summary: `تسجيل ملف مريض موحد جديد: ${name} (${phone}${nationalId ? ' • قومي: ' + nationalId : ''})`
+            });
+        }
+        return { patientId: finalPid, existed: Boolean(existing), profile: updated };
     },
 
     getAllPackages() {

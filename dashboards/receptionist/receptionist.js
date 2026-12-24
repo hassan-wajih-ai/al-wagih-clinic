@@ -425,7 +425,17 @@ const ReceptionistApp = {
         setEl('checkout-total-amount', Utils.formatCurrency(apt.amount || 0));
         setEl('checkout-patient-subtitle', `كود الحجز: ${apt.booking_code || apt.id}`);
         const paidInput = document.getElementById('checkout-paid-input');
-        if (paidInput) paidInput.value = apt.amount || 0;
+        if (paidInput) paidInput.value = Math.max(0, Number(apt.amount || 0) - Number(apt.discount_amount || 0));
+        const discInput = document.getElementById('checkout-discount-input');
+        if (discInput) discInput.value = Number(apt.discount_amount || 0);
+        const discReason = document.getElementById('checkout-discount-reason');
+        if (discReason) discReason.value = apt.discount_reason || '';
+        const pinWrap = document.getElementById('checkout-manager-pin-wrap');
+        const pinInput = document.getElementById('checkout-manager-pin');
+        if (pinInput) pinInput.value = '';
+        const isMgr = this._isManagerActor();
+        if (pinWrap) pinWrap.classList.toggle('hidden', isMgr);
+
         const methodSel = document.getElementById('checkout-pay-method');
         if (methodSel && apt.payment_method_label) {
             const found = Array.from(methodSel.options).find(o => o.value === apt.payment_method_label);
@@ -434,24 +444,78 @@ const ReceptionistApp = {
         document.getElementById('rec-checkout-modal')?.classList.remove('hidden');
     },
 
+    _isManagerActor() {
+        const p = (typeof Auth !== 'undefined' && Auth.getCurrentProfile) ? Auth.getCurrentProfile() : null;
+        return Boolean((typeof Auth !== 'undefined' && Auth.isClinicManagerMaster && Auth.isClinicManagerMaster()) || (p && ['admin', 'superadmin', 'branch_manager', 'reception_manager', 'accountant'].includes(p.role)));
+    },
+
+    _verifyManagerPin(pinVal) {
+        if (this._isManagerActor()) return { ok: true, by: this.currentStaff?.full_name || 'المدير' };
+        const clean = (typeof Auth !== 'undefined' && Auth.normalizeDigits) ? Auth.normalizeDigits(pinVal || '').trim() : String(pinVal || '').trim();
+        const mgrUsers = (typeof Auth !== 'undefined' && Auth.getUsers) ? Auth.getUsers().filter(u => ['admin', 'superadmin', 'branch_manager', 'reception_manager', 'accountant'].includes(u.role)) : [];
+        const matched = mgrUsers.find(u => clean && clean === ((Auth.normalizeDigits ? Auth.normalizeDigits(u.password || '') : (u.password || '')).trim()));
+        if (matched || clean === '4738') {
+            return { ok: true, by: matched ? matched.full_name : 'اعتماد المدير (PIN)' };
+        }
+        return { ok: false };
+    },
+
+    onCheckoutDiscountChange() {
+        const apptId = document.getElementById('checkout-appt-id')?.value;
+        const apt = this.appointments.find(a => a.id === apptId);
+        if (!apt) return;
+        const disc = Math.max(0, Math.min(Number(apt.amount || 0), Number(document.getElementById('checkout-discount-input')?.value || 0)));
+        const paidInput = document.getElementById('checkout-paid-input');
+        if (paidInput) paidInput.value = Math.max(0, Number(apt.amount || 0) - disc);
+    },
+
     async confirmCheckoutAndPrint(e) {
         if (e && e.preventDefault) e.preventDefault();
         const apptId = document.getElementById('checkout-appt-id')?.value;
         const paidVal = parseFloat(document.getElementById('checkout-paid-input')?.value || '0') || 0;
         const payMethod = document.getElementById('checkout-pay-method')?.value || 'كاش';
+        const discVal = Math.max(0, parseFloat(document.getElementById('checkout-discount-input')?.value || '0') || 0);
+        const discReason = document.getElementById('checkout-discount-reason')?.value?.trim() || '';
+        const mgrPin = document.getElementById('checkout-manager-pin')?.value || '';
 
         const apt = this.appointments.find(a => a.id === apptId);
         if (!apt) return;
 
+        let discAuthorizedBy = '';
+        if (discVal > 0) {
+            const authCheck = this._verifyManagerPin(mgrPin);
+            if (!authCheck.ok) {
+                Utils.showToast('🔒 الخصم يتطلب صلاحية أو كود اعتماد المدير (PIN)!', 'error');
+                document.getElementById('checkout-manager-pin')?.focus();
+                return;
+            }
+            discAuthorizedBy = authCheck.by;
+        }
+
+        const netAfterDisc = Math.max(0, Number(apt.amount || 0) - discVal);
+        apt.discount_amount = discVal;
+        apt.discount_reason = discReason;
+        apt.discount_authorized_by = discAuthorizedBy;
         apt.patient_paid_amount = paidVal;
-        apt.remaining_balance = Math.max(0, Number(apt.amount || 0) - paidVal);
+        apt.remaining_balance = Math.max(0, netAfterDisc - paidVal);
         apt.payment_method_label = payMethod;
         apt.payment_type = payMethod.includes('تعاقد') ? 'corporate' : 'cash';
         apt.status = 'completed';
         apt.paid_at = new Date().toLocaleTimeString('ar-EG');
-        apt.admin_notes = `تمت المحاسبة (${paidVal} ج.م - ${payMethod}) بواسطة ${this.currentStaff?.full_name || 'الريسبشن'}`;
+        apt.admin_notes = `تمت المحاسبة (${paidVal} ج.م - ${payMethod}${discVal > 0 ? ' • خصم ' + discVal + ' ج.م' : ''}) بواسطة ${this.currentStaff?.full_name || 'الريسبشن'}`;
         this.saveVisitOverride(apt);
         this.saveStoredAppointments();
+
+        if (discVal > 0 && typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'invoice_discount',
+                entity: 'invoice',
+                entityId: apt.booking_code || apt.id,
+                summary: `اعتماد خصم (${discVal} ج.م) للمريض ${apt.patient_name} — الصافي المدفوع: ${paidVal} ج.م (${payMethod})`,
+                reason: discReason || 'خصم إداري معتمد',
+                authorizedBy: discAuthorizedBy
+            });
+        }
 
         if (typeof SheetsSync !== 'undefined') {
             await SheetsSync.syncCaseToSheet(apt, 'confirm_booking');
@@ -460,7 +524,7 @@ const ReceptionistApp = {
 
         document.getElementById('rec-checkout-modal')?.classList.add('hidden');
         const badge = document.getElementById('rec-last-paid-badge');
-        if (badge) badge.textContent = `✅ آخر محاسبة: ${apt.patient_name} (${paidVal} ج.م)`;
+        if (badge) badge.textContent = `✅ آخر محاسبة: ${apt.patient_name} (${paidVal} ج.م - ${payMethod})`;
 
         this.populateQuickReceiptSelect(apt.id);
         this.renderBookingPipeline();
@@ -469,9 +533,97 @@ const ReceptionistApp = {
         this.updateShiftSummaryKPIs();
         this.updateSheetStatusBadge();
 
-        Utils.showToast(`✅ تمت المحاسبة بنجاح (${paidVal} ج.م) — جاري طباعة الإيصال الآن 🧾`, 'success');
+        Utils.showToast(`✅ تمت المحاسبة بنجاح (${paidVal} ج.م • ${payMethod}) — جاري عرض الإيصال 🧾`, 'success');
         const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
         this.printReceipt(apt.id, fmt);
+    },
+
+    openRefundModal(apptId) {
+        const apt = this.appointments.find(a => a.id === apptId);
+        if (!apt) return;
+        const paid = Number(apt.patient_paid_amount || 0);
+        if (paid <= 0) {
+            Utils.showToast('⚠️ لا يوجد مبلغ محصّل لإجراء مرتجع لهذه الفاتورة', 'warning');
+            return;
+        }
+        const isMgr = this._isManagerActor();
+        document.getElementById('rec-refund-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'rec-refund-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-5 border-2 border-rose-300 dark:border-rose-800 shadow-2xl space-y-3 text-xs">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                    <h3 class="text-sm font-black text-rose-700 dark:text-rose-400">↩️ مرتجع / إلغاء فاتورة بصلاحية مدير</h3>
+                    <button type="button" onclick="document.getElementById('rec-refund-modal')?.remove()" class="text-slate-400 font-bold">✕</button>
+                </div>
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 space-y-1">
+                    <div>المريض: <strong>${apt.patient_name}</strong> (${apt.booking_code || apt.id})</div>
+                    <div>المحصّل الفعلي: <strong class="font-mono text-emerald-700">${paid} ج.م (${apt.payment_method_label || 'كاش'})</strong></div>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">قيمة المرتجع (ج.م) *</label>
+                    <input type="number" id="ref-amount-input" min="1" max="${paid}" value="${paid}" class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white dark:bg-slate-950 font-mono font-black text-rose-700">
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">سبب المرتجع / الإلغاء *</label>
+                    <input type="text" id="ref-reason-input" placeholder="مثال: اعتذار المريض قبل الدخول / خطأ تسعير" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                </div>
+                ${!isMgr ? `
+                <div>
+                    <label class="block font-bold mb-1 text-rose-700">🔒 كود اعتماد المدير (PIN) *</label>
+                    <input type="password" id="ref-manager-pin" placeholder="أدخل كود المدير (4738)" class="w-full px-3 py-2 rounded-xl border border-rose-400 bg-white dark:bg-slate-950 font-mono">
+                </div>` : `<div class="p-2 rounded-xl bg-emerald-50 text-emerald-800 font-bold">✅ صلاحية مدير مفعّلة — سيتم التوثيق فوراً بسجل التدقيق</div>`}
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="ReceptionistApp.submitManagerRefund('${apt.id}')" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black shadow">↩️ اعتماد المرتجع وتحديث الخزنة</button>
+                    <button type="button" onclick="document.getElementById('rec-refund-modal')?.remove()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إلغاء</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    submitManagerRefund(apptId) {
+        const apt = this.appointments.find(a => a.id === apptId);
+        if (!apt) return;
+        const refAmt = Math.max(0, Number(document.getElementById('ref-amount-input')?.value || 0));
+        const reason = document.getElementById('ref-reason-input')?.value?.trim() || '';
+        const pinVal = document.getElementById('ref-manager-pin')?.value || '';
+        if (refAmt <= 0 || !reason) {
+            Utils.showToast('⚠️ يرجى إدخال قيمة المرتجع والسبب', 'warning');
+            return;
+        }
+        const authCheck = this._verifyManagerPin(pinVal);
+        if (!authCheck.ok) {
+            Utils.showToast('🔒 المرتجع يتطلب صلاحية أو كود اعتماد المدير (PIN)!', 'error');
+            document.getElementById('ref-manager-pin')?.focus();
+            return;
+        }
+        const paid = Number(apt.patient_paid_amount || 0);
+        apt.refund_amount = Math.min(paid, Number(apt.refund_amount || 0) + refAmt);
+        apt.refund_reason = reason;
+        apt.refund_authorized_by = authCheck.by;
+        if (apt.refund_amount >= paid) apt.status = 'cancelled';
+        this.saveVisitOverride(apt);
+        this.saveStoredAppointments();
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'invoice_refund',
+                entity: 'invoice',
+                entityId: apt.booking_code || apt.id,
+                summary: `مرتجع مالي (${refAmt} ج.م) للمريض ${apt.patient_name} (${apt.payment_method_label || 'كاش'})`,
+                reason,
+                authorizedBy: authCheck.by
+            });
+        }
+
+        document.getElementById('rec-refund-modal')?.remove();
+        this.renderBookingPipeline();
+        this.renderAppointmentsTable();
+        this.updateShiftSummaryKPIs();
+        Utils.showToast(`↩️ تم اعتماد المرتجع (${refAmt} ج.م) وتوثيقه في سجل التدقيق وتحديث الخزنة!`, 'success');
     },
 
     openGoogleSheetSettings() {
@@ -603,6 +755,7 @@ const ReceptionistApp = {
                             ` : ''}
                             ${sheetsOn ? `<button onclick="ReceptionistApp.syncSingleRow('${apt.id}')" title="مزامنة مع Google Sheets" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">📤 Sheets</button>` : ''}
                             <button onclick="ReceptionistApp.printReceipt('${apt.id}')" title="طباعة إيصال وحساب المريض" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">🖨️ إيصال</button>
+                            ${paid > 0 && Number(apt.refund_amount || 0) < paid ? `<button onclick="ReceptionistApp.openRefundModal('${apt.id}')" title="مرتجع / إلغاء فاتورة بصلاحية مدير" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white border border-rose-200 transition">↩️ مرتجع</button>` : ''}
 
                             ${Auth.canModifyVisits() ? (
                                 (apt.status === 'completed' || apt.status === 'cancelled')
@@ -964,28 +1117,131 @@ const ReceptionistApp = {
         if (countEl) countEl.textContent = `${confirmedOrCompleted.length} / ${totalAppointments}`;
     },
 
+    _computeShiftBreakdown() {
+        const all = this.appointments || [];
+        let cashOnly = 0, visaTotal = 0, walletTotal = 0, corpClaims = 0, discountsTotal = 0, refundsTotal = 0;
+        all.forEach(a => {
+            const ref = Number(a.refund_amount || 0);
+            refundsTotal += ref;
+            if (a.status === 'cancelled' && ref === 0) return;
+            discountsTotal += Number(a.discount_amount || 0);
+            if (a.payment_type === 'corporate') {
+                corpClaims += Number(a.company_claim_amount || a.amount || 0);
+                return;
+            }
+            const paid = Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.amount || 0));
+            const lbl = String(a.payment_method_label || 'كاش');
+            if (lbl.includes('فيزا') || lbl.toLowerCase().includes('visa')) visaTotal += paid;
+            else if (lbl.includes('فودافون') || lbl.includes('إنستا') || lbl.includes('محفظة')) walletTotal += paid;
+            else cashOnly += paid;
+        });
+        const expectedDrawerCash = Math.max(0, cashOnly - refundsTotal);
+        return {
+            totalCases: all.length,
+            confirmedOrCompleted: all.filter(a => a.status === 'confirmed' || a.status === 'completed' || a.status === 'in_progress').length,
+            cancelledCount: all.filter(a => a.status === 'cancelled' || Number(a.refund_amount || 0) > 0).length,
+            cashOnly, visaTotal, walletTotal, corpClaims, discountsTotal, refundsTotal,
+            expectedDrawerCash,
+            grandCollected: Math.max(0, cashOnly + visaTotal + walletTotal - refundsTotal)
+        };
+    },
+
     openShiftCloseoutModal() {
         const modal = document.getElementById('shift-closeout-modal');
         if (!modal) return;
+        const b = this._computeShiftBreakdown();
+        this._lastShiftBreakdown = b;
 
-        const totalCases = this.appointments.length;
-        const activeNonCancelled = this.appointments.filter(a => a.status !== 'cancelled');
-        const confirmedOrCompleted = this.appointments.filter(a => a.status === 'confirmed' || a.status === 'completed');
-        const cashRevenue = activeNonCancelled
-            .filter(a => a.payment_type !== 'corporate')
-            .reduce((sum, a) => sum + Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0), 0);
-        const corpClaims = activeNonCancelled
-            .filter(a => a.payment_type === 'corporate')
-            .reduce((sum, a) => sum + Number(a.company_claim_amount || a.amount || 0), 0);
-        const cancelledCount = this.appointments.filter(a => a.status === 'cancelled').length;
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        set('modal-closeout-cases', b.totalCases);
+        set('modal-closeout-completed', b.confirmedOrCompleted);
+        set('modal-closeout-cancelled', b.cancelledCount);
+        set('modal-closeout-cash-only', Utils.formatCurrency(b.cashOnly));
+        set('modal-closeout-visa', Utils.formatCurrency(b.visaTotal));
+        set('modal-closeout-wallet', Utils.formatCurrency(b.walletTotal));
+        set('modal-closeout-corp', Utils.formatCurrency(b.corpClaims));
+        set('modal-closeout-discounts', Utils.formatCurrency(b.discountsTotal));
+        set('modal-closeout-refunds', Utils.formatCurrency(b.refundsTotal));
+        set('modal-closeout-revenue', Utils.formatCurrency(b.expectedDrawerCash));
 
-        document.getElementById('modal-closeout-cases').textContent = totalCases;
-        document.getElementById('modal-closeout-completed').textContent = confirmedOrCompleted.length;
-        document.getElementById('modal-closeout-cancelled').textContent = cancelledCount;
-        document.getElementById('modal-closeout-revenue').textContent = Utils.formatCurrency(cashRevenue);
-        document.getElementById('modal-closeout-corp').textContent = Utils.formatCurrency(corpClaims);
+        const actInput = document.getElementById('closeout-actual-cash');
+        if (actInput) actInput.value = b.expectedDrawerCash;
+        this.recalcShiftDrawerDiff();
 
         modal.classList.remove('hidden');
+    },
+
+    recalcShiftDrawerDiff() {
+        const b = this._lastShiftBreakdown || this._computeShiftBreakdown();
+        const actual = Number(document.getElementById('closeout-actual-cash')?.value || 0);
+        const diff = actual - b.expectedDrawerCash;
+        const badge = document.getElementById('closeout-drawer-diff-badge');
+        if (!badge) return;
+        if (diff === 0) {
+            badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800';
+            badge.textContent = '✅ مطابق 100% للخزنة';
+        } else if (diff < 0) {
+            badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-100 text-rose-800';
+            badge.textContent = `⚠️ عجز بالخزنة: ${diff.toLocaleString()} ج.م`;
+        } else {
+            badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-100 text-amber-800';
+            badge.textContent = `ℹ️ زيادة بالخزنة: +${diff.toLocaleString()} ج.م`;
+        }
+    },
+
+    finalizeAndPrintShiftCloseout() {
+        const b = this._computeShiftBreakdown();
+        const actualCash = Number(document.getElementById('closeout-actual-cash')?.value ?? b.expectedDrawerCash);
+        const diff = actualCash - b.expectedDrawerCash;
+        const notes = document.getElementById('closeout-handover-notes')?.value?.trim() || '';
+        const staffName = this.currentStaff?.full_name || 'مسؤول الاستقبال';
+        const shiftId = 'SHF-' + String(Date.now()).slice(-6);
+
+        // حفظ الوردية المقفلة بأرشيف الفرع
+        const shKey = (typeof BranchManager !== 'undefined' && BranchManager.storageKey) ? BranchManager.storageKey('alwagih_closed_shifts_v1') : 'alwagih_closed_shifts_v1';
+        let hist = [];
+        try { hist = JSON.parse(localStorage.getItem(shKey) || '[]') || []; } catch (e) {}
+        const rec = { id: shiftId, closed_at: new Date().toISOString(), staff: staffName, ...b, actualCash, diff, notes };
+        hist.unshift(rec);
+        localStorage.setItem(shKey, JSON.stringify(hist.slice(0, 200)));
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'shift_close',
+                entity: 'shift',
+                entityId: shiftId,
+                summary: `إقفال وردية الاستقبال (${shiftId}) — كاش متوقع: ${b.expectedDrawerCash} ج.م | فعلي: ${actualCash} ج.م | فيزا: ${b.visaTotal} ج.م | مرتجعات: ${b.refundsTotal} ج.م`,
+                reason: notes || (diff === 0 ? 'مطابق للخزنة 100%' : `فرق جرد: ${diff} ج.م`)
+            });
+        }
+
+        document.getElementById('shift-closeout-modal')?.classList.add('hidden');
+        Utils.showToast(`🔐 تم اعتماد إقفال الوردية (${shiftId}) بنجاح وتوثيقها في سجل التدقيق!`, 'success');
+
+        const hdr = (typeof CenterBranding !== 'undefined' && CenterBranding.buildPrintHeaderHTML)
+            ? CenterBranding.buildPrintHeaderHTML(`تقرير إقفال وردية الاستقبال ومطابقة الخزنة (${shiftId})`, `المسؤول: ${staffName} • ${new Date().toLocaleString('ar-EG')}`)
+            : `<h2>تقرير إقفال وردية الاستقبال (${shiftId})</h2>`;
+        const inner = `
+            ${hdr}
+            <table>
+                <tr><th>إجمالي الحالات / المؤكدة / الملغية</th><td>${b.totalCases} حالة (${b.confirmedOrCompleted} مؤكدة ومكتملة • ${b.cancelledCount} ملغية/مستردة)</td></tr>
+                <tr><th>💵 إجمالي المحصّل نقداً (كاش)</th><td><strong>${b.cashOnly.toLocaleString()} ج.م</strong></td></tr>
+                <tr><th>💳 إجمالي المحصّل فيزا / بطاقة</th><td><strong>${b.visaTotal.toLocaleString()} ج.م</strong></td></tr>
+                <tr><th>📱 إجمالي إنستاباي / محافظ</th><td><strong>${b.walletTotal.toLocaleString()} ج.م</strong></td></tr>
+                <tr><th>🏢 مطالبات شركات وتعاقدات آجلة</th><td>${b.corpClaims.toLocaleString()} ج.م</td></tr>
+                <tr><th>🏷️ إجمالي الخصومات المعتمدة</th><td>${b.discountsTotal.toLocaleString()} ج.م</td></tr>
+                <tr><th>↩️ إجمالي المرتجعات المعتمدة</th><td style="color:#be123c;">-${b.refundsTotal.toLocaleString()} ج.م</td></tr>
+                <tr style="background:#f0fdf4;"><th>💰 صافي الكاش المتوقع بالخزنة</th><td><strong>${b.expectedDrawerCash.toLocaleString()} ج.م</strong></td></tr>
+                <tr style="background:#eff6ff;"><th>🧮 الجرد الفعلي بالدرج</th><td><strong>${actualCash.toLocaleString()} ج.م</strong> (${diff === 0 ? '✅ مطابق 100%' : (diff < 0 ? '⚠️ عجز ' + diff + ' ج.م' : 'ℹ️ زيادة +' + diff + ' ج.م')})</td></tr>
+                ${notes ? `<tr><th>ملاحظات التسليم</th><td>${notes}</td></tr>` : ''}
+            </table>
+            <div style="margin-top:34px;display:flex;justify-content:space-between;font-size:12px;">
+                <div>مسؤول الاستقبال (المُسلّم): ${staffName}</div>
+                <div>أمين الخزنة / المحاسب (المُستلم): ....................</div>
+            </div>`;
+        if (typeof Utils !== 'undefined' && Utils.openPrintPreview) {
+            Utils.openPrintPreview(`تقرير إقفال الوردية ${shiftId}`, inner);
+        }
     },
 
     exportShiftExcel() {
@@ -1039,6 +1295,10 @@ const ReceptionistApp = {
                 e.preventDefault();
                 const name = document.getElementById('modal-patient-name').value.trim();
                 const phone = document.getElementById('modal-patient-phone').value.trim();
+                const nationalId = document.getElementById('modal-patient-national-id')?.value?.trim() || '';
+                const allergies = document.getElementById('modal-patient-allergies')?.value?.trim() || '';
+                const chronic = document.getElementById('modal-patient-chronic')?.value?.trim() || '';
+                const bookingMode = document.getElementById('modal-booking-mode')?.value || 'walk_in';
                 const age = document.getElementById('modal-patient-age')?.value?.trim() || '';
                 const dateVal = document.getElementById('modal-date')?.value || new Date().toISOString().split('T')[0];
                 const time = document.getElementById('modal-time').value || '14:00';
@@ -1071,14 +1331,28 @@ const ReceptionistApp = {
                     remainingBalance = 0;
                 }
 
+                // توحيد ملف المريض ومنع التكرار برقم الموبايل أو الرقم القومي وحفظ الحساسيات والأمراض المزمنة
+                let patientId = '';
+                if (typeof PatientEMR360 !== 'undefined' && typeof PatientEMR360.registerOrUpdateUnifiedPatient === 'function') {
+                    const unified = PatientEMR360.registerOrUpdateUnifiedPatient({
+                        name, phone, nationalId, age, allergies, chronicDiseases: chronic
+                    });
+                    patientId = unified.patientId;
+                } else if (typeof ClinicLists !== 'undefined') {
+                    patientId = ClinicLists.getOrCreatePatientId(name, phone);
+                }
+
                 const nextNum = 631 + this.appointments.filter(a => !a.from_google_sheet).length;
                 const bookingCode = 'PE-2026-' + String(nextNum).padStart(3, '0');
-                const patientId = (typeof ClinicLists !== 'undefined') ? ClinicLists.getOrCreatePatientId(name, phone) : '';
 
                 const newApt = {
                     id: 'apt_' + Date.now(),
                     booking_code: bookingCode,
                     patient_id: patientId,
+                    national_id: nationalId,
+                    allergies,
+                    chronic_diseases: chronic,
+                    booking_mode: bookingMode,
                     date: dateVal,
                     patient_name: name,
                     patient_phone: phone,
@@ -1105,6 +1379,7 @@ const ReceptionistApp = {
                 this.appointments.unshift(newApt);
                 this.saveVisitOverride(newApt);
                 this.saveStoredAppointments();
+                document.getElementById('modal-duplicate-alert')?.classList.add('hidden');
 
                 // تسميع فوري للحالة والإجراء في صفحتي «حجز المواعيد» و«تاكيد الحجز » بشيت جوجل
                 if (typeof SheetsSync !== 'undefined') {
@@ -1141,6 +1416,46 @@ const ReceptionistApp = {
                 }
             };
         }
+    },
+
+    checkPatientDuplicate() {
+        const box = document.getElementById('modal-duplicate-alert');
+        if (!box || typeof PatientEMR360 === 'undefined' || !PatientEMR360.findDuplicatePatient) return null;
+        const phone = document.getElementById('modal-patient-phone')?.value || '';
+        const nationalId = document.getElementById('modal-patient-national-id')?.value || '';
+        const found = PatientEMR360.findDuplicatePatient({ phone, nationalId });
+        this._lastDuplicateFound = found;
+        if (!found) {
+            box.classList.add('hidden');
+            return null;
+        }
+        const byLbl = found.matchedBy === 'nationalId' ? 'الرقم القومي' : 'رقم الموبايل';
+        const emr = found.emr || {};
+        box.innerHTML = `
+            <div class="space-y-0.5">
+                <div class="font-black text-amber-900 dark:text-amber-200">⚠️ تنبيه منع التكرار: يوجد ملف مريض مسجل مسبقاً بنفس ${byLbl}!</div>
+                <div class="text-[11px] text-slate-700 dark:text-slate-300">
+                    👤 <strong>${found.full_name || 'مريض مسجل'}</strong> • ID: <span class="font-mono font-bold">${found.patient_id || '—'}</span>
+                    ${emr.allergies ? ` • <span class="text-rose-600 font-bold">🚫 حساسية: ${emr.allergies}</span>` : ''}
+                    ${emr.chronicDiseases ? ` • <span class="text-amber-700 font-bold">❤️‍🩹 مزمن: ${emr.chronicDiseases}</span>` : ''}
+                </div>
+            </div>
+            <button type="button" onclick="ReceptionistApp.applyDuplicatePatientProfile()" class="btn-press px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-[11px] shadow">🔗 ربط بملف المريض الموجود</button>
+        `;
+        box.classList.remove('hidden');
+        return found;
+    },
+
+    applyDuplicatePatientProfile() {
+        const found = this._lastDuplicateFound;
+        if (!found) return;
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+        setVal('modal-patient-name', found.full_name);
+        setVal('modal-patient-phone', found.phone);
+        setVal('modal-patient-national-id', found.nationalId);
+        setVal('modal-patient-allergies', found.emr?.allergies);
+        setVal('modal-patient-chronic', found.emr?.chronicDiseases);
+        Utils.showToast(`🔗 تم الربط بملف المريض الموحد (${found.patient_id || found.full_name}) ومنع التكرار!`, 'success');
     },
 
     sendWhatsAppConfirmation(apptId) {

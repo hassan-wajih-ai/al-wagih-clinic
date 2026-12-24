@@ -93,6 +93,8 @@ const RoleCommandMenu = {
                         { icon: '🧾', label: 'فواتير ومطالبات التحصيل', desc: 'استوديو فواتير الكاش ومطالبات الشركات A4', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCollectionInvoiceModal({ mode: 'cash_patient' }) },
                         { icon: '📊', label: 'تقرير يومي / شهري مخصص', desc: 'تقرير شامل بالمصروفات والحالات والجلسات', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCustomReportModal('monthly') },
                         { icon: '📅', label: 'تفصيل أشهر السنة (12 شهر)', desc: 'فصل ومقارنة الإيرادات والمصروفات لكل شهر', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openAnnualMonthsBreakdownModal() },
+                        { icon: '🩺', label: 'نسب ومستحقات الأطباء (% أو ثابت)', desc: 'احتساب فوري لنسبة أو مبلغ ثابت لكل طبيب من الكاش', action: () => typeof DoctorCommissions !== 'undefined' && DoctorCommissions.openModal() },
+                        { icon: '🛡️', label: 'سجل التدقيق والرقابة (Audit Log)', desc: 'توثيق كل تعديل وحذف وخصم ومرتجع وإقفال وردية', action: () => typeof AuditLog !== 'undefined' && AuditLog.openModal() },
                         { icon: '🖨️', label: 'طباعة التقرير الشامل والأسعار', desc: 'طباعة كشف الحجوزات والأسعار الرسمي', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.printMasterAdminReport() }
                     ]
                 });
@@ -153,6 +155,8 @@ const RoleCommandMenu = {
                     { icon: '🤝', label: 'إدارة التعاقدات والخصم', desc: 'إضافة وتعديل عقود الشركات ونسب التحمل', action: () => typeof CatalogManager !== 'undefined' && CatalogManager.openMasterCatalogModal('contracts') },
                     { icon: '💰', label: 'الأسعار والإجراءات والفحوصات', desc: 'تحديث لوائح الأسعار والجرد الموحد', action: () => typeof CatalogManager !== 'undefined' && CatalogManager.openMasterCatalogModal('sheet_procs') },
                     { icon: '👥', label: 'رواتب HR وعمولات الأطباء', desc: 'مراجعة مسير الرواتب ونسب الاستشاريين', action: () => typeof HRPayroll !== 'undefined' && HRPayroll.openHRModal('payroll') },
+                    { icon: '🩺', label: 'نسب ومستحقات الأطباء (% أو ثابت)', desc: 'احتساب نسبة % أو مبلغ ثابت لكل طبيب من الكاش', action: () => typeof DoctorCommissions !== 'undefined' && DoctorCommissions.openModal() },
+                    { icon: '🛡️', label: 'سجل التدقيق والرقابة (Audit Log)', desc: 'مراجعة الخصومات والمرتجعات وإلغاء الفواتير والورديات', action: () => typeof AuditLog !== 'undefined' && AuditLog.openModal() },
                     { icon: '📦', label: 'المخازن والمشتريات', desc: 'مراجعة أرصدة وتكاليف المخازن الأربعة', action: () => typeof WarehouseEngine !== 'undefined' && WarehouseEngine.openWarehouseModal('stock') },
                     { icon: '🏢', label: 'إدارة الفروع المعزولة', desc: 'إضافة وتفعيل الفروع وحساباتها المستقلة', action: () => typeof BranchManager !== 'undefined' && BranchManager.openBranchesModal() },
                     { icon: '📋', label: 'شاشة الزيارات (تعديل/مسح/فتح)', desc: 'صلاحية مراجعة وتعديل وفتح الزيارات المغلقة', action: () => this._go('dashboards/receptionist/index.html') },
@@ -378,6 +382,7 @@ const RoleCommandMenu = {
                     { icon: '➕', label: 'إضافة عيادة / مركز طبي جديد', desc: 'تسجيل عيادة جديدة على المنصة', action: () => document.getElementById('add-clinic-modal')?.classList.remove('hidden') },
                     { icon: '📗', label: 'تصدير سجل العيادات (Excel)', desc: 'تحميل كافة بيانات المنصة والفروع', action: () => typeof SuperAdminApp !== 'undefined' && SuperAdminApp.exportAllClinicsExcel() },
                     { icon: '🏥', label: 'فتح لوحة مدير العيادة الشاملة', desc: 'إدارة التشغيل الكامل للعيادة', action: () => this._go('dashboards/admin/index.html') },
+                    { icon: '🛡️', label: 'سجل التدقيق المركزي (Audit Log)', desc: 'مراجعة كافة العمليات الحساسة عبر الفروع', action: () => typeof AuditLog !== 'undefined' && AuditLog.openModal() },
                     { icon: '💼', label: 'فتح بوابة المحاسب المالي', desc: 'الرقابة المالية والتعاقدات', action: () => this._go('dashboards/accountant/index.html') }
                 ]
             });

@@ -23,7 +23,8 @@ const Auth = {
 
     ROLE_ROUTES: {
         admin: 'dashboards/admin/index.html',
-        superadmin: 'dashboards/admin/index.html',
+        superadmin: 'dashboards/superadmin/index.html',
+        branch_manager: 'dashboards/admin/index.html',
         trial: 'dashboards/admin/index.html',
         reception_manager: 'dashboards/receptionist/index.html',
         receptionist: 'dashboards/receptionist/index.html',
@@ -50,6 +51,15 @@ const Auth = {
                 'اعتماد التعاقدات الجديدة وتحديث قوائم أسعار الكشوفات والفحوصات',
                 'مراجعة نسب إشغال العيادات وتقارير الكول سنتر ومعدلات الحضور',
                 'التحقق من النسخ الاحتياطي المشفّر وسلامة قاعدة البيانات السحابية'
+            ]
+        },
+        branch_manager: {
+            deptKey: 'admin', deptName: 'إدارة الفرع المعزول', subUserRole: 'receptionist', sampleJob: 'موظف استقبال بالفرع', canCreateDeptUsers: true,
+            tasks: [
+                'متابعة الإيرادات اليومية وإقفال ورديات الاستقبال ومطابقة الخزنة بالفرع',
+                'اعتماد الخصومات والمرتجعات وإلغاء الفواتير ومراجعة سجل التدقيق Audit Log',
+                'مراجعة مستحقات ونسب أطباء الفرع اليومية والشهرية',
+                'إنشاء حسابات لموظفي الفرع بصلاحيات معزولة'
             ]
         },
         reception_manager: {
@@ -303,6 +313,36 @@ const Auth = {
                 canWriteMedicalReport: true
             },
             permissionsSummary: 'كافة الصلاحيات • تعديل ومسح وفتح الزيارات • منح الصلاحيات • تفعيل التجريبي • المرور لأي يوزر بدون باسورد'
+        },
+        {
+            id: 'usr_branch_manager',
+            username: 'branch_manager',
+            email: 'branch@alwagih.com',
+            aliases: ['branch', 'branch_manager', 'مدير فرع', 'مدير الفرع'],
+            password: '4738',
+            requirePassword: true,
+            full_name: 'مدير الفرع',
+            role: 'branch_manager',
+            role_label: 'مدير فرع (RBAC)',
+            active: true,
+            permissionsGranted: true,
+            isSystemCore: true,
+            assignedBranchId: 'br_main',
+            clinics: { name: 'مجمع الوجيه الطبي التخصصي' },
+            branches: { name: 'الفرع الرئيسي' },
+            permissions: {
+                fullAccess: false,
+                canViewPrices: true,
+                canPrintReceipts: true,
+                canEditRecords: true,
+                canDeleteRecords: true,
+                canReopenVisits: true,
+                canApproveDiscounts: true,
+                canApproveRefunds: true,
+                canCreatePendingUsers: true,
+                canViewAuditLog: true
+            },
+            permissionsSummary: 'إدارة الفرع المعزول • اعتماد الخصومات والمرتجعات • إقفال الورديات • نسب الأطباء • سجل التدقيق Audit Log'
         },
         {
             id: 'usr_reception_manager',
@@ -934,7 +974,7 @@ const Auth = {
         return Boolean((dInfo && dInfo.canCreateDeptUsers) || (prof.permissions && prof.permissions.canCreatePendingUsers));
     },
 
-    createPendingStaffUser({ fullName, identifier, jobTitle, password, departmentName, suggestedRole }) {
+    createPendingStaffUser({ fullName, identifier, jobTitle, password, departmentName, suggestedRole, assignedBranchId }) {
         const creator = this.getCurrentProfile();
         if (!creator || !this.canCreateDepartmentStaff()) {
             if (typeof Utils !== 'undefined') Utils.showToast('⛔ إنشاء الحسابات متاح فقط لمديري ومسؤولي الأقسام', 'error');
@@ -943,6 +983,8 @@ const Auth = {
         const dInfo = this.ROLE_DEPARTMENTS[creator.role] || this.ROLE_DEPARTMENTS.reception_manager;
         const deptLabel = String(departmentName || dInfo.deptName || 'قسم التشغيل').trim();
         const sugRole = String(suggestedRole || dInfo.subUserRole || 'receptionist').trim();
+        const branchId = assignedBranchId || (typeof BranchManager !== 'undefined' && BranchManager.getActiveBranchId ? BranchManager.getActiveBranchId() : 'br_main');
+        const branchObj = (typeof BranchManager !== 'undefined' && BranchManager.getBranches) ? BranchManager.getBranches().find(b => b.id === branchId) : null;
 
         const cleanName = String(fullName || '').trim();
         let cleanLogin = String(identifier || '').toLowerCase().trim();
@@ -973,6 +1015,8 @@ const Auth = {
             active: true,
             isSystemCore: false,
             permissionsGranted: false,
+            assignedBranchId: branchId,
+            assignedBranchName: branchObj ? branchObj.name : 'الفرع الرئيسي',
             createdBy: creator.full_name || creator.role_label,
             createdByRole: creator.role,
             createdAt: new Date().toISOString(),
@@ -997,6 +1041,14 @@ const Auth = {
         const users = this.getUsers();
         users.push(newUser);
         this.saveUsers(users);
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'user_rbac',
+                entity: 'user',
+                entityId: newUser.username,
+                summary: `إنشاء حساب موظف جديد: ${newUser.full_name} (${newUser.username}) مقيد بفرع ${newUser.assignedBranchName}`
+            });
+        }
         return { user: newUser };
     },
 
@@ -1099,6 +1151,18 @@ const Auth = {
 
         localStorage.setItem('alwagih_profile', JSON.stringify(safeProfile));
         localStorage.setItem('alwagih_auth_session', 'active');
+        // عزل المستخدم على الفرع المخصص له تلقائياً عند تسجيل الدخول
+        if (safeProfile.assignedBranchId && typeof BranchManager !== 'undefined') {
+            localStorage.setItem(BranchManager.ACTIVE_BRANCH_KEY, safeProfile.assignedBranchId);
+        }
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'user_rbac',
+                entity: 'session',
+                entityId: safeProfile.username || safeProfile.id,
+                summary: `تسجيل دخول: ${safeProfile.full_name} (${safeProfile.role_label})`
+            });
+        }
 
         if (typeof Utils !== 'undefined') {
             Utils.showToast(`👑 مرور مباشر كمدير عيادة إلى حساب: ${safeProfile.full_name} (بدون باسورد)`, 'success');
@@ -1212,6 +1276,18 @@ const Auth = {
 
         localStorage.setItem('alwagih_profile', JSON.stringify(safeProfile));
         localStorage.setItem('alwagih_auth_session', 'active');
+        // عزل المستخدم على الفرع المخصص له تلقائياً عند تسجيل الدخول
+        if (safeProfile.assignedBranchId && typeof BranchManager !== 'undefined') {
+            localStorage.setItem(BranchManager.ACTIVE_BRANCH_KEY, safeProfile.assignedBranchId);
+        }
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'user_rbac',
+                entity: 'session',
+                entityId: safeProfile.username || safeProfile.id,
+                summary: `تسجيل دخول: ${safeProfile.full_name} (${safeProfile.role_label})`
+            });
+        }
 
         if (typeof Utils !== 'undefined') {
             Utils.showToast(`✅ أهلاً بك يا ${safeProfile.full_name} — جاري فتح لوحة ${safeProfile.role_label}...`, 'success');
@@ -1405,8 +1481,8 @@ const Auth = {
             return { user: { id: profile.id, email: profile.email }, profile };
         }
 
-        // مدير العيادة له حق الوصول الشامل لكل الشاشات
-        if (profile.role === 'admin' || profile.role === 'superadmin') {
+        // مدير العيادة ومدير الفرع لهما حق الوصول الشامل لشاشات فرعهما
+        if (profile.role === 'admin' || profile.role === 'superadmin' || profile.role === 'branch_manager') {
             this.injectGovernanceBar();
             return { user: { id: profile.id, email: profile.email }, profile };
         }
