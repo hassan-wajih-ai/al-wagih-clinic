@@ -1188,8 +1188,10 @@ const Auth = {
     },
 
     getRelativePath(targetPath) {
-        const isSubDir = window.location.pathname.includes('/dashboards/');
-        return isSubDir ? `../../${targetPath}` : `./${targetPath}`;
+        const p = (window.location.pathname || '').replace(/\\/g, '/');
+        if (/\/dashboards\/[^/]+\//i.test(p)) return `../../${targetPath}`;
+        if (/\/dashboards\/[^/]+$/i.test(p)) return `../${targetPath}`;
+        return `./${targetPath}`;
     },
 
     // =========================================================================

@@ -11,7 +11,7 @@ const RoleCommandMenu = {
 
     _getCurrentDashboardKey() {
         const p = (window.location.pathname || '').replace(/\\/g, '/').toLowerCase();
-        const m = p.match(/\/dashboards\/([^/]+)\//);
+        const m = p.match(/\/dashboards\/([^/]+)(?:\/|$)/);
         return m ? m[1] : 'home';
     },
 
@@ -19,7 +19,10 @@ const RoleCommandMenu = {
         if (typeof Auth !== 'undefined' && typeof Auth.getRelativePath === 'function') {
             return Auth.getRelativePath(path);
         }
-        return window.location.pathname.includes('/dashboards/') ? `../../${path}` : `./${path}`;
+        const p = (window.location.pathname || '').replace(/\\/g, '/');
+        if (/\/dashboards\/[^/]+\//i.test(p)) return `../../${path}`;
+        if (/\/dashboards\/[^/]+$/i.test(p)) return `../${path}`;
+        return `./${path}`;
     },
 
     _go(path, newTab = false) {

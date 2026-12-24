@@ -171,7 +171,9 @@ const PatientRegistry = {
         // من أي شاشة أخرى: حفظ المريض المختار والانتقال للريسبشن أو نسخ بياناته
         try { sessionStorage.setItem('alwagih_transfer_patient', JSON.stringify(p)); } catch (e) {}
         if (typeof Utils !== 'undefined') Utils.showToast(`📋 تم تجهيز بيانات المريض (${p.name}) — جاري فتح الاستقبال...`, 'success');
-        const target = window.location.pathname.includes('/dashboards/') ? '../receptionist/index.html' : './dashboards/receptionist/index.html';
+        const target = (typeof Auth !== 'undefined' && typeof Auth.getRelativePath === 'function')
+            ? Auth.getRelativePath('dashboards/receptionist/index.html')
+            : (window.location.pathname.includes('/dashboards/') ? '../receptionist/index.html' : './dashboards/receptionist/index.html');
         window.location.href = target;
     },
 

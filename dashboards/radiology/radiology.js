@@ -370,7 +370,7 @@ const RadiologyApp = {
     },
 
     buildPatientResultUrl(orderId) {
-        const base = window.location.href.replace(/\/dashboards\/radiology\/.*$/i, '/dashboards/patient/index.html');
+        const base = window.location.href.split('?')[0].replace(/\/dashboards\/radiology(?:\/.*)?$/i, '/dashboards/patient/index.html');
         return `${base}?result_type=rad&result_id=${encodeURIComponent(orderId)}`;
     },
 
