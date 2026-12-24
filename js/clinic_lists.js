@@ -14,6 +14,50 @@ const ClinicLists = {
     CLINICS_KEY: 'alwagih_weekly_clinics_v1',
     PATIENTS_DIR_KEY: 'alwagih_patient_directory_v1',
     APPOINTMENTS_KEY: 'alwagih_appointments',
+    CUSTOM_YEARS_KEY: 'alwagih_custom_years_v1',
+
+    MONTHS_AR: [
+        { num: 1, label: 'يناير (1)' },
+        { num: 2, label: 'فبراير (2)' },
+        { num: 3, label: 'مارس (3)' },
+        { num: 4, label: 'أبريل (4)' },
+        { num: 5, label: 'مايو (5)' },
+        { num: 6, label: 'يونيو (6)' },
+        { num: 7, label: 'يوليو (7)' },
+        { num: 8, label: 'أغسطس (8)' },
+        { num: 9, label: 'سبتمبر (9)' },
+        { num: 10, label: 'أكتوبر (10)' },
+        { num: 11, label: 'نوفمبر (11)' },
+        { num: 12, label: 'ديسمبر (12)' }
+    ],
+
+    getAvailableYears() {
+        const cur = new Date().getFullYear();
+        const base = [];
+        for (let y = Math.min(2025, cur - 1); y <= Math.max(2030, cur + 4); y++) base.push(y);
+        let extra = [];
+        try {
+            extra = JSON.parse(localStorage.getItem(this.CUSTOM_YEARS_KEY) || '[]') || [];
+        } catch (e) { extra = []; }
+        return Array.from(new Set([...base, ...extra.map(Number).filter(n => n >= 2000 && n <= 2100)])).sort((a, b) => a - b);
+    },
+
+    addCustomYear(yr) {
+        const y = parseInt(String(yr || '').trim(), 10);
+        if (!y || y < 2000 || y > 2100) return { ok: false, error: 'يرجى إدخال سنة صحيحة بين 2000 و 2100' };
+        let extra = [];
+        try { extra = JSON.parse(localStorage.getItem(this.CUSTOM_YEARS_KEY) || '[]') || []; } catch (e) {}
+        if (!extra.includes(y)) extra.push(y);
+        try { localStorage.setItem(this.CUSTOM_YEARS_KEY, JSON.stringify(extra)); } catch (e) {}
+        return { ok: true, year: y, years: this.getAvailableYears() };
+    },
+
+    getDaysInMonth(year, month) {
+        const y = parseInt(year, 10) || new Date().getFullYear();
+        const m = parseInt(month, 10);
+        if (!m || m < 1 || m > 12) return 31;
+        return new Date(y, m, 0).getDate();
+    },
 
     _k(baseKey) {
         return (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
@@ -288,7 +332,8 @@ const ClinicLists = {
         const all = this.getAllAppointments();
         return all.filter(a => {
             if (a.clinic_id !== clinicId) return false;
-            if (dateFilter && a.date !== dateFilter) return false;
+            if (dateFilter && a.date && a.date !== dateFilter) return false;
+            if (dateFilter && !a.date) return false;
             return true;
         });
     },
@@ -300,7 +345,8 @@ const ClinicLists = {
 
         const dayInfo = this.getDayInfo(clinic.dayKey);
         const typeInfo = this.LIST_TYPES[clinic.listType] || this.LIST_TYPES.exam_followup;
-        const dateVal = payload.date || this.getDateForWeekDay(clinic.dayKey);
+        // التاريخ اختياري: إذا لم يحدد المستخدم تاريخاً يُحفظ كـ «تاريخ مفتوح / اختياري»
+        const dateVal = payload.date !== undefined ? String(payload.date || '').trim() : '';
         const patientName = String(payload.patient_name || '').trim();
         const patientPhone = String(payload.patient_phone || '').trim();
         const patientId = this.getOrCreatePatientId(patientName, patientPhone, payload.patient_id || '');
@@ -332,6 +378,7 @@ const ClinicLists = {
             list_type: clinic.listType,
             list_type_label: typeInfo.shortLabel,
             date: dateVal,
+            date_label: dateVal || 'تاريخ مفتوح (اختياري)',
             time_slot: payload.time_slot || '14:00',
             patient_name: patientName,
             patient_phone: patientPhone || '—',
@@ -339,10 +386,13 @@ const ClinicLists = {
             exam_doctor: isSessions ? (payload.exam_doctor || clinic.doctorName) : clinic.doctorName,
             supervising_doctor: isSessions ? clinic.doctorName : (payload.supervising_doctor || clinic.doctorName),
             procedure_name: procName,
-            procedure_notes: `${procName} | ${typeInfo.shortLabel} (${dayInfo.label}) | ID: ${patientId}${payload.notes ? ' | ' + payload.notes : ''}`,
+            procedure_notes: `${procName} | ${typeInfo.shortLabel} (${dayInfo.label}) | ID: ${patientId}${payload.sessions_count ? ' | عدد الجلسات: ' + payload.sessions_count : ''}${payload.notes ? ' | ' + payload.notes : ''}`,
+            sessions_count: payload.sessions_count ? Number(payload.sessions_count) : undefined,
+            transferred_from_exam_id: payload.transferred_from_exam_id || undefined,
             amount,
             payment_type: payLabel.includes('تعاقد') ? 'corporate' : 'cash',
             payment_method_label: payLabel,
+            contract_name: payload.contract_name || undefined,
             patient_paid_amount: paid,
             remaining_balance: remaining,
             company_claim_amount: payLabel.includes('تعاقد') ? amount : 0,
@@ -399,6 +449,65 @@ const ClinicLists = {
             this.saveAllAppointments(all);
         }
         return { booking: all[idx], syncResult };
+    },
+
+    /**
+     * نقل مريض الكشف مباشرة إلى قائمة عمل الجلسات (Checkup -> Sessions Transfer)
+     */
+    async transferExamToSessions(sourceBookingId, targetClinicId, opts = {}) {
+        const all = this.getAllAppointments();
+        const srcIdx = all.findIndex(a => String(a.id) === String(sourceBookingId) || String(a.booking_code) === String(sourceBookingId));
+        const src = srcIdx >= 0 ? all[srcIdx] : null;
+        if (!src) return null;
+
+        const sessionsClinics = this.getClinics().filter(c => c.listType === 'sessions');
+        const chosenClinic = sessionsClinics.find(c => c.id === targetClinicId) || sessionsClinics[0];
+        if (!chosenClinic) return null;
+
+        const patientName = src.patient ? src.patient.full_name : (src.patient_name || '');
+        const patientPhone = src.patient ? src.patient.phone : (src.patient_phone || '');
+        const sessionsCount = Math.max(1, Number(opts.sessions_count || 1));
+        const procLabel = String(opts.procedure_name || 'جلسة').trim();
+        const fullProc = sessionsCount > 1 ? `${procLabel} (${sessionsCount} جلسات)` : procLabel;
+        const amount = Math.max(0, Number(opts.amount || 0));
+
+        const res = await this.bookPatientIntoClinic(chosenClinic.id, {
+            date: opts.date !== undefined ? opts.date : '',
+            patient_name: patientName,
+            patient_phone: patientPhone,
+            patient_id: src.patient_id || '',
+            exam_doctor: src.exam_doctor || src.doctor_name || chosenClinic.doctorName,
+            procedure_name: fullProc,
+            sessions_count: sessionsCount,
+            transferred_from_exam_id: src.id,
+            amount,
+            patient_paid_amount: opts.paid !== undefined ? Number(opts.paid) : amount,
+            time_slot: opts.time_slot || src.time_slot || '14:00',
+            payment_method_label: opts.payment_method_label || src.payment_method_label || 'كاش',
+            contract_name: src.contract_name || '',
+            notes: `محوّل من الكشف (${src.booking_code || src.id})${opts.notes ? ' — ' + opts.notes : ''}`,
+            status: opts.status || 'pending'
+        });
+
+        if (res && res.booking) {
+            const refreshed = this.getAllAppointments();
+            const idx2 = refreshed.findIndex(a => String(a.id) === String(src.id));
+            if (idx2 >= 0) {
+                refreshed[idx2].transferred_to_sessions = true;
+                refreshed[idx2].transferred_session_id = res.booking.id;
+                refreshed[idx2].transferred_session_clinic = chosenClinic.clinicTitle;
+                this.saveAllAppointments(refreshed);
+            }
+            if (typeof AuditLog !== 'undefined') {
+                AuditLog.log({
+                    action: 'transfer_to_sessions',
+                    entity: 'appointment',
+                    entityId: res.booking.booking_code || res.booking.id,
+                    summary: `تحويل مريض الكشف (${patientName}) إلى قائمة الجلسات (${chosenClinic.clinicTitle}) — ${fullProc} • السعر: ${amount} ج.م`
+                });
+            }
+        }
+        return res;
     },
 
     async syncClinicRosterToSheet(clinicId, dateFilter = '') {

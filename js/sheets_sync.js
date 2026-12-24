@@ -96,20 +96,20 @@ const SheetsSync = {
         'د. سلمى الشعراوي'
     ],
 
-    // الإجراءات الأساسية المطابقة لعمود K في الشيت + إجراءات المركز التخصصية
+    // الإجراءات الأساسية للعيادة (الأسعار تُدخل يدوياً عند الحجز أو من قائمة الأسعار)
     STANDARD_PROCEDURES: [
-        { label: 'جلسة', defaultPrice: 400, fromSheet: true },
-        { label: 'كشف وجلسة', defaultPrice: 600, fromSheet: true },
-        { label: 'كشف', defaultPrice: 300, fromSheet: true },
-        { label: 'استشارة', defaultPrice: 250, fromSheet: true },
-        { label: 'متابعة وجلسة', defaultPrice: 400, fromSheet: true },
-        { label: 'متابعة', defaultPrice: 200, fromSheet: true },
-        { label: 'جلسة ليزر بارد (Laser)', defaultPrice: 450, fromSheet: false },
-        { label: 'جلسة موجات تصادمية (Shockwave)', defaultPrice: 500, fromSheet: false },
-        { label: 'جلسة تأهيل رياضي وجيم (Rehab Gym)', defaultPrice: 350, fromSheet: false },
-        { label: 'جلسة تنبيه كهربائي وألتراساوند (TENS + US)', defaultPrice: 300, fromSheet: false },
-        { label: 'جلسة شد فقرات وعلاج يدوي (Manual Therapy)', defaultPrice: 450, fromSheet: false },
-        { label: 'جلسة إبر جافة وحجامة طبية (Dry Needling)', defaultPrice: 400, fromSheet: false }
+        { label: 'كشف', defaultPrice: 0, fromSheet: true },
+        { label: 'متابعة', defaultPrice: 0, fromSheet: true },
+        { label: 'استشارة', defaultPrice: 0, fromSheet: true },
+        { label: 'كشف وجلسة', defaultPrice: 0, fromSheet: true },
+        { label: 'جلسة', defaultPrice: 0, fromSheet: true },
+        { label: 'متابعة وجلسة', defaultPrice: 0, fromSheet: true },
+        { label: 'جلسة ليزر بارد (Laser)', defaultPrice: 0, fromSheet: false },
+        { label: 'جلسة موجات تصادمية (Shockwave)', defaultPrice: 0, fromSheet: false },
+        { label: 'جلسة تأهيل رياضي وجيم (Rehab Gym)', defaultPrice: 0, fromSheet: false },
+        { label: 'جلسة تنبيه كهربائي وألتراساوند (TENS + US)', defaultPrice: 0, fromSheet: false },
+        { label: 'جلسة شد فقرات وعلاج يدوي (Manual Therapy)', defaultPrice: 0, fromSheet: false },
+        { label: 'جلسة إبر جافة وحجامة طبية (Dry Needling)', defaultPrice: 0, fromSheet: false }
     ],
 
     parseArabicNumber(val) {
@@ -576,7 +576,7 @@ const SheetsSync = {
                 label: p.label,
                 count: p.count,
                 totalRevenue: Math.round(p.totalRev),
-                defaultPrice: p.paidCount > 0 ? Math.round(p.totalRev / p.paidCount / 10) * 10 : 400,
+                defaultPrice: 0,
                 fromSheet: true
             }));
 

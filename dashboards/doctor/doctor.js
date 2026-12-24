@@ -2540,6 +2540,101 @@ const DoctorApp = {
                 </button>
             </div>
         `).join('');
+    },
+
+    // =========================================================================
+    // تحويل مريض الكشف إلى عمل الجلسات مباشرة من غرفة الطبيب
+    // =========================================================================
+    openTransferToSessionsModal() {
+        if (!this.activeAppointment) {
+            Utils.showToast('⚠️ اختر مريضاً أولاً من قائمة الانتظار لتحويله لعمل الجلسات', 'warning');
+            return;
+        }
+        if (typeof ClinicLists === 'undefined') {
+            Utils.showToast('⚠️ محرك قوائم العيادات غير محمّل', 'error');
+            return;
+        }
+        const apt = this.activeAppointment;
+        const pName = apt.patient ? apt.patient.full_name : (apt.patient_name || '');
+        const pPhone = apt.patient ? apt.patient.phone : (apt.patient_phone || '');
+        const diag = document.getElementById('diagnosis-input')?.value?.trim() || apt.diagnosis || '';
+        const sessionsClinics = ClinicLists.getClinics().filter(c => c.listType === 'sessions');
+        const procs = (typeof CatalogManager !== 'undefined' ? CatalogManager.getSheetProcedures() : [])
+            .filter(p => p.label.includes('جلس') || p.label.includes('ليزر') || p.label.includes('موجات') || p.label.includes('تأهيل'));
+        const procOpts = (procs.length ? procs : [{ label: 'جلسة' }, { label: 'جلسة ليزر بارد' }, { label: 'جلسة موجات تصادمية' }, { label: 'جلسة تأهيل رياضي' }])
+            .map(p => `<option value="${p.label}">${p.label}</option>`).join('');
+
+        document.getElementById('doc-transfer-sessions-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'doc-transfer-sessions-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-5 sm:p-6 border border-teal-300 dark:border-teal-800 shadow-2xl space-y-4 text-xs text-slate-800 dark:text-slate-100">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-teal-700 dark:text-teal-300">🔄 تحويل مريض الكشف لعمل جلسات</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">يُضاف المريض فوراً في قائمة الجلسات بالاستقبال لتأكيد الحجز وطباعة الإيصال</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('doc-transfer-sessions-modal')?.remove()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold">✕</button>
+                </div>
+                <div class="p-3 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800">
+                    <div class="font-black text-sm text-slate-900 dark:text-white">${pName}</div>
+                    <div class="text-[11px] text-slate-600 dark:text-slate-300 font-mono">📞 ${pPhone} • ID: ${this.getActivePatientId(apt)}</div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold mb-1">عيادة / قائمة الجلسات *</label>
+                        <select id="doc-tr-clinic" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            ${sessionsClinics.map(c => `<option value="${c.id}">${ClinicLists.getDayInfo(c.dayKey).label} — ${c.clinicTitle}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">نوع الجلسة *</label>
+                        <select id="doc-tr-proc" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">${procOpts}</select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">عدد الجلسات الموصى بها</label>
+                        <input type="number" id="doc-tr-count" min="1" max="100" value="6" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-black">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold mb-1">التعليمات والتشخيص للطبيب المشرف على الجلسات</label>
+                        <textarea id="doc-tr-notes" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">${diag}</textarea>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" onclick="DoctorApp.submitTransferToSessions()" class="btn-press px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-md">🔄 تأكيد التحويل لقائمة الجلسات</button>
+                    <button type="button" onclick="document.getElementById('doc-transfer-sessions-modal')?.remove()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إلغاء</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    async submitTransferToSessions() {
+        if (!this.activeAppointment || typeof ClinicLists === 'undefined') return;
+        const clinicId = document.getElementById('doc-tr-clinic')?.value || '';
+        const proc = document.getElementById('doc-tr-proc')?.value || 'جلسة';
+        const count = Number(document.getElementById('doc-tr-count')?.value || 1);
+        const notes = document.getElementById('doc-tr-notes')?.value?.trim() || '';
+
+        const res = await ClinicLists.transferExamToSessions(this.activeAppointment.id, clinicId, {
+            procedure_name: proc,
+            sessions_count: count,
+            amount: 0,
+            paid: 0,
+            date: '',
+            notes: `تحويل من الطبيب: ${notes}`,
+            status: 'pending'
+        });
+
+        document.getElementById('doc-transfer-sessions-modal')?.remove();
+        if (res && res.booking) {
+            this.activeAppointment.transferred_to_sessions = true;
+            this.appointments = ClinicLists.getAllAppointments();
+            this.renderWaitingList();
+            Utils.showToast(`✅ تم تحويل المريض (${res.booking.patient_name}) بنجاح إلى قائمة الجلسات (${count} جلسات) — جاهز بالاستقبال!`, 'success');
+        }
     }
 };
 

@@ -34,9 +34,8 @@ const ReceptionistApp = {
             backAdminBtn.classList.remove('hidden');
         }
 
-        // تعيين تاريخ اليوم افتراضياً في نموذج الحجز
-        const dateInput = document.getElementById('modal-date');
-        if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+        // تهيئة اختيار التاريخ الاختياري (أيام الشهر كامل + الشهور + السنوات)
+        this.initOptionalDatePickers();
 
         this.initShiftTracker();
         this.updateSheetStatusBadge();
@@ -162,9 +161,12 @@ const ReceptionistApp = {
             ? CatalogManager.getSheetProcedures()
             : ((typeof SheetsSync !== 'undefined' && SheetsSync.STANDARD_PROCEDURES)
                 ? SheetsSync.STANDARD_PROCEDURES
-                : [{ label: 'جلسة علاج طبيعي كاملة', defaultPrice: 400 }]);
+                : [{ label: 'كشف', defaultPrice: 0 }]);
 
-        procSelect.innerHTML = procs.map(p => `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)</option>`).join('');
+        procSelect.innerHTML = procs.map(p => {
+            const pr = Number(p.defaultPrice || 0);
+            return `<option value="${p.label}" data-price="${pr}">${p.label}${pr > 0 ? ' (' + pr + ' ج.م)' : ''}</option>`;
+        }).join('');
     },
 
     onProcedureSelected() {
@@ -173,9 +175,12 @@ const ReceptionistApp = {
         const paidInput = document.getElementById('modal-paid-amount');
         if (!procSelect || !procSelect.options || procSelect.selectedIndex < 0) return;
         const opt = procSelect.options[procSelect.selectedIndex];
-        const price = Number(opt.getAttribute('data-price') || 400);
-        if (amountInput) amountInput.value = price;
-        if (paidInput) paidInput.value = price;
+        const price = Number(opt.getAttribute('data-price') || 0);
+        // لا نفرض سعراً افتراضياً إذا كان 0 — المستخدم يُدخل السعر يدوياً
+        if (price > 0) {
+            if (amountInput) amountInput.value = price;
+            if (paidInput) paidInput.value = price;
+        }
         this._recalcPatientBalance();
     },
 
@@ -357,13 +362,15 @@ const ReceptionistApp = {
             const hasCustomProcs = typeof CatalogManager !== 'undefined' && localStorage.getItem(CatalogManager.KEYS.SHEET_PROCS);
             if (hasCustomProcs) {
                 const managed = CatalogManager.getSheetProcedures();
-                procSelect.innerHTML = managed.map(p =>
-                    `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)${p.fromSheet ? ' ★' : ''}</option>`
-                ).join('');
+                procSelect.innerHTML = managed.map(p => {
+                    const pr = Number(p.defaultPrice || 0);
+                    return `<option value="${p.label}" data-price="${pr}">${p.label}${pr > 0 ? ' (' + pr + ' ج.م)' : ''}</option>`;
+                }).join('');
             } else if (bundle.procedures && bundle.procedures.length > 0) {
-                procSelect.innerHTML = bundle.procedures.map(p =>
-                    `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)${p.fromSheet ? ' ★' : ''}</option>`
-                ).join('');
+                procSelect.innerHTML = bundle.procedures.map(p => {
+                    const pr = Number(p.defaultPrice || 0);
+                    return `<option value="${p.label}" data-price="${pr}">${p.label}${pr > 0 ? ' (' + pr + ' ج.م)' : ''}</option>`;
+                }).join('');
             }
         }
 
@@ -739,7 +746,7 @@ const ReceptionistApp = {
                         <div class="font-semibold text-slate-800 dark:text-slate-200 truncate" title="${procedure}">${procedure}</div>
                     </td>
                     <td class="py-3 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                        <div>${apt.date || new Date().toISOString().split('T')[0]}</div>
+                        <div>${apt.date || '<span class="text-slate-400">تاريخ مفتوح</span>'}</div>
                         <div class="text-slate-400">${Utils.formatTime(apt.time_slot)}</div>
                     </td>
                     <td class="py-3 px-3">
@@ -747,16 +754,23 @@ const ReceptionistApp = {
                         <div class="mt-0.5 flex flex-wrap items-center gap-1">${payBadge}</div>
                         ${!isCorp ? `<div class="text-[10px] mt-0.5 font-mono ${remaining > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600'}">مدفوع: ${paid} ${remaining > 0 ? '| متبقي: ' + remaining + ' ج.م' : '✓ خالص'}</div>` : ''}
                     </td>
-                    <td class="py-3 px-3">${Utils.renderStatusBadge(apt.status)}</td>
+                    <td class="py-3 px-3">
+                        ${Utils.renderStatusBadge(apt.status)}
+                        ${apt.transferred_to_sessions ? `<div class="mt-1"><span class="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 text-[9px] font-black border border-teal-200 dark:border-teal-800">🔄 محوّل للجلسات</span></div>` : ''}
+                    </td>
                     <td class="py-3 px-3 text-center">
                         <div class="flex items-center justify-center gap-1 flex-wrap">
-                            <button onclick="ReceptionistApp.openCheckoutModal('${apt.id}')" title="محاسبة المريض وطباعة الإيصال الفوري" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">💰🧾 محاسبة وإيصال</button>
+                            ${apt.status === 'pending' ? `
+                                <button onclick="ReceptionistApp.confirmBooking('${apt.id}')" title="تأكيد الحجز فقط" class="btn-press px-2.5 py-1 text-[10px] font-black rounded-lg bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition">✅ تأكيد الحجز</button>
+                            ` : ''}
+                            <button onclick="ReceptionistApp.printReceiptOnly('${apt.id}')" title="طباعة الإيصال فقط" class="btn-press px-2.5 py-1 text-[10px] font-black rounded-lg bg-slate-800 dark:bg-slate-700 text-white hover:bg-slate-700 shadow-sm transition">🧾 طباعة الإيصال</button>
+                            ${apt.list_type !== 'sessions' ? `
+                                <button onclick="ReceptionistApp.openTransferToSessionsModal('${apt.id}')" title="نقل مريض الكشف إلى عمل الجلسات" class="btn-press px-2.5 py-1 text-[10px] font-black rounded-lg bg-teal-600 text-white hover:bg-teal-700 shadow-sm transition">🔄 تحويل للجلسات</button>
+                            ` : ''}
+                            <button onclick="ReceptionistApp.openCheckoutModal('${apt.id}')" title="محاسبة المريض وتعديل الخصم أو السداد" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">💰 محاسبة</button>
                             <button onclick="ReceptionistApp.sendWhatsAppConfirmation('${apt.id}')" title="إرسال واتساب يدوي" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">💬 واتساب</button>
                             ${remaining > 0 && apt.status !== 'cancelled' ? `
                                 <button onclick="ReceptionistApp.settlePatientBalance('${apt.id}')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 transition">💰 سداد المتبقي</button>
-                            ` : ''}
-                            ${apt.status === 'pending' ? `
-                                <button onclick="ReceptionistApp.confirmBooking('${apt.id}')" class="btn-press px-2.5 py-1 text-[10px] font-black rounded-lg bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition">✅ تأكيد الحجز</button>
                             ` : ''}
                             ${apt.status === 'confirmed' ? `
                                 <button onclick="ReceptionistApp.sendToDoctorRoom('${apt.id}')" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-purple-600 text-white hover:bg-purple-700 shadow-sm transition">🩺 دخول للطبيب</button>
@@ -766,7 +780,6 @@ const ReceptionistApp = {
                                 <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'completed')" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">✓ إنهاء الكشف</button>
                             ` : ''}
                             ${sheetsOn ? `<button onclick="ReceptionistApp.syncSingleRow('${apt.id}')" title="مزامنة مع Google Sheets" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">📤 Sheets</button>` : ''}
-                            <button onclick="ReceptionistApp.printReceipt('${apt.id}')" title="طباعة إيصال وحساب المريض" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">🖨️ إيصال</button>
                             ${paid > 0 && Number(apt.refund_amount || 0) < paid ? `<button onclick="ReceptionistApp.openRefundModal('${apt.id}')" title="مرتجع / إلغاء فاتورة بصلاحية مدير" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white border border-rose-200 transition">↩️ مرتجع</button>` : ''}
 
                             ${Auth.canModifyVisits() ? (
@@ -872,11 +885,20 @@ const ReceptionistApp = {
             </div>
         </div>`;
 
+        if (typeof Utils !== 'undefined' && typeof Utils.openPrintPreview === 'function') {
+            Utils.openPrintPreview(`إيصال سداد — ${patientName}`, html);
+            return;
+        }
         const area = document.getElementById('rec-print-area');
         if (area) {
             area.innerHTML = html;
             window.print();
         }
+    },
+
+    printReceiptOnly(apptId) {
+        const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
+        this.printReceipt(apptId, fmt);
     },
 
     printDailySchedule() {
@@ -930,11 +952,20 @@ const ReceptionistApp = {
                 </tbody>
             </table>
         </div>`;
+        if (typeof Utils !== 'undefined' && typeof Utils.openPrintPreview === 'function') {
+            Utils.openPrintPreview(`إيصال سداد — ${patientName}`, html);
+            return;
+        }
         const area = document.getElementById('rec-print-area');
         if (area) {
             area.innerHTML = html;
             window.print();
         }
+    },
+
+    printReceiptOnly(apptId) {
+        const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
+        this.printReceipt(apptId, fmt);
     },
 
     // =========================================================================
@@ -993,7 +1024,8 @@ const ReceptionistApp = {
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap shrink-0">
                         <button type="button" onclick="ReceptionistApp.confirmBooking('${apt.id}')" class="btn-press px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black shadow-sm">✅ تأكيد الحجز</button>
-                        <button type="button" onclick="ReceptionistApp.confirmAndCheckout('${apt.id}')" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-sm">💰✅ تأكيد وإيصال</button>
+                        <button type="button" onclick="ReceptionistApp.printReceiptOnly('${apt.id}')" class="btn-press px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-black shadow-sm">🧾 طباعة الإيصال</button>
+                        ${apt.list_type !== 'sessions' ? `<button type="button" onclick="ReceptionistApp.openTransferToSessionsModal('${apt.id}')" class="btn-press px-2.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-black shadow-sm">🔄 تحويل للجلسات</button>` : ''}
                         <button type="button" onclick="ReceptionistApp.sendManualWhatsApp('${apt.id}')" class="btn-press px-2.5 py-1.5 rounded-xl bg-green-100 hover:bg-green-200 text-green-800 text-[11px] font-bold" title="تأكيد واتساب">💬</button>
                         <button type="button" onclick="ReceptionistApp.updateStatus('${apt.id}', 'cancelled')" class="btn-press px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold" title="إلغاء الحجز">✕</button>
                     </div>
@@ -1272,8 +1304,7 @@ const ReceptionistApp = {
 
         if (openBtn && modal) {
             openBtn.onclick = () => {
-                const dateEl = document.getElementById('modal-date');
-                if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().split('T')[0];
+                this.initOptionalDatePickers();
                 this._recalcPatientBalance();
                 modal.classList.remove('hidden');
             };
@@ -1312,7 +1343,7 @@ const ReceptionistApp = {
                 const chronic = document.getElementById('modal-patient-chronic')?.value?.trim() || '';
                 const bookingMode = document.getElementById('modal-booking-mode')?.value || 'walk_in';
                 const age = document.getElementById('modal-patient-age')?.value?.trim() || '';
-                const dateVal = document.getElementById('modal-date')?.value || new Date().toISOString().split('T')[0];
+                const dateVal = document.getElementById('modal-date')?.value?.trim() || '';
                 const time = document.getElementById('modal-time').value || '14:00';
                 const examDoctor = document.getElementById('modal-doctor-select')?.value || 'د. مؤمن البحيري';
                 const supDoctor = document.getElementById('modal-supervising-doctor-select')?.value || examDoctor;
@@ -1408,8 +1439,7 @@ const ReceptionistApp = {
 
                 modal.classList.add('hidden');
                 form.reset();
-                const dateReset = document.getElementById('modal-date');
-                if (dateReset) dateReset.value = new Date().toISOString().split('T')[0];
+                this.clearModalDateOptional();
                 if (corpContainer) corpContainer.classList.add('hidden');
                 this.populateQuickReceiptSelect(newApt.id);
                 this.renderBookingPipeline();
@@ -1542,13 +1572,169 @@ const ReceptionistApp = {
         }
     },
 
+    // =========================================================================
+    // التقويم الاختياري الكامل (أيام الشهر 1-31 + الشهور + إضافة سنوات)
+    // =========================================================================
+    _populateCalendarSelects(prefix, preserveValues = true) {
+        if (typeof ClinicLists === 'undefined') return;
+        const dayEl = document.getElementById(`${prefix}-date-day`);
+        const monthEl = document.getElementById(`${prefix}-date-month`);
+        const yearEl = document.getElementById(`${prefix}-date-year`);
+        if (!dayEl || !monthEl || !yearEl) return;
+
+        const prevD = preserveValues ? dayEl.value : '';
+        const prevM = preserveValues ? monthEl.value : '';
+        const prevY = preserveValues ? yearEl.value : '';
+
+        const years = ClinicLists.getAvailableYears();
+        yearEl.innerHTML = `<option value="">السنة (اختياري)</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
+        if (prevY && years.includes(Number(prevY))) yearEl.value = prevY;
+
+        monthEl.innerHTML = `<option value="">الشهر (اختياري)</option>` + ClinicLists.MONTHS_AR.map(m => `<option value="${String(m.num).padStart(2, '0')}">${m.label}</option>`).join('');
+        if (prevM) monthEl.value = prevM;
+
+        const maxDays = ClinicLists.getDaysInMonth(yearEl.value || new Date().getFullYear(), monthEl.value || 1);
+        dayEl.innerHTML = `<option value="">اليوم (1-${maxDays})</option>` + Array.from({ length: maxDays }, (_, i) => {
+            const d = String(i + 1).padStart(2, '0');
+            return `<option value="${d}">${i + 1}</option>`;
+        }).join('');
+        if (prevD && Number(prevD) <= maxDays) dayEl.value = prevD;
+    },
+
+    _syncHiddenDate(prefix, hiddenId) {
+        const d = document.getElementById(`${prefix}-date-day`)?.value || '';
+        const m = document.getElementById(`${prefix}-date-month`)?.value || '';
+        const y = document.getElementById(`${prefix}-date-year`)?.value || '';
+        const hidden = document.getElementById(hiddenId);
+        if (!hidden) return '';
+        if (y && m && d) {
+            hidden.value = `${y}-${m}-${d}`;
+        } else if (y && m) {
+            hidden.value = `${y}-${m}`;
+        } else if (y) {
+            hidden.value = `${y}`;
+        } else {
+            hidden.value = '';
+        }
+        return hidden.value;
+    },
+
+    setCalendarValue(prefix, hiddenId, isoDate) {
+        this._populateCalendarSelects(prefix, false);
+        const dayEl = document.getElementById(`${prefix}-date-day`);
+        const monthEl = document.getElementById(`${prefix}-date-month`);
+        const yearEl = document.getElementById(`${prefix}-date-year`);
+        const hidden = document.getElementById(hiddenId);
+        if (!isoDate) {
+            if (dayEl) dayEl.value = '';
+            if (monthEl) monthEl.value = '';
+            if (yearEl) yearEl.value = '';
+            if (hidden) hidden.value = '';
+            return;
+        }
+        const parts = String(isoDate).split('-');
+        if (yearEl && parts[0]) {
+            if (typeof ClinicLists !== 'undefined' && !ClinicLists.getAvailableYears().includes(Number(parts[0]))) {
+                ClinicLists.addCustomYear(parts[0]);
+                this._populateCalendarSelects(prefix, false);
+            }
+            yearEl.value = parts[0];
+        }
+        if (monthEl && parts[1]) monthEl.value = parts[1];
+        this._populateCalendarSelects(prefix, true);
+        if (dayEl && parts[2]) dayEl.value = parts[2];
+        this._syncHiddenDate(prefix, hiddenId);
+    },
+
+    initOptionalDatePickers() {
+        this._populateCalendarSelects('wc', true);
+        this._populateCalendarSelects('modal', true);
+    },
+
+    onWcCalendarChange(rebuildDays = false) {
+        if (rebuildDays) this._populateCalendarSelects('wc', true);
+        this._syncHiddenDate('wc', 'wc-target-date');
+        this.renderWeeklyClinicsWorkspace();
+    },
+
+    setWcDateToday() {
+        const today = new Date().toISOString().split('T')[0];
+        this.setCalendarValue('wc', 'wc-target-date', today);
+        this.renderWeeklyClinicsWorkspace();
+    },
+
+    clearWcDateOptional() {
+        this.setCalendarValue('wc', 'wc-target-date', '');
+        this.renderWeeklyClinicsWorkspace();
+        Utils.showToast('📅 تم ضبط التاريخ على (اختياري / مفتوح) — يظهر كل الحجوزات ويمكنك الحجز بدون تاريخ', 'info');
+    },
+
+    onModalCalendarChange(rebuildDays = false) {
+        if (rebuildDays) this._populateCalendarSelects('modal', true);
+        this._syncHiddenDate('modal', 'modal-date');
+    },
+
+    clearModalDateOptional() {
+        this.setCalendarValue('modal', 'modal-date', '');
+    },
+
+    openAddYearModal(targetPrefix = 'wc') {
+        document.getElementById('rec-add-year-modal')?.remove();
+        const nextYr = (typeof ClinicLists !== 'undefined' ? Math.max(...ClinicLists.getAvailableYears()) : 2030) + 1;
+        const m = document.createElement('div');
+        m.id = 'rec-add-year-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-5 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-3 text-xs">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                    <h3 class="text-sm font-black text-indigo-700 dark:text-indigo-300">📅 إضافة سنة جديدة لقوائم الحجز</h3>
+                    <button type="button" onclick="document.getElementById('rec-add-year-modal')?.remove()" class="text-slate-400 font-bold">✕</button>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">أدخل السنة (مثال: ${nextYr} أو 2032)</label>
+                    <input type="number" id="rec-new-year-input" min="2000" max="2100" value="${nextYr}" class="w-full px-3 py-2 rounded-xl border border-indigo-300 bg-white dark:bg-slate-950 font-mono font-black text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="ReceptionistApp.submitAddCustomYear('${targetPrefix}')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow">➕ إضافة واختيار السنة</button>
+                    <button type="button" onclick="document.getElementById('rec-add-year-modal')?.remove()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إلغاء</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+        document.getElementById('rec-new-year-input')?.focus();
+    },
+
+    submitAddCustomYear(targetPrefix = 'wc') {
+        const val = document.getElementById('rec-new-year-input')?.value;
+        if (typeof ClinicLists === 'undefined') return;
+        const res = ClinicLists.addCustomYear(val);
+        if (!res.ok) {
+            Utils.showToast('⚠️ ' + res.error, 'warning');
+            return;
+        }
+        this._populateCalendarSelects('wc', true);
+        this._populateCalendarSelects('modal', true);
+        const yrEl = document.getElementById(`${targetPrefix}-date-year`);
+        if (yrEl) yrEl.value = String(res.year);
+        if (targetPrefix === 'wc') this.onWcCalendarChange(true);
+        else if (targetPrefix === 'modal') this.onModalCalendarChange(true);
+        else {
+            const trYr = document.getElementById('tr-ses-date-year');
+            if (trYr) {
+                this._populateCalendarSelects('tr-ses', true);
+                trYr.value = String(res.year);
+                this._syncHiddenDate('tr-ses', 'tr-ses-date');
+            }
+        }
+        document.getElementById('rec-add-year-modal')?.remove();
+        Utils.showToast(`✅ تمت إضافة سنة (${res.year}) بنجاح إلى كل قوائم الحجز!`, 'success');
+    },
+
     initWeeklyClinics() {
         if (typeof ClinicLists === 'undefined') return;
         this.wcDayKey = ClinicLists.getTodayDayKey();
-        const dateEl = document.getElementById('wc-target-date');
-        if (dateEl && !dateEl.value) {
-            dateEl.value = ClinicLists.getDateForWeekDay(this.wcDayKey);
-        }
+        this.initOptionalDatePickers();
         this._populateQuickClinicProcedures();
         this.renderWeeklyClinicsWorkspace();
     },
@@ -1562,10 +1748,13 @@ const ReceptionistApp = {
 
         const preferred = this.wcListType === 'sessions'
             ? allProcs.filter(p => p.label.includes('جلس') || p.label.includes('ليزر') || p.label.includes('موجات') || p.label.includes('تأهيل'))
-            : allProcs.filter(p => p.label.includes('كشف') || p.label.includes('متابع'));
+            : allProcs.filter(p => p.label.includes('كشف') || p.label.includes('متابع') || p.label.includes('استشار'));
 
         const ordered = [...preferred, ...allProcs.filter(p => !preferred.includes(p))];
-        sel.innerHTML = ordered.map(p => `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)</option>`).join('');
+        sel.innerHTML = ordered.map(p => {
+            const pr = Number(p.defaultPrice || 0);
+            return `<option value="${p.label}" data-price="${pr}">${p.label}${pr > 0 ? ' (' + pr + ' ج.م)' : ''}</option>`;
+        }).join('');
         this.onQuickClinicProcChange();
     },
 
@@ -1574,7 +1763,8 @@ const ReceptionistApp = {
         const amt = document.getElementById('wc-qb-amount');
         if (!sel || !amt || sel.selectedIndex < 0) return;
         const opt = sel.options[sel.selectedIndex];
-        amt.value = Number(opt.getAttribute('data-price') || 300);
+        const price = Number(opt.getAttribute('data-price') || 0);
+        amt.value = price > 0 ? price : '';
     },
 
     switchWeeklyListType(typeKey) {
@@ -1599,10 +1789,6 @@ const ReceptionistApp = {
     selectWeeklyDay(dayKey) {
         this.wcDayKey = dayKey;
         this.wcSelectedClinicId = null;
-        const dateEl = document.getElementById('wc-target-date');
-        if (dateEl && typeof ClinicLists !== 'undefined') {
-            dateEl.value = ClinicLists.getDateForWeekDay(dayKey);
-        }
         this.renderWeeklyClinicsWorkspace();
     },
 
@@ -1614,7 +1800,8 @@ const ReceptionistApp = {
     renderWeeklyClinicsWorkspace() {
         if (typeof ClinicLists === 'undefined') return;
         const allClinics = ClinicLists.getClinics();
-        const targetDate = document.getElementById('wc-target-date')?.value || ClinicLists.getDateForWeekDay(this.wcDayKey);
+        const targetDate = document.getElementById('wc-target-date')?.value?.trim() || '';
+        const dateDisplayLabel = targetDate || 'كل التواريخ (اختياري)';
         const typeInfo = ClinicLists.LIST_TYPES[this.wcListType] || ClinicLists.LIST_TYPES.exam_followup;
 
         // 1. رسم شريط أيام الأسبوع (السبت ← الخميس)
@@ -1692,12 +1879,12 @@ const ReceptionistApp = {
 
         const roster = ClinicLists.getBookingsForClinic(activeClinic.id, targetDate);
         if (titleEl) titleEl.textContent = activeClinic.clinicTitle;
-        if (badgeEl) badgeEl.textContent = `${typeInfo.icon} ${typeInfo.shortLabel} • ${dayInfo.label} (${targetDate})`;
+        if (badgeEl) badgeEl.textContent = `${typeInfo.icon} ${typeInfo.shortLabel} • ${dayInfo.label} (${dateDisplayLabel})`;
         if (metaEl) metaEl.textContent = `👨‍⚕️ ${activeClinic.doctorName} • 🕒 ${activeClinic.timeRange} • إجمالي المحجوزين: ${roster.length} من ${activeClinic.capacity}`;
 
         if (tbody) {
             if (roster.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد حالات محجوزة في هذه العيادة بتاريخ ${targetDate} — احجز أول مريض من الخانة بالأعلى ☝️</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد حالات محجوزة في هذه العيادة (${dateDisplayLabel}) — احجز أول مريض من الخانة بالأعلى ☝️</td></tr>`;
             } else {
                 tbody.innerHTML = roster.map((b, idx) => {
                     const isConfirmed = b.status === 'confirmed' || b.status === 'completed';
@@ -1711,7 +1898,7 @@ const ReceptionistApp = {
                         </td>
                         <td class="py-2.5 px-2.5">
                             <div class="font-black text-slate-900 dark:text-white">${b.patient_name}</div>
-                            <div class="text-[10px] font-mono text-slate-500">📞 ${b.patient_phone || '—'} • 🕒 ${Utils.formatTime(b.time_slot)}</div>
+                            <div class="text-[10px] font-mono text-slate-500">📞 ${b.patient_phone || '—'} • 📅 ${b.date || 'مفتوح'} • 🕒 ${Utils.formatTime(b.time_slot)}</div>
                         </td>
                         <td class="py-2.5 px-2.5">
                             <div class="font-bold text-slate-800 dark:text-slate-200">${b.procedure_name || 'كشف'}</div>
@@ -1719,20 +1906,24 @@ const ReceptionistApp = {
                         </td>
                         <td class="py-2.5 px-2.5">
                             ${Utils.renderStatusBadge(b.status)}
-                            <div class="text-[9px] mt-0.5 text-emerald-600 font-bold">✓ مسجّل بالنظام</div>
+                            ${b.transferred_to_sessions ? `<div class="text-[9px] mt-0.5 text-teal-600 font-black">🔄 محوّل للجلسات</div>` : `<div class="text-[9px] mt-0.5 text-emerald-600 font-bold">✓ مسجّل بالنظام</div>`}
                         </td>
                         <td class="py-2.5 px-2.5 text-center">
                             <div class="flex items-center justify-center gap-1 flex-wrap">
                                 ${!isConfirmed ? `
-                                    <button type="button" onclick="ReceptionistApp.confirmWeeklyClinicBooking('${b.id}')" class="btn-press px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black shadow-sm">✅ تأكيد الحجز</button>
+                                    <button type="button" onclick="ReceptionistApp.confirmWeeklyClinicBooking('${b.id}')" title="تأكيد الحجز فقط" class="btn-press px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black shadow-sm">✅ تأكيد الحجز</button>
                                 ` : `
-                                    <span class="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold border border-emerald-200 dark:border-emerald-800">✓ مؤكد</span>
+                                    <span class="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold border border-emerald-200 dark:border-emerald-800">✅ مؤكد</span>
                                 `}
-                                <button type="button" onclick="ReceptionistApp.checkoutAndPrintClinicBooking('${b.id}')" class="btn-press px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black shadow-sm">🧾 محاسبة وإيصال</button>
+                                <button type="button" onclick="ReceptionistApp.printReceiptOnly('${b.id}')" title="طباعة الإيصال فقط" class="btn-press px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-black shadow-sm">🧾 طباعة الإيصال</button>
+                                ${this.wcListType !== 'sessions' ? `
+                                    <button type="button" onclick="ReceptionistApp.openTransferToSessionsModal('${b.id}')" title="نقل مريض الكشف لعمل الجلسات" class="btn-press px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-black shadow-sm">🔄 تحويل للجلسات</button>
+                                ` : ''}
+                                <button type="button" onclick="ReceptionistApp.checkoutAndPrintClinicBooking('${b.id}')" title="محاسبة وتعديل السداد/الخصم" class="btn-press px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-sm">💰</button>
                                 <button type="button" onclick="ReceptionistApp.sendManualWhatsApp('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-green-100 hover:bg-green-200 text-green-800 text-[10px] font-bold" title="إرسال واتساب يدوي">💬</button>
                                 ${Auth.canModifyVisits() ? (
                                     (b.status === 'completed' || b.status === 'cancelled')
-                                        ? `<button type="button" onclick="ReceptionistApp.reopenVisitForEdit('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-black" title="فتح الزيارة للتعديل">🔓 فتح للتعديل</button>`
+                                        ? `<button type="button" onclick="ReceptionistApp.reopenVisitForEdit('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-black" title="فتح الزيارة للتعديل">🔓</button>`
                                         : `<button type="button" onclick="ReceptionistApp.openEditVisitModal('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-black" title="تعديل">✏️</button>`
                                 ) : ''}
                                 ${Auth.canDeleteVisits() ? `<button type="button" onclick="ReceptionistApp.deleteWeeklyClinicBooking('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] font-bold" title="مسح">🗑️</button>` : ''}
@@ -1741,6 +1932,142 @@ const ReceptionistApp = {
                     </tr>`;
                 }).join('');
             }
+        }
+    },
+
+    // =========================================================================
+    // تحويل مريض الكشف إلى قائمة عمل الجلسات (Checkup -> Sessions Transfer Modal)
+    // =========================================================================
+    openTransferToSessionsModal(bookingId) {
+        if (typeof ClinicLists === 'undefined') return;
+        const apt = (this.appointments || []).find(a => String(a.id) === String(bookingId) || String(a.booking_code) === String(bookingId));
+        if (!apt) return;
+
+        const sessionsClinics = ClinicLists.getClinics().filter(c => c.listType === 'sessions');
+        const procs = (typeof CatalogManager !== 'undefined' ? CatalogManager.getSheetProcedures() : [])
+            .filter(p => p.label.includes('جلس') || p.label.includes('ليزر') || p.label.includes('موجات') || p.label.includes('تأهيل'));
+        const procOpts = (procs.length ? procs : [{ label: 'جلسة' }, { label: 'جلسة ليزر بارد' }, { label: 'جلسة موجات تصادمية' }, { label: 'جلسة تأهيل رياضي' }])
+            .map(p => `<option value="${p.label}">${p.label}</option>`).join('');
+
+        const pName = apt.patient ? apt.patient.full_name : (apt.patient_name || '');
+        const pPhone = apt.patient ? apt.patient.phone : (apt.patient_phone || '');
+
+        document.getElementById('rec-transfer-sessions-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'rec-transfer-sessions-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-5 sm:p-6 border border-teal-300 dark:border-teal-800 shadow-2xl space-y-4 text-xs my-auto text-slate-800 dark:text-slate-100">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-teal-700 dark:text-teal-300">🔄 تحويل مريض الكشف إلى عمل الجلسات</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">نقل بيانات المريض مباشرة إلى قائمة الجلسات مع تحديد السعر يدوياً والتاريخ اختيارياً</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('rec-transfer-sessions-modal')?.remove()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold">✕</button>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="font-black text-slate-900 dark:text-white text-sm">${pName}</div>
+                        <div class="text-[11px] text-slate-600 dark:text-slate-300 font-mono">📞 ${pPhone} • 🩺 طبيب الكشف: ${apt.exam_doctor || apt.doctor_name || '—'}</div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 font-mono font-black">${apt.patient_id || apt.booking_code || ''}</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold mb-1">قائمة / عيادة الجلسات المستهدفة *</label>
+                        <select id="tr-ses-clinic" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            ${sessionsClinics.map(c => `<option value="${c.id}">${ClinicLists.getDayInfo(c.dayKey).label} — ${c.clinicTitle} (${c.timeRange})</option>`).join('')}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">نوع الجلسة *</label>
+                        <select id="tr-ses-proc" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">${procOpts}</select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">عدد الجلسات المطلوبة</label>
+                        <input type="number" id="tr-ses-count" min="1" max="100" value="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-black">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">السعر اليدوي للجلسة / الباقة (ج.م)</label>
+                        <input type="number" id="tr-ses-amount" min="0" value="" placeholder="أدخل السعر يدوياً..." class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40 dark:bg-slate-950 font-mono font-black text-emerald-700 dark:text-emerald-300">
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">طريقة الدفع</label>
+                        <select id="tr-ses-pay" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="كاش" ${(apt.payment_method_label || '').includes('كاش') ? 'selected' : ''}>💵 كاش</option>
+                            <option value="فيزا" ${(apt.payment_method_label || '').includes('فيزا') ? 'selected' : ''}>💳 فيزا</option>
+                            <option value="فودافون كاش / إنستاباي">📱 فودافون كاش / إنستاباي</option>
+                            <option value="تعاقد" ${apt.payment_type === 'corporate' ? 'selected' : ''}>🏢 تعاقد شركة / تأمين</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold mb-1">تاريخ الجلسة <span class="text-teal-600">(اختياري — يوم / شهر / سنة)</span></label>
+                        <div class="grid grid-cols-12 gap-1.5">
+                            <select id="tr-ses-date-day" onchange="ReceptionistApp._syncHiddenDate('tr-ses','tr-ses-date')" class="col-span-3 px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></select>
+                            <select id="tr-ses-date-month" onchange="ReceptionistApp._populateCalendarSelects('tr-ses',true); ReceptionistApp._syncHiddenDate('tr-ses','tr-ses-date')" class="col-span-4 px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></select>
+                            <select id="tr-ses-date-year" onchange="ReceptionistApp._populateCalendarSelects('tr-ses',true); ReceptionistApp._syncHiddenDate('tr-ses','tr-ses-date')" class="col-span-3 px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold"></select>
+                            <button type="button" onclick="ReceptionistApp.openAddYearModal('tr-ses')" class="col-span-2 px-1.5 py-2 rounded-xl bg-indigo-100 text-indigo-800 font-black text-[11px]">+سنة</button>
+                        </div>
+                        <input type="hidden" id="tr-ses-date" value="">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold mb-1">ملاحظات التحويل / التشخيص</label>
+                        <input type="text" id="tr-ses-notes" value="${(apt.diagnosis || '').replace(/"/g, '&quot;')}" placeholder="ملاحظات للطبيب المشرف على الجلسات..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" onclick="ReceptionistApp.submitTransferToSessions('${apt.id}')" class="btn-press px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow-md">🔄 تأكيد النقل لقائمة الجلسات</button>
+                    <button type="button" onclick="document.getElementById('rec-transfer-sessions-modal')?.remove()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إلغاء</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+        this._populateCalendarSelects('tr-ses', false);
+    },
+
+    async submitTransferToSessions(sourceBookingId) {
+        if (typeof ClinicLists === 'undefined') return;
+        const clinicId = document.getElementById('tr-ses-clinic')?.value || '';
+        const procName = document.getElementById('tr-ses-proc')?.value || 'جلسة';
+        const sessionsCount = Number(document.getElementById('tr-ses-count')?.value || 1);
+        const amount = Number(document.getElementById('tr-ses-amount')?.value || 0);
+        const payLabel = document.getElementById('tr-ses-pay')?.value || 'كاش';
+        const dateVal = document.getElementById('tr-ses-date')?.value || '';
+        const notes = document.getElementById('tr-ses-notes')?.value?.trim() || '';
+
+        const res = await ClinicLists.transferExamToSessions(sourceBookingId, clinicId, {
+            procedure_name: procName,
+            sessions_count: sessionsCount,
+            amount,
+            paid: amount,
+            payment_method_label: payLabel,
+            date: dateVal,
+            notes,
+            status: 'pending'
+        });
+
+        document.getElementById('rec-transfer-sessions-modal')?.remove();
+        if (res && res.booking) {
+            this.appointments = this.applyVisitOverridesAndDeletions(ClinicLists.getAllAppointments());
+            this.saveStoredAppointments();
+            this.wcListType = 'sessions';
+            this.wcDayKey = res.booking.clinic_day_key || this.wcDayKey;
+            this.wcSelectedClinicId = res.booking.clinic_id;
+            this.switchWeeklyListType('sessions');
+            this.wcDayKey = res.booking.clinic_day_key || this.wcDayKey;
+            this.wcSelectedClinicId = res.booking.clinic_id;
+            if (dateVal) this.setCalendarValue('wc', 'wc-target-date', dateVal);
+            else this.setCalendarValue('wc', 'wc-target-date', '');
+            this.renderBookingPipeline();
+            this.renderWeeklyClinicsWorkspace();
+            this.renderAppointmentsTable();
+            this.updateShiftSummaryKPIs();
+            this.populateQuickReceiptSelect(res.booking.id);
+            Utils.showToast(`✅ تم نقل المريض (${res.booking.patient_name}) بنجاح إلى قائمة الجلسات (${res.booking.clinic_title})!`, 'success');
         }
     },
 
@@ -1859,7 +2186,7 @@ const ReceptionistApp = {
         const phone = document.getElementById('wc-qb-phone')?.value?.trim() || '';
         if (!name) return;
 
-        const targetDate = document.getElementById('wc-target-date')?.value || ClinicLists.getDateForWeekDay(this.wcDayKey);
+        const targetDate = document.getElementById('wc-target-date')?.value?.trim() || '';
         const procName = document.getElementById('wc-qb-proc')?.value || (this.wcListType === 'sessions' ? 'جلسة' : 'كشف');
         const amount = Number(document.getElementById('wc-qb-amount')?.value || 0);
         const timeSlot = document.getElementById('wc-qb-time')?.value || '14:00';

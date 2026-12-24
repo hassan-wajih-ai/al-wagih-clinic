@@ -53,19 +53,25 @@ const CallCenterApp = {
         if (docSel) docSel.innerHTML = docs.map(d => `<option value="${d}">${d}</option>`).join('');
 
         const procs = (typeof CatalogManager !== 'undefined' ? CatalogManager.getSheetProcedures() : null) ||
-            [{ label: 'كشف استشاري تخصصي', defaultPrice: 350 }, { label: 'جلسة علاج طبيعي وتأهيل', defaultPrice: 400 }, { label: 'استشارة ومتابعة', defaultPrice: 150 }];
+            [{ label: 'كشف استشاري تخصصي', defaultPrice: 0 }, { label: 'جلسة علاج طبيعي وتأهيل', defaultPrice: 0 }, { label: 'استشارة ومتابعة', defaultPrice: 0 }];
         if (procSel) {
-            procSel.innerHTML = procs.map(p => `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)</option>`).join('');
+            procSel.innerHTML = procs.map(p => {
+                const pr = Number(p.defaultPrice || 0);
+                return `<option value="${p.label}" data-price="${pr}">${p.label}${pr > 0 ? ' (' + pr + ' ج.م)' : ''}</option>`;
+            }).join('');
         }
 
         const dirBox = document.getElementById('cc-prices-directory-box');
         if (dirBox) {
-            dirBox.innerHTML = procs.map(p => `
+            dirBox.innerHTML = procs.map(p => {
+                const pr = Number(p.defaultPrice || 0);
+                return `
                 <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                     <span class="font-bold">${p.label}</span>
-                    <span class="font-mono font-black text-emerald-600">${Number(p.defaultPrice || 0).toLocaleString()} ج.م</span>
+                    <span class="font-mono font-black ${pr > 0 ? 'text-emerald-600' : 'text-amber-600'}">${pr > 0 ? pr.toLocaleString() + ' ج.م' : 'يُضاف يدوياً'}</span>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
     },
 

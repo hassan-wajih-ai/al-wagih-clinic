@@ -497,6 +497,23 @@ const RoleCommandMenu = {
                 });
             }
 
+            govItems.push({
+                icon: '📖',
+                label: 'تعليمات وخطوات التشغيل المرتبة (SOP)',
+                desc: 'خطوات العمل اليومية بالترتيب (1 ← 2 ← 3) حسب دورك مع إمكانية طباعتها',
+                action: () => {
+                    if (typeof AlWagihSOP !== 'undefined' && typeof AlWagihSOP.openForCurrentRole === 'function') {
+                        AlWagihSOP.openForCurrentRole();
+                    } else if (!document.getElementById('alwagih-sop-auto-script')) {
+                        const sc = document.createElement('script');
+                        sc.id = 'alwagih-sop-auto-script';
+                        sc.src = this._rel('js/floating_chatbot.js?v=20261224v6');
+                        sc.onload = () => { if (typeof AlWagihSOP !== 'undefined') AlWagihSOP.openForCurrentRole(); };
+                        document.body.appendChild(sc);
+                    }
+                }
+            });
+
             sections.push({
                 title: '🛡️ حوكمة الصلاحيات والمهام وحسابي',
                 color: 'slate',
@@ -591,8 +608,16 @@ const RoleCommandMenu = {
         if (typeof PatientRegistry === 'undefined' && !document.getElementById('alwagih-pr-auto-script')) {
             const sc = document.createElement('script');
             sc.id = 'alwagih-pr-auto-script';
-            sc.src = this._rel('js/patient_registry.js?v=20261224v5');
+            sc.src = this._rel('js/patient_registry.js?v=20261224v6');
             document.body.appendChild(sc);
+        }
+
+        // تحميل دليل وتعليمات التشغيل المرتبة (SOP) تلقائياً لكل يوزر
+        if (page !== 'queue' && typeof AlWagihSOP === 'undefined' && !document.getElementById('alwagih-sop-auto-script')) {
+            const sc2 = document.createElement('script');
+            sc2.id = 'alwagih-sop-auto-script';
+            sc2.src = this._rel('js/floating_chatbot.js?v=20261224v6');
+            document.body.appendChild(sc2);
         }
 
         // إزالة شريط الحوكمة الأسود القديم لتوحيد الشريط العلوي ومنع تكدس الصفحات

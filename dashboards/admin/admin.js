@@ -6339,7 +6339,10 @@ const ClinicAdminApp = {
 
         if (examSel) examSel.innerHTML = examDocs.map(d => `<option value="${d}">${d}</option>`).join('');
         if (supSel) supSel.innerHTML = supDocs.map(d => `<option value="${d}">${d}</option>`).join('');
-        if (procSel) procSel.innerHTML = procs.map(p => `<option value="${p.label}" data-price="${p.defaultPrice}">${p.label} (${p.defaultPrice} ج.م)${p.fromSheet ? ' ★' : ''}</option>`).join('');
+        if (procSel) procSel.innerHTML = procs.map(p => {
+            const pr = Number(p.defaultPrice || 0);
+            return `<option value="${p.label}" data-price="${pr}">${p.label}${pr > 0 ? ' (' + pr + ' ج.م)' : ''}</option>`;
+        }).join('');
         this.onAdminSheetProcChange();
         modal.classList.remove('hidden');
     },
@@ -6348,8 +6351,8 @@ const ClinicAdminApp = {
         const procSel = document.getElementById('adm-sh-proc');
         const amtEl = document.getElementById('adm-sh-amount');
         if (!procSel || !procSel.options || procSel.selectedIndex < 0) return;
-        const price = procSel.options[procSel.selectedIndex].getAttribute('data-price');
-        if (amtEl && price) amtEl.value = price;
+        const price = Number(procSel.options[procSel.selectedIndex].getAttribute('data-price') || 0);
+        if (amtEl) amtEl.value = price > 0 ? price : '';
     },
 
     async submitAdminSheetBooking(e) {

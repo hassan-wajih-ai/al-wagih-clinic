@@ -25,7 +25,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="../../css/style.css">
-    <script src="../../js/i18n.js?v=20261224v5"></script>
+    <script src="../../js/i18n.js?v=20261224v6"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
     <style>
         @media print {
@@ -307,7 +307,7 @@
                 </div>
             </div>
 
-            <!-- List Type Switcher (كشف ومتابعة vs جلسات) + Date Picker -->
+            <!-- List Type Switcher (كشف ومتابعة vs جلسات) + Optional Full Day/Month/Year Picker -->
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="wc-type-exam_followup" onclick="ReceptionistApp.switchWeeklyListType('exam_followup')" class="btn-press px-4 py-2.5 rounded-2xl text-xs font-black bg-sky-600 text-white shadow-md flex items-center gap-1.5">
@@ -317,9 +317,21 @@
                         <span>⚡</span> <span>قائمة حجز جلسات</span>
                     </button>
                 </div>
-                <div class="flex items-center gap-2 text-xs">
-                    <label class="font-bold text-slate-600 dark:text-slate-300">تاريخ اليوم المختار:</label>
-                    <input type="date" id="wc-target-date" onchange="ReceptionistApp.renderWeeklyClinicsWorkspace()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs font-bold text-slate-900 dark:text-white">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs bg-slate-50 dark:bg-slate-950 p-2 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <span class="font-black text-slate-600 dark:text-slate-300 px-1">📅 التاريخ (اختياري):</span>
+                    <select id="wc-date-day" onchange="ReceptionistApp.onWcCalendarChange()" title="اليوم (أيام الشهر كامل 1-31)" class="px-2 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs text-slate-900 dark:text-white">
+                        <option value="">اليوم (اختياري)</option>
+                    </select>
+                    <select id="wc-date-month" onchange="ReceptionistApp.onWcCalendarChange(true)" title="الشهر كامل" class="px-2 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs text-slate-900 dark:text-white">
+                        <option value="">الشهر (اختياري)</option>
+                    </select>
+                    <select id="wc-date-year" onchange="ReceptionistApp.onWcCalendarChange(true)" title="السنة" class="px-2 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white">
+                        <option value="">السنة</option>
+                    </select>
+                    <button type="button" onclick="ReceptionistApp.openAddYearModal('wc')" class="btn-press px-2 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-950 dark:text-indigo-200 text-indigo-800 font-black text-[11px]" title="إضافة سنة جديدة للقائمة">➕ سنة</button>
+                    <button type="button" onclick="ReceptionistApp.setWcDateToday()" class="btn-press px-2 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-200 text-sky-800 font-bold text-[11px]">اليوم</button>
+                    <button type="button" onclick="ReceptionistApp.clearWcDateOptional()" class="btn-press px-2 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[11px]" title="حجز بدون تحديد تاريخ">✖️ بدون تاريخ</button>
+                    <input type="hidden" id="wc-target-date" value="">
                 </div>
             </div>
 
@@ -376,7 +388,7 @@
                                 <select id="wc-qb-proc" onchange="ReceptionistApp.onQuickClinicProcChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold text-xs"></select>
                             </div>
                             <div class="sm:col-span-2">
-                                <input type="number" id="wc-qb-amount" min="0" value="300" placeholder="المبلغ" class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-slate-950 font-mono font-black text-xs text-emerald-700 dark:text-emerald-300">
+                                <input type="number" id="wc-qb-amount" min="0" value="" placeholder="السعر يدوياً (ج.م)" class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-slate-950 font-mono font-black text-xs text-emerald-700 dark:text-emerald-300">
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs items-center">
@@ -412,7 +424,7 @@
                                     <th class="py-2.5 px-2.5">اسم المريض والهاتف</th>
                                     <th class="py-2.5 px-2.5">النوع والمبلغ</th>
                                     <th class="py-2.5 px-2.5">الحالة</th>
-                                    <th class="py-2.5 px-2.5 text-center">تأكيد الحجز والإيصال</th>
+                                    <th class="py-2.5 px-2.5 text-center">تأكيد الحجز • طباعة الإيصال • التحويل للجلسات</th>
                                 </tr>
                             </thead>
                             <tbody id="wc-roster-tbody" class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -535,13 +547,28 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">تاريخ الجلسة / الكشف</label>
-                        <input type="date" id="modal-date" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div class="sm:col-span-8">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">تاريخ الجلسة / الكشف <span class="text-[10px] font-semibold text-teal-600">(اختياري — أيام الشهر كامل + إضافة سنين)</span></label>
+                            <button type="button" onclick="ReceptionistApp.clearModalDateOptional()" class="text-[10px] font-bold text-slate-500 hover:text-rose-600">✖️ بدون تاريخ</button>
+                        </div>
+                        <div class="grid grid-cols-12 gap-1.5">
+                            <select id="modal-date-day" onchange="ReceptionistApp.onModalCalendarChange()" class="col-span-3 px-2 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold">
+                                <option value="">اليوم</option>
+                            </select>
+                            <select id="modal-date-month" onchange="ReceptionistApp.onModalCalendarChange(true)" class="col-span-4 px-2 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold">
+                                <option value="">الشهر</option>
+                            </select>
+                            <select id="modal-date-year" onchange="ReceptionistApp.onModalCalendarChange(true)" class="col-span-3 px-2 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono font-bold">
+                                <option value="">السنة</option>
+                            </select>
+                            <button type="button" onclick="ReceptionistApp.openAddYearModal('modal')" class="col-span-2 btn-press px-1.5 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 text-[11px] font-black" title="إضافة سنة">+سنة</button>
+                        </div>
+                        <input type="hidden" id="modal-date" value="">
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">موعد الجلسة</label>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">موعد الجلسة (اختياري)</label>
                         <input type="time" id="modal-time" value="14:00" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono">
                     </div>
                 </div>
@@ -599,12 +626,12 @@
 
                     <div class="grid grid-cols-3 gap-3">
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">قيمة الإجراء (ج.م)</label>
-                            <input type="number" id="modal-amount" value="400" min="0" step="10" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-black font-mono">
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">قيمة الإجراء (يدوياً - ج.م)</label>
+                            <input type="number" id="modal-amount" value="" min="0" step="10" placeholder="أدخل السعر يدوياً" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-black font-mono">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-1">المدفوع الآن (ج.م)</label>
-                            <input type="number" id="modal-paid-amount" value="400" min="0" step="10" class="w-full px-3 py-2 text-xs rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-950 text-emerald-700 dark:text-emerald-300 font-black font-mono">
+                            <input type="number" id="modal-paid-amount" value="" min="0" step="10" placeholder="المبلغ المدفوع" class="w-full px-3 py-2 text-xs rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-950 text-emerald-700 dark:text-emerald-300 font-black font-mono">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-rose-700 dark:text-rose-400 mb-1">المتبقي على المريض</label>
@@ -841,23 +868,23 @@
     <div id="rec-print-area"></div>
 
     <!-- Scripts -->
-    <script src="../../js/config.js?v=20261224v5"></script>
-    <script src="../../js/utils.js?v=20261224v5"></script>
-    <script src="../../js/audit_log.js?v=20261224v5"></script>
-    <script src="../../js/auth.js?v=20261224v5"></script>
-    <script src="../../js/doctor_commissions.js?v=20261224v5"></script>
-    <script src="../../js/role_command_menu.js?v=20261224v5"></script>
-    <script src="../../js/branch_manager.js?v=20261224v5"></script>
-    <script src="../../js/center_branding.js?v=20261224v5"></script>
-    <script src="../../js/sheets_sync.js?v=20261224v5"></script>
-    <script src="../../js/catalog_manager.js?v=20261224v5"></script>
-    <script src="../../js/clinic_lists.js?v=20261224v5"></script>
-    <script src="../../js/patient_emr360.js?v=20261224v5"></script>
-    <script src="../../js/patient_registry.js?v=20261224v5"></script>
-    <script src="../../js/smart_booking.js?v=20261224v5"></script>
-    <script src="../../js/reports.js?v=20261224v5"></script>
-    <script src="../../js/enterprise_systems.js?v=20261224v5"></script>
-    <script src="../../js/floating_chatbot.js?v=20261224v5"></script>
-    <script src="receptionist.js?v=20261224v5"></script>
+    <script src="../../js/config.js?v=20261224v6"></script>
+    <script src="../../js/utils.js?v=20261224v6"></script>
+    <script src="../../js/audit_log.js?v=20261224v6"></script>
+    <script src="../../js/auth.js?v=20261224v6"></script>
+    <script src="../../js/doctor_commissions.js?v=20261224v6"></script>
+    <script src="../../js/role_command_menu.js?v=20261224v6"></script>
+    <script src="../../js/branch_manager.js?v=20261224v6"></script>
+    <script src="../../js/center_branding.js?v=20261224v6"></script>
+    <script src="../../js/sheets_sync.js?v=20261224v6"></script>
+    <script src="../../js/catalog_manager.js?v=20261224v6"></script>
+    <script src="../../js/clinic_lists.js?v=20261224v6"></script>
+    <script src="../../js/patient_emr360.js?v=20261224v6"></script>
+    <script src="../../js/patient_registry.js?v=20261224v6"></script>
+    <script src="../../js/smart_booking.js?v=20261224v6"></script>
+    <script src="../../js/reports.js?v=20261224v6"></script>
+    <script src="../../js/enterprise_systems.js?v=20261224v6"></script>
+    <script src="../../js/floating_chatbot.js?v=20261224v6"></script>
+    <script src="receptionist.js?v=20261224v6"></script>
 </body>
 </html>

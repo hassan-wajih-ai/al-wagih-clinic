@@ -186,17 +186,17 @@ const CatalogManager = {
             ? SheetsSync.STANDARD_PROCEDURES.map((p, i) => ({
                 id: 'sp_' + (i + 1),
                 label: p.label,
-                defaultPrice: Number(p.defaultPrice || 400),
-                category: p.fromSheet ? 'إجراء شيت العيادة' : 'إجراء تأهيل وعلاج طبيعي',
+                defaultPrice: Number(p.defaultPrice || 0),
+                category: p.fromSheet ? 'إجراء عيادة أساسي' : 'إجراء تأهيل وجلسات',
                 notes: p.notes || '',
                 fromSheet: Boolean(p.fromSheet)
             }))
             : [
-                { id: 'sp_1', label: 'جلسة', defaultPrice: 400, category: 'إجراء شيت العيادة', notes: '', fromSheet: true },
-                { id: 'sp_2', label: 'كشف وجلسة', defaultPrice: 600, category: 'إجراء شيت العيادة', notes: '', fromSheet: true },
-                { id: 'sp_3', label: 'كشف', defaultPrice: 300, category: 'إجراء شيت العيادة', notes: '', fromSheet: true },
-                { id: 'sp_4', label: 'استشارة', defaultPrice: 250, category: 'إجراء شيت العيادة', notes: '', fromSheet: true },
-                { id: 'sp_5', label: 'متابعة', defaultPrice: 200, category: 'إجراء شيت العيادة', notes: '', fromSheet: true }
+                { id: 'sp_1', label: 'كشف', defaultPrice: 0, category: 'إجراء عيادة أساسي', notes: '', fromSheet: true },
+                { id: 'sp_2', label: 'متابعة', defaultPrice: 0, category: 'إجراء عيادة أساسي', notes: '', fromSheet: true },
+                { id: 'sp_3', label: 'استشارة', defaultPrice: 0, category: 'إجراء عيادة أساسي', notes: '', fromSheet: true },
+                { id: 'sp_4', label: 'كشف وجلسة', defaultPrice: 0, category: 'إجراء عيادة أساسي', notes: '', fromSheet: true },
+                { id: 'sp_5', label: 'جلسة', defaultPrice: 0, category: 'إجراء عيادة أساسي', notes: '', fromSheet: true }
             ];
         return base;
     },
@@ -244,7 +244,7 @@ const CatalogManager = {
         const stored = this._readJSON(this.KEYS.CLINIC_PROCS);
         if (stored) return stored;
         if (typeof MedicalCatalog !== 'undefined' && Array.isArray(MedicalCatalog.clinicProcedures)) {
-            return MedicalCatalog.clinicProcedures.map((p, i) => ({ ...p, id: p.id || ('cp_' + (i + 1)) }));
+            return MedicalCatalog.clinicProcedures.map((p, i) => ({ ...p, fee: 0, id: p.id || ('cp_' + (i + 1)) }));
         }
         return [];
     },
@@ -585,14 +585,14 @@ const CatalogManager = {
         } else if (tab === 'sheet_procs') {
             fields.innerHTML = `
                 <div class="sm:col-span-2"><label class="block text-[10px] font-bold mb-1">اسم الإجراء / الجلسة *</label><input id="cm-f-name" type="text" required value="${esc(item?.label || '')}" placeholder="مثال: جلسة علاج طبيعي / ليزر / كشف..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold"></div>
-                <div><label class="block text-[10px] font-bold mb-1">السعر (ج.م) *</label><input id="cm-f-price" type="number" min="0" required value="${item?.defaultPrice ?? 400}" class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-white dark:bg-slate-900 font-mono font-black text-emerald-700"></div>
+                <div><label class="block text-[10px] font-bold mb-1">السعر اليدوي (ج.م — اختياري / 0 = إدخال عند الحجز)</label><input id="cm-f-price" type="number" min="0" value="${item?.defaultPrice ?? ''}" placeholder="يُضاف يدوياً" class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-white dark:bg-slate-900 font-mono font-black text-emerald-700"></div>
                 <div><label class="block text-[10px] font-bold mb-1">التصنيف</label><input id="cm-f-cat" type="text" value="${esc(item?.category || 'إجراء عيادة')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"></div>
             `;
         } else if (tab === 'clinic_procs') {
             fields.innerHTML = `
                 <div><label class="block text-[10px] font-bold mb-1">الكود</label><input id="cm-f-code" type="text" value="${esc(item?.code || '')}" placeholder="PROC-100" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"></div>
                 <div><label class="block text-[10px] font-bold mb-1">اسم الإجراء بالعربي *</label><input id="cm-f-name" type="text" required value="${esc(item?.name_ar || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold"></div>
-                <div><label class="block text-[10px] font-bold mb-1">السعر (ج.م) *</label><input id="cm-f-price" type="number" min="0" required value="${item?.fee ?? 500}" class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-white dark:bg-slate-900 font-mono font-black"></div>
+                <div><label class="block text-[10px] font-bold mb-1">السعر اليدوي (ج.م — اختياري)</label><input id="cm-f-price" type="number" min="0" value="${item?.fee ?? ''}" placeholder="يُضاف يدوياً" class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-white dark:bg-slate-900 font-mono font-black"></div>
                 <div><label class="block text-[10px] font-bold mb-1">نسبة الطبيب (%)</label><input id="cm-f-comm" type="number" min="0" max="100" value="${item?.doctor_commission_rate ?? 35}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"></div>
             `;
         } else if (tab === 'lab_tests') {
