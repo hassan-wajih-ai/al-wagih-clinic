@@ -116,10 +116,13 @@
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        <div class="sm:col-span-4"><label class="block font-bold mb-1">بحث في الفحوصات</label><input type="text" id="rad-f-search" oninput="RadiologyApp.populateExamSelect()" placeholder="🔍 رنين فقرات، أشعة ركبة، بانوراما..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></div>
-                        <div class="sm:col-span-6"><label class="block font-bold mb-1">اختر الفحص المطلوب *</label><select id="rad-f-exam" onchange="RadiologyApp.recalcCost()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></select></div>
-                        <div class="sm:col-span-2"><label class="block font-bold mb-1">المدفوع (ج.م)</label><input type="number" id="rad-f-paid" min="0" value="0" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-black text-emerald-700"></div>
+                        <div class="sm:col-span-3"><label class="block font-bold mb-1">بحث في الفحوصات</label><input type="text" id="rad-f-search" oninput="RadiologyApp.populateExamSelect()" placeholder="🔍 رنين، أشعة، سونار..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></div>
+                        <div class="sm:col-span-4"><label class="block font-bold mb-1">اختر الفحص المطلوب *</label><select id="rad-f-exam" onchange="RadiologyApp.recalcCost()" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></select></div>
+                        <div class="sm:col-span-2"><label class="block font-bold mb-1">📅 تاريخ الجهاز</label><input type="date" id="rad-f-date" onchange="RadiologyApp.checkDeviceConflictUI()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"></div>
+                        <div class="sm:col-span-2"><label class="block font-bold mb-1">⏰ موعد الجهاز</label><input type="time" id="rad-f-slot" value="12:00" onchange="RadiologyApp.checkDeviceConflictUI()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"></div>
+                        <div class="sm:col-span-1"><label class="block font-bold mb-1">المدفوع</label><input type="number" id="rad-f-paid" min="0" value="0" class="w-full px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-black text-emerald-700"></div>
                     </div>
+                    <div id="rad-device-conflict-alert" class="hidden p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-400 text-rose-700 dark:text-rose-300 text-xs font-black"></div>
 
                     <!-- Contrast Safety Checklist (auto shown for Contrast exams) -->
                     <div id="rad-contrast-safety-box" class="hidden p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border-2 border-rose-300 dark:border-rose-800 space-y-2">
@@ -175,13 +178,19 @@
                 </div>
                 <div><label class="block font-bold mb-1">التقنية والموجودات الإشعاعية (Findings):</label><textarea id="rad-rep-findings" rows="5" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 leading-relaxed"></textarea></div>
                 <div><label class="block font-bold mb-1">الخلاصة والاستنتاج الإشعاعي (Impression / Conclusion):</label><textarea id="rad-rep-impression" rows="3" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></textarea></div>
-                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                    <label class="font-bold">🖼️ إرفاق صورة أشعة (اختياري — تظهر مع التقرير): <input type="file" id="rad-rep-image-input" accept="image/*" onchange="RadiologyApp.handleImageAttach(this)" class="mr-2 text-[11px]"></label>
-                    <img id="rad-rep-image-preview" class="hidden h-20 rounded-xl border border-slate-300 object-contain" alt="صورة الأشعة">
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="font-bold">🖼️ إرفاق صورة أشعة (اختياري — تظهر مع التقرير): <input type="file" id="rad-rep-image-input" accept="image/*" onchange="RadiologyApp.handleImageAttach(this)" class="mr-2 text-[11px]"></label>
+                        <img id="rad-rep-image-preview" class="hidden h-20 rounded-xl border border-slate-300 object-contain" alt="صورة الأشعة">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-indigo-800 dark:text-indigo-300 mb-1">🖥️ رابط صور الأشعة / DICOM Viewer (OHIF / PACS / Cloud Link — اختياري):</label>
+                        <input type="url" id="rad-rep-dicom-url" dir="ltr" placeholder="https://viewer.ohif.org/viewer?StudyInstanceUIDs=..." class="w-full px-3 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 font-mono text-[11px]">
+                    </div>
                 </div>
                 <div class="flex justify-end gap-2">
                     <button type="button" onclick="RadiologyApp.saveRadReport(false)" class="btn-press px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">✅ حفظ واعتماد التقرير</button>
-                    <button type="button" onclick="RadiologyApp.saveRadReport(true)" class="btn-press px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black shadow-md">🖨️ اعتماد وطباعة التقرير الرسمي A4 (فيزيو إكسبيرت)</button>
+                    <button type="button" onclick="RadiologyApp.saveRadReport(true)" class="btn-press px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black shadow-md">🖨️ اعتماد وطباعة التقرير الرسمي A4</button>
                 </div>
             </div>
         </div>

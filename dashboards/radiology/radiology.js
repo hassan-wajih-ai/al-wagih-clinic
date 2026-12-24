@@ -171,11 +171,43 @@ const RadiologyApp = {
         if (paidIn) paidIn.value = patientPay;
     },
 
+    checkDeviceConflict(modality, date, slot) {
+        if (!modality || !date || !slot) return null;
+        return this.getOrders().find(o => o.status !== 'cancelled' && o.modality === modality && o.date === date && o.time_slot === slot) || null;
+    },
+
+    checkDeviceConflictUI() {
+        const sel = document.getElementById('rad-f-exam');
+        const opt = sel && sel.options[sel.selectedIndex];
+        const mod = opt?.dataset?.mod || document.getElementById('rad-f-mod')?.value || 'X-Ray';
+        const date = document.getElementById('rad-f-date')?.value || new Date().toISOString().slice(0, 10);
+        const slot = document.getElementById('rad-f-slot')?.value || '12:00';
+        const conflict = this.checkDeviceConflict(mod, date, slot);
+        const box = document.getElementById('rad-device-conflict-alert');
+        if (!box) return conflict;
+        if (conflict) {
+            box.textContent = `⚠️ تضارب في جدول جهاز (${mod}): محجوز مسبقاً للمريض «${conflict.patient_name}» في ${date} الساعة ${slot} — يرجى اختيار موعد آخر!`;
+            box.classList.remove('hidden');
+        } else {
+            box.classList.add('hidden');
+        }
+        return conflict;
+    },
+
     submitNewRadBooking(e) {
         if (e) e.preventDefault();
         const sel = document.getElementById('rad-f-exam');
         const opt = sel && sel.options[sel.selectedIndex];
         if (!opt) return;
+        const modality = opt.dataset.mod || 'X-Ray';
+        const schedDate = document.getElementById('rad-f-date')?.value || new Date().toISOString().slice(0, 10);
+        const schedSlot = document.getElementById('rad-f-slot')?.value || '12:00';
+        const conflict = this.checkDeviceConflict(modality, schedDate, schedSlot);
+        if (conflict) {
+            this.checkDeviceConflictUI();
+            if (typeof Utils !== 'undefined') Utils.showToast(`⛔ تضارب موعد على جهاز ${modality} الساعة ${schedSlot} (محجوز لـ ${conflict.patient_name}) — اختر وقتاً آخر!`, 'error');
+            return;
+        }
         const hasContrast = opt.dataset.contrast === '1';
         if (hasContrast) {
             const fasting = document.getElementById('rad-safe-fasting')?.checked;
@@ -212,7 +244,9 @@ const RadiologyApp = {
             net_cost: net,
             paid,
             status: 'pending',
-            date: new Date().toISOString().slice(0, 10)
+            date: schedDate,
+            time_slot: schedSlot,
+            created_at: new Date().toISOString()
         };
 
         const orders = this.getOrders();
@@ -248,11 +282,13 @@ const RadiologyApp = {
                 <td class="py-2.5 px-3"><strong>${o.exam_name}</strong><div class="text-[10px] font-mono text-purple-600">${o.modality}</div></td>
                 <td class="py-2.5 px-3 font-bold ${o.contrast ? 'text-rose-600' : 'text-emerald-700'}">${o.contrast ? '⚠️ بالصبغة' : 'عادي'}</td>
                 <td class="py-2.5 px-3 font-mono font-black">${Number(o.net_cost !== undefined ? o.net_cost : (o.cost || 0)).toLocaleString()} ج.م</td>
-                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${o.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${o.status === 'completed' ? '✅ تقرير معتمد' : '⏳ قيد التصوير'}</span></td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${o.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${o.status === 'completed' ? '✅ تقرير معتمد' : '⏳ قيد التصوير'}</span>${o.time_slot ? `<div class="text-[9px] font-mono text-slate-500 mt-0.5">⏰ ${o.date || ''} ${o.time_slot}</div>` : ''}${o.tat_label ? `<div class="text-[9px] font-mono text-purple-600">⏱️ TAT: ${o.tat_label}</div>` : ''}</td>
                 <td class="py-2.5 px-3 text-center">
-                    <div class="flex items-center justify-center gap-1">
+                    <div class="flex items-center justify-center gap-1 flex-wrap">
                         <button type="button" onclick="RadiologyApp.openReportEditor('${o.id}')" class="px-2 py-1 rounded-lg bg-purple-600 text-white text-[10px] font-black">📝 تقرير</button>
+                        ${o.dicom_url ? `<a href="${o.dicom_url}" target="_blank" class="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-black">🖥️ DICOM ↗</a>` : ''}
                         ${o.status === 'completed' ? `<button type="button" onclick="RadiologyApp.printRadReport('${o.id}')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-black">🖨️ طباعة</button>` : ''}
+                        ${o.status === 'completed' ? `<button type="button" onclick="RadiologyApp.openResultShareModal('${o.id}')" class="px-2 py-1 rounded-lg bg-teal-600 text-white text-[10px] font-black">📲 QR / واتساب</button>` : ''}
                         <button type="button" onclick="RadiologyApp.printRadReceiptById('${o.id}')" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-[10px] font-bold">🧾 إيصال</button>
                     </div>
                 </td>
@@ -280,6 +316,8 @@ const RadiologyApp = {
         document.getElementById('rad-rep-sub').textContent = `المريض: ${o.patient_name} (${o.patient_id || ''}) • الجهاز: ${o.modality}`;
         document.getElementById('rad-rep-findings').value = o.report_findings || '';
         document.getElementById('rad-rep-impression').value = o.report_impression || '';
+        const dicomIn = document.getElementById('rad-rep-dicom-url');
+        if (dicomIn) dicomIn.value = o.dicom_url || '';
         const img = document.getElementById('rad-rep-image-preview');
         if (img) {
             if (this.attachedImageDataUrl) { img.src = this.attachedImageDataUrl; img.classList.remove('hidden'); }
@@ -315,13 +353,65 @@ const RadiologyApp = {
         if (!o) return;
         o.report_findings = document.getElementById('rad-rep-findings')?.value?.trim() || '';
         o.report_impression = document.getElementById('rad-rep-impression')?.value?.trim() || '';
+        o.dicom_url = document.getElementById('rad-rep-dicom-url')?.value?.trim() || '';
         o.attached_image = this.attachedImageDataUrl || '';
         o.status = 'completed';
         o.completed_at = new Date().toISOString();
+        const startMs = Date.parse(o.created_at || '');
+        const endMs = Date.parse(o.completed_at);
+        const mins = (!isNaN(startMs) && !isNaN(endMs)) ? Math.max(1, Math.round((endMs - startMs) / 60000)) : 20;
+        o.tat_minutes = mins;
+        o.tat_label = mins >= 60 ? `${Math.floor(mins / 60)} س ${mins % 60} د` : `${mins} دقيقة`;
+        o.patient_result_url = this.buildPatientResultUrl(o.id);
         this.saveOrders(orders);
         this.refreshAll();
-        if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم اعتماد تقرير الأشعة للمريض ${o.patient_name}`, 'success');
+        if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم اعتماد تقرير الأشعة (${o.exam_name}) — متاح الآن في بوابة المريض!`, 'success');
         if (shouldPrint) this.printRadReport(o.id);
+    },
+
+    buildPatientResultUrl(orderId) {
+        const base = window.location.href.replace(/\/dashboards\/radiology\/.*$/i, '/dashboards/patient/index.html');
+        return `${base}?result_type=rad&result_id=${encodeURIComponent(orderId)}`;
+    },
+
+    openResultShareModal(orderId) {
+        const o = this.getOrders().find(x => x.id === orderId);
+        if (!o) return;
+        const url = this.buildPatientResultUrl(o.id);
+        document.getElementById('rad-share-qr-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'rad-share-qr-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-3 text-xs text-center">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5 text-right">
+                    <h3 class="text-sm font-black text-slate-900 dark:text-white">📲 رابط وQR تقرير الأشعة وإشعار المريض</h3>
+                    <button type="button" onclick="document.getElementById('rad-share-qr-modal')?.remove()" class="text-slate-400 font-bold">✕</button>
+                </div>
+                <div class="p-3 rounded-2xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 space-y-1">
+                    <div class="font-black text-purple-900 dark:text-purple-200">${o.patient_name} — ${o.exam_name}</div>
+                    <div class="font-mono text-[11px] text-slate-500">${o.id} • ${o.modality} ${o.dicom_url ? '• 🖥️ DICOM مرفق' : ''}</div>
+                </div>
+                <input type="text" readonly value="${url}" dir="ltr" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-[10px]">
+                <div class="flex flex-wrap justify-center gap-2 pt-1">
+                    <button type="button" onclick="RadiologyApp.notifyPatientWhatsApp('${o.id}')" class="btn-press px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow">💬 إرسال إشعار واتساب</button>
+                    <a href="../patient/index.html?result_type=rad&result_id=${encodeURIComponent(o.id)}" target="_blank" class="btn-press px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black shadow">🔗 فتح ببوابة المريض ↗</a>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    notifyPatientWhatsApp(orderId) {
+        const o = this.getOrders().find(x => x.id === orderId);
+        if (!o) return;
+        const phone = String(o.patient_phone || '').replace(/[^\d]/g, '');
+        const intl = phone ? (phone.startsWith('20') ? phone : (phone.startsWith('0') ? '2' + phone : '20' + phone)) : '';
+        const url = this.buildPatientResultUrl(o.id);
+        const msg = `🏥 ${this._center().centerName}\n✅ مرحباً أ/ ${o.patient_name}\nتقرير الأشعة (${o.exam_name} - ${o.modality}) جاهز ومعتمد الآن.\n🔗 رابط التقرير الرسمي:\n${url}${o.dicom_url ? '\n🖥️ رابط صور DICOM:\n' + o.dicom_url : ''}\nمع تمنياتنا بدوام الصحة 🌸`;
+        if (intl) window.open(`https://wa.me/${intl}?text=${encodeURIComponent(msg)}`, '_blank');
+        if (typeof Utils !== 'undefined') Utils.showToast(`💬 تم تجهيز إشعار جاهزية الأشعة للمريض (${o.patient_name})!`, 'success');
     },
 
     printRadReport(orderId) {
@@ -342,6 +432,7 @@ const RadiologyApp = {
                 <div style="margin-bottom:14px;"><strong>الموجودات الإشعاعية (Findings):</strong><div style="padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;white-space:pre-line;margin-top:4px;" dir="auto">${o.report_findings || '—'}</div></div>
                 <div style="margin-bottom:14px;"><strong>الخلاصة التشخيصية (Impression):</strong><div style="padding:12px;background:#f5f3ff;border:1px solid #c4b5fd;border-radius:10px;font-weight:bold;white-space:pre-line;margin-top:4px;" dir="auto">${o.report_impression || '—'}</div></div>
                 ${o.attached_image ? `<div style="text-align:center;margin:14px 0;"><img src="${o.attached_image}" style="max-height:260px;border-radius:10px;border:1px solid #cbd5e1;"></div>` : ''}
+                ${o.dicom_url ? `<div style="margin:12px 0;padding:10px;background:#eef2ff;border:1px solid #a5b4fc;border-radius:10px;font-size:12px;"><strong>🖥️ رابط صور الأشعة (DICOM Viewer):</strong> <a href="${o.dicom_url}" target="_blank" style="color:#4338ca;font-family:monospace;">${o.dicom_url}</a></div>` : ''}
                 <div style="margin-top:30px;display:flex;justify-content:space-between;font-size:12px;border-top:1px dashed #cbd5e1;padding-top:12px;">
                     <div>استشاري الأشعة التشخيصية: .............................</div>
                     <div>خاتم ${this._center().centerName}</div>

@@ -192,7 +192,8 @@
                         <select id="lab-orders-status-filter" onchange="LabApp.renderOrdersTable()" class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
                             <option value="all">كل الحالات</option>
                             <option value="pending_sampling">🩸 بانتظار السحب</option>
-                            <option value="sampled">🧪 تم السحب (قيد التحليل)</option>
+                            <option value="sampled">🧪 تم السحب</option>
+                            <option value="analyzing">🔬 قيد التحليل</option>
                             <option value="completed">✅ نتيجة معتمدة</option>
                         </select>
                     </div>
@@ -235,7 +236,18 @@
                         <h4 id="lab-res-editor-title" class="text-sm font-black text-indigo-900 dark:text-indigo-200">إدخال النتيجة</h4>
                         <p id="lab-res-editor-sub" class="text-[11px] text-slate-500"></p>
                     </div>
-                    <button type="button" onclick="document.getElementById('lab-result-editor-card').classList.add('hidden')" class="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">✕ إغلاق</button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="lab-res-gender" onchange="LabApp.applyAgeGenderRefRanges()" class="px-2.5 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 dark:bg-slate-950 font-bold text-xs">
+                            <option value="male">👨 ذكر (Male Ref)</option>
+                            <option value="female">👩 أنثى (Female Ref)</option>
+                        </select>
+                        <select id="lab-res-age-group" onchange="LabApp.applyAgeGenderRefRanges()" class="px-2.5 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 dark:bg-slate-950 font-bold text-xs">
+                            <option value="adult">بالغ (Adult 18-65)</option>
+                            <option value="child">طفل (Pediatric &lt;18)</option>
+                            <option value="senior">مسن (Senior 65+)</option>
+                        </select>
+                        <button type="button" onclick="document.getElementById('lab-result-editor-card').classList.add('hidden')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">✕ إغلاق</button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
                     <table class="w-full text-right text-xs">
@@ -266,7 +278,7 @@
                 </div>
                 <div class="flex flex-wrap justify-end gap-2">
                     <button type="button" onclick="LabApp.saveLabResult(false)" class="btn-press px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">✅ اعتماد وحفظ النتيجة</button>
-                    <button type="button" onclick="LabApp.saveLabResult(true)" class="btn-press px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black shadow-md">🖨️ اعتماد وطباعة تقرير النتيجة (فيزيو إكسبيرت)</button>
+                    <button type="button" onclick="LabApp.saveLabResult(true)" class="btn-press px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black shadow-md">🖨️ اعتماد وطباعة تقرير النتيجة</button>
                 </div>
             </div>
         </div>

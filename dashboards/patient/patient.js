@@ -40,6 +40,7 @@ const PatientApp = {
         this.renderPatientPrescriptions();
         this.renderPatientProcedures();
         this.bindEvents();
+        this.checkQrUrlResult();
 
         window.addEventListener('alwagih_language_changed', () => {
             this.renderAppointmentsTable();
@@ -295,17 +296,72 @@ const PatientApp = {
         ];
     },
 
+    _getLiveDiagnosticResults() {
+        const k = (base) => (typeof BranchManager !== 'undefined' && BranchManager.storageKey) ? BranchManager.storageKey(base) : base;
+        const live = [];
+        try {
+            const labs = JSON.parse(localStorage.getItem(k('alwagih_lab_orders')) || '[]') || [];
+            labs.filter(o => o.status === 'completed').forEach(o => {
+                const summary = Array.isArray(o.results) && o.results.length > 0
+                    ? o.results.slice(0, 3).map(r => `${r.name}: ${r.value} ${r.unit || ''} (${r.flag || 'Normal'})`).join(' • ')
+                    : (o.lab_comment || 'نتيجة معتمدة وموثقة');
+                live.push({
+                    id: o.id,
+                    code: o.sample_barcode || o.id,
+                    kind: 'lab',
+                    type: 'تحاليل مخبرية',
+                    icon: '🧪',
+                    name: o.test_name || 'تحليل طبي',
+                    patient_name: o.patient_name || '',
+                    date: String(o.completed_at || o.created_at || '').slice(0, 10),
+                    tat_label: o.tat_label || '',
+                    status: 'معتمدة ومكتملة',
+                    status_class: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+                    summary,
+                    doctor: o.doctor_name || 'قسم المعمل (LIS)',
+                    raw: o
+                });
+            });
+        } catch (e) {}
+        try {
+            const rads = JSON.parse(localStorage.getItem(k('alwagih_rad_orders')) || '[]') || [];
+            rads.filter(o => o.status === 'completed').forEach(o => {
+                live.push({
+                    id: o.id,
+                    code: o.id,
+                    kind: 'rad',
+                    type: 'أشعة تشخيصية',
+                    icon: '🩻',
+                    name: `${o.exam_name || 'فحص أشعة'} (${o.modality || 'RIS'})`,
+                    patient_name: o.patient_name || '',
+                    date: String(o.completed_at || o.date || '').slice(0, 10),
+                    tat_label: o.tat_label || '',
+                    dicom_url: o.dicom_url || '',
+                    status: 'تقرير معتمد وموقع',
+                    status_class: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+                    summary: o.report_impression || o.report_findings || 'تقرير إشعاعي معتمد',
+                    doctor: o.doctor_name || 'قسم الأشعة التشخيصية (RIS)',
+                    raw: o
+                });
+            });
+        } catch (e) {}
+        return live;
+    },
+
     renderMedicalResultsTable() {
         const tbody = document.getElementById('patient-results-table');
         if (!tbody) return;
 
-        const results = [
+        const liveResults = this._getLiveDiagnosticResults();
+        const demoResults = [
             {
                 id: 'res_lab_1',
                 code: 'LAB-2026-8801',
+                kind: 'lab',
                 type: 'تحاليل مخبرية',
                 icon: '🧪',
-                name: 'صورة دم كاملة (CBC Glycated & Panel)',
+                name: 'صورة دم كاملة (CBC Panel)',
+                patient_name: 'مريض نموذج',
                 date: '2026-11-15',
                 status: 'معتمدة ومكتملة',
                 status_class: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
@@ -315,9 +371,11 @@ const PatientApp = {
             {
                 id: 'res_rad_1',
                 code: 'RAD-2026-4401',
+                kind: 'rad',
                 type: 'أشعة تشخيصية',
                 icon: '🩻',
                 name: 'رنين مغناطيسي على الفقرات القطنية (Lumbar MRI)',
+                patient_name: 'مريض نموذج',
                 date: '2026-11-15',
                 status: 'معتمد وموقع',
                 status_class: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
@@ -326,14 +384,19 @@ const PatientApp = {
             }
         ];
 
+        const results = liveResults.length > 0 ? liveResults : demoResults;
+        this._displayedResults = results;
+
         tbody.innerHTML = results.map(r => `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                 <td class="py-3.5 px-4 font-mono font-bold text-cyan-700 dark:text-cyan-400 text-xs">
-                    ${r.code}
+                    <div>${r.code}</div>
+                    ${r.tat_label ? `<div class="text-[10px] text-indigo-500">⏱️ TAT: ${r.tat_label}</div>` : ''}
                 </td>
                 <td class="py-3.5 px-4">
-                    <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                         <span>${r.icon}</span> <span>${r.name}</span>
+                        ${r.patient_name ? `<span class="text-[10px] text-slate-400">(${r.patient_name})</span>` : ''}
                     </div>
                     <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${r.summary}</div>
                 </td>
@@ -347,11 +410,12 @@ const PatientApp = {
                     <div class="text-[10px] text-slate-400 mt-0.5">${r.doctor}</div>
                 </td>
                 <td class="py-3.5 px-4 text-center">
-                    <div class="flex items-center justify-center gap-2">
-                        <button onclick="PatientApp.openResultDetail('${r.code}')" class="btn-press px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 dark:bg-slate-800 text-white shadow-sm flex items-center gap-1">
+                    <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                        <button onclick="PatientApp.openResultDetail('${r.id}')" class="btn-press px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 dark:bg-slate-800 text-white shadow-sm flex items-center gap-1">
                             <span>📄</span> <span>عرض التقرير</span>
                         </button>
-                        <button onclick="PatientApp.sendResultWhatsApp('${r.code}', '${r.name}')" class="btn-press px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center gap-1" title="استلام النتيجة عبر واتساب">
+                        ${r.dicom_url ? `<a href="${r.dicom_url}" target="_blank" class="btn-press px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm">🖥️ DICOM ↗</a>` : ''}
+                        <button onclick="PatientApp.sendResultWhatsApp('${r.code}', '${String(r.name).replace(/'/g, "\\'")}')" class="btn-press px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center gap-1" title="استلام النتيجة عبر واتساب">
                             <span>💬</span> <span>واتساب</span>
                         </button>
                     </div>
@@ -360,8 +424,72 @@ const PatientApp = {
         `).join('');
     },
 
-    openResultDetail(code) {
-        Utils.showToast(`تقرير الفحص (${code}) موثق ومعتمد رسمياً مع كود QR. يمكنك طباعته من العيادة أو حفظه على هاتفك.`, 'info');
+    checkQrUrlResult() {
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const rid = params.get('result_id');
+            if (rid) {
+                this.openResultDetail(rid);
+            }
+        } catch (e) {}
+    },
+
+    openResultDetail(idOrCode) {
+        const list = this._displayedResults || this._getLiveDiagnosticResults();
+        const found = list.find(r => r.id === idOrCode || r.code === idOrCode) || this._getLiveDiagnosticResults().find(r => r.id === idOrCode || r.code === idOrCode);
+        if (!found) {
+            Utils.showToast(`تقرير الفحص (${idOrCode}) موثق ومعتمد رسمياً مع كود QR.`, 'info');
+            return;
+        }
+        const raw = found.raw || {};
+        let bodyHtml = '';
+        if (found.kind === 'lab' && Array.isArray(raw.results) && raw.results.length > 0) {
+            bodyHtml = `
+                <table class="w-full text-right text-xs border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                    <thead class="bg-indigo-50 dark:bg-indigo-950"><tr><th class="p-2">المؤشر</th><th class="p-2">النتيجة</th><th class="p-2">الوحدة</th><th class="p-2">المعدل الطبيعي</th><th class="p-2">التقييم</th></tr></thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        ${raw.results.map(r => `<tr><td class="p-2 font-bold">${r.name}</td><td class="p-2 font-mono font-black ${r.flag !== 'Normal' ? 'text-rose-600' : 'text-emerald-700'}">${r.value}</td><td class="p-2">${r.unit || '—'}</td><td class="p-2 font-mono">${r.ref || '—'}</td><td class="p-2 font-bold">${r.flag || 'Normal'}</td></tr>`).join('')}
+                    </tbody>
+                </table>
+                ${raw.lab_comment ? `<div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 text-xs"><strong>تعليق المعمل:</strong> ${raw.lab_comment}</div>` : ''}`;
+        } else if (found.kind === 'rad' && (raw.report_findings || raw.report_impression)) {
+            bodyHtml = `
+                <div class="space-y-2.5 text-xs">
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><strong>الموجودات (Findings):</strong><div class="mt-1 whitespace-pre-line" dir="auto">${raw.report_findings || '—'}</div></div>
+                    <div class="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 font-bold"><strong>الخلاصة (Impression):</strong><div class="mt-1 whitespace-pre-line" dir="auto">${raw.report_impression || '—'}</div></div>
+                    ${raw.attached_image ? `<div class="text-center"><img src="${raw.attached_image}" class="max-h-56 mx-auto rounded-xl border border-slate-300"></div>` : ''}
+                    ${raw.dicom_url ? `<div class="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-300 flex items-center justify-between gap-2"><span><strong>🖥️ صور الأشعة التفاعلية (DICOM Viewer):</strong></span><a href="${raw.dicom_url}" target="_blank" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-black">فتح الصور ↗</a></div>` : ''}
+                </div>`;
+        } else {
+            bodyHtml = `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs">${found.summary}</div>`;
+        }
+
+        document.getElementById('patient-verified-result-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'patient-verified-result-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-5 sm:p-6 border-2 border-emerald-400 shadow-2xl space-y-4 my-auto text-slate-800 dark:text-slate-100">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">✅ نتيجة موثّقة QR-VERIFIED</span>
+                            <span class="font-mono text-xs text-sky-600 font-bold">${found.code}</span>
+                        </div>
+                        <h3 class="text-base font-black mt-1">${found.icon} ${found.name}</h3>
+                        <p class="text-[11px] text-slate-500">المريض: <strong>${found.patient_name || 'المريض الكريم'}</strong> • ${found.date} ${found.tat_label ? '• ⏱️ TAT: ' + found.tat_label : ''}</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('patient-verified-result-modal')?.remove()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold">✕</button>
+                </div>
+                ${bodyHtml}
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" onclick="window.print()" class="btn-press px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black">🖨️ طباعة / حفظ PDF</button>
+                    <button type="button" onclick="document.getElementById('patient-verified-result-modal')?.remove()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إغلاق</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
     },
 
     sendResultWhatsApp(code, name) {

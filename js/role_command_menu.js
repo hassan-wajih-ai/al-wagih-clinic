@@ -93,7 +93,9 @@ const RoleCommandMenu = {
                         { icon: '🧾', label: 'فواتير ومطالبات التحصيل', desc: 'استوديو فواتير الكاش ومطالبات الشركات A4', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCollectionInvoiceModal({ mode: 'cash_patient' }) },
                         { icon: '📊', label: 'تقرير يومي / شهري مخصص', desc: 'تقرير شامل بالمصروفات والحالات والجلسات', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCustomReportModal('monthly') },
                         { icon: '📅', label: 'تفصيل أشهر السنة (12 شهر)', desc: 'فصل ومقارنة الإيرادات والمصروفات لكل شهر', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openAnnualMonthsBreakdownModal() },
-                        { icon: '🩺', label: 'نسب ومستحقات الأطباء (% أو ثابت)', desc: 'احتساب فوري لنسبة أو مبلغ ثابت لكل طبيب من الكاش', action: () => typeof DoctorCommissions !== 'undefined' && DoctorCommissions.openModal() },
+                        { icon: '🩺', label: 'نسب ومستحقات الأطباء (كاش + تعاقد)', desc: 'احتساب فوري لصافي دخل الطبيب (% أو ثابت) بدون إكسل', action: () => typeof DoctorCommissions !== 'undefined' && DoctorCommissions.openModal() },
+                        { icon: '🏢', label: 'المطالبات والمرفوضات ولوائح الأسعار', desc: 'تجميع مطالبات التأمين الشهرية والموافقات المسبقة والمرفوضات', action: () => typeof InsuranceClaims !== 'undefined' && InsuranceClaims.openModal('claims') },
+                        { icon: '📈', label: 'لوحة مؤشرات الأداء (KPIs & TAT)', desc: 'إيراد الأقسام، كاش vs تعاقد، الغياب No-Show، الانتظار والـ TAT', action: () => typeof ExecutiveKPIs !== 'undefined' && ExecutiveKPIs.openModal() },
                         { icon: '🛡️', label: 'سجل التدقيق والرقابة (Audit Log)', desc: 'توثيق كل تعديل وحذف وخصم ومرتجع وإقفال وردية', action: () => typeof AuditLog !== 'undefined' && AuditLog.openModal() },
                         { icon: '🖨️', label: 'طباعة التقرير الشامل والأسعار', desc: 'طباعة كشف الحجوزات والأسعار الرسمي', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.printMasterAdminReport() }
                     ]
@@ -155,7 +157,9 @@ const RoleCommandMenu = {
                     { icon: '🤝', label: 'إدارة التعاقدات والخصم', desc: 'إضافة وتعديل عقود الشركات ونسب التحمل', action: () => typeof CatalogManager !== 'undefined' && CatalogManager.openMasterCatalogModal('contracts') },
                     { icon: '💰', label: 'الأسعار والإجراءات والفحوصات', desc: 'تحديث لوائح الأسعار والجرد الموحد', action: () => typeof CatalogManager !== 'undefined' && CatalogManager.openMasterCatalogModal('sheet_procs') },
                     { icon: '👥', label: 'رواتب HR وعمولات الأطباء', desc: 'مراجعة مسير الرواتب ونسب الاستشاريين', action: () => typeof HRPayroll !== 'undefined' && HRPayroll.openHRModal('payroll') },
-                    { icon: '🩺', label: 'نسب ومستحقات الأطباء (% أو ثابت)', desc: 'احتساب نسبة % أو مبلغ ثابت لكل طبيب من الكاش', action: () => typeof DoctorCommissions !== 'undefined' && DoctorCommissions.openModal() },
+                    { icon: '🩺', label: 'نسب ومستحقات الأطباء (كاش + تعاقد)', desc: 'حساب صافي دخل كل طبيب (كاش + تعاقد) بدقة بدون إكسل', action: () => typeof DoctorCommissions !== 'undefined' && DoctorCommissions.openModal() },
+                    { icon: '📑', label: 'المطالبات الشهرية والمرفوضات (P2)', desc: 'تجميع مطالبات شركات التأمين وتسجيل التحصيل وأسباب الرفض', action: () => typeof InsuranceClaims !== 'undefined' && InsuranceClaims.openModal('claims') },
+                    { icon: '📈', label: 'لوحة مؤشرات الأداء التنفيذية (KPIs)', desc: 'كاش مقابل تعاقدات، إيراد الأقسام، الغياب و TAT', action: () => typeof ExecutiveKPIs !== 'undefined' && ExecutiveKPIs.openModal() },
                     { icon: '🛡️', label: 'سجل التدقيق والرقابة (Audit Log)', desc: 'مراجعة الخصومات والمرتجعات وإلغاء الفواتير والورديات', action: () => typeof AuditLog !== 'undefined' && AuditLog.openModal() },
                     { icon: '📦', label: 'المخازن والمشتريات', desc: 'مراجعة أرصدة وتكاليف المخازن الأربعة', action: () => typeof WarehouseEngine !== 'undefined' && WarehouseEngine.openWarehouseModal('stock') },
                     { icon: '🏢', label: 'إدارة الفروع المعزولة', desc: 'إضافة وتفعيل الفروع وحساباتها المستقلة', action: () => typeof BranchManager !== 'undefined' && BranchManager.openBranchesModal() },

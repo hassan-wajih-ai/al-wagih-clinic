@@ -280,8 +280,9 @@ const LabApp = {
             return;
         }
 
-        const badge = (s) => {
-            if (s === 'completed') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">✅ نتيجة جاهزة</span>';
+        const badge = (s, tatLbl) => {
+            if (s === 'completed') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">✅ معتمد</span>${tatLbl ? `<div class="text-[9px] font-mono text-indigo-600 mt-0.5">⏱️ TAT: ${tatLbl}</div>` : ''}`;
+            if (s === 'analyzing') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800">🔬 قيد التحليل</span>';
             if (s === 'sampled') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-800">🧪 تم السحب</span>';
             return '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">🩸 بانتظار السحب</span>';
         };
@@ -304,12 +305,14 @@ const LabApp = {
                     <div class="font-black text-emerald-700">${Number(o.net_cost !== undefined ? o.net_cost : (o.cost || 0)).toLocaleString()} ج.م</div>
                     <div class="text-[10px] text-slate-500">مدفوع: ${Number(o.paid || 0).toLocaleString()}</div>
                 </td>
-                <td class="py-2.5 px-3">${badge(o.status)}</td>
+                <td class="py-2.5 px-3">${badge(o.status, o.tat_label)}</td>
                 <td class="py-2.5 px-3 text-center">
                     <div class="flex items-center justify-center gap-1 flex-wrap">
                         ${o.status === 'pending_sampling' ? `<button type="button" onclick="LabApp.markSampleCollected('${o.id}')" class="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black">🩸 سحب</button>` : ''}
+                        ${o.status === 'sampled' ? `<button type="button" onclick="LabApp.markAnalyzing('${o.id}')" class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black">🔬 بدء التحليل</button>` : ''}
                         <button type="button" onclick="LabApp.openResultEditor('${o.id}')" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black">🧪 النتيجة</button>
                         ${o.status === 'completed' ? `<button type="button" onclick="LabApp.printLabResultReport('${o.id}')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black">🖨️ تقرير</button>` : ''}
+                        ${o.status === 'completed' ? `<button type="button" onclick="LabApp.openResultShareModal('${o.id}')" class="px-2 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-black" title="رابط وQR النتيجة + إشعار واتساب">📲 QR / واتساب</button>` : ''}
                         ${o.status === 'completed' ? `<button type="button" onclick="LabApp.printUnifiedPatientLabReport('${String(o.patient_id || o.patient_name).replace(/'/g, "\\'")}')" class="px-2 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-black" title="تقرير مجمّع لكل تحاليل المريض في ملف واحد">📑 مجمّع</button>` : ''}
                         <button type="button" onclick="LabApp.printSingleReceipt('${o.id}')" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-[10px] font-bold">🧾 إيصال</button>
                     </div>
@@ -354,6 +357,115 @@ const LabApp = {
         this.saveOrders(orders);
         this.refreshAllViews();
         if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم سحب العينة (${item.sample_barcode}) للمريض ${item.patient_name}`, 'success');
+    },
+
+    markAnalyzing(id) {
+        const orders = this.getOrders();
+        const item = orders.find(o => o.id === id);
+        if (!item) return;
+        item.status = 'analyzing';
+        item.analyzing_at = new Date().toISOString();
+        this.saveOrders(orders);
+        this.refreshAllViews();
+        if (typeof Utils !== 'undefined') Utils.showToast(`🔬 العينة (${item.sample_barcode}) الآن قيد التحليل على الجهاز`, 'info');
+    },
+
+    /**
+     * تعديل المعدلات المرجعية تلقائياً حسب السن والنوع (Age & Gender Reference Ranges)
+     */
+    AGE_GENDER_REFS: {
+        hemoglobin: { male_adult: [13.5, 17.5], female_adult: [12.0, 15.5], male_child: [11.5, 14.0], female_child: [11.5, 14.0], male_senior: [12.5, 16.5], female_senior: [11.5, 15.0] },
+        rbc: { male_adult: [4.5, 5.9], female_adult: [4.1, 5.1], male_child: [4.0, 5.2], female_child: [4.0, 5.2], male_senior: [4.2, 5.5], female_senior: [3.9, 5.0] },
+        creatinine: { male_adult: [0.7, 1.3], female_adult: [0.6, 1.1], male_child: [0.3, 0.7], female_child: [0.3, 0.7], male_senior: [0.7, 1.4], female_senior: [0.6, 1.2] },
+        uric: { male_adult: [3.5, 7.2], female_adult: [2.6, 6.0], male_child: [2.0, 5.5], female_child: [2.0, 5.5], male_senior: [3.5, 7.5], female_senior: [2.6, 6.5] },
+        ferritin: { male_adult: [30, 400], female_adult: [15, 150], male_child: [15, 140], female_child: [15, 140], male_senior: [30, 400], female_senior: [20, 200] },
+        hematocrit: { male_adult: [41, 50], female_adult: [36, 44], male_child: [34, 42], female_child: [34, 42], male_senior: [38, 48], female_senior: [35, 43] }
+    },
+
+    applyAgeGenderRefRanges() {
+        const gender = document.getElementById('lab-res-gender')?.value || 'male';
+        const ageGrp = document.getElementById('lab-res-age-group')?.value || 'adult';
+        const key = `${gender}_${ageGrp}`;
+        const inputs = document.querySelectorAll('.lab-param-input');
+        let adjusted = 0;
+        inputs.forEach(inp => {
+            const pName = String(inp.dataset.name || '').toLowerCase();
+            for (const [kw, ranges] of Object.entries(this.AGE_GENDER_REFS)) {
+                if (pName.includes(kw) || (kw === 'hemoglobin' && (pName.includes('hb') || pName.includes('هيموجلوبين'))) || (kw === 'creatinine' && pName.includes('كرياتينين'))) {
+                    const pair = ranges[key];
+                    if (pair) {
+                        inp.dataset.min = String(pair[0]);
+                        inp.dataset.max = String(pair[1]);
+                        inp.dataset.ref = `${pair[0]} - ${pair[1]}`;
+                        const cells = inp.closest('tr')?.querySelectorAll('td');
+                        if (cells && cells[3]) cells[3].textContent = `${pair[0]} - ${pair[1]} (${gender === 'female' ? 'أنثى' : 'ذكر'}/${ageGrp === 'child' ? 'طفل' : ageGrp === 'senior' ? 'مسن' : 'بالغ'})`;
+                        this._evaluateRowFlag(inp);
+                        adjusted++;
+                    }
+                }
+            }
+        });
+        if (adjusted > 0 && typeof Utils !== 'undefined') {
+            Utils.showToast(`✅ تم تحديث ${adjusted} معدل مرجعي تلقائياً حسب (${gender === 'female' ? 'أنثى' : 'ذكر'} — ${ageGrp === 'child' ? 'طفل' : ageGrp === 'senior' ? 'مسن' : 'بالغ'})`, 'info');
+        }
+    },
+
+    _computeTAT(order) {
+        const startMs = Date.parse(order.sampled_at || order.created_at || '');
+        const endMs = Date.parse(order.completed_at || new Date().toISOString());
+        if (isNaN(startMs) || isNaN(endMs)) return { mins: 15, label: '15 دقيقة' };
+        const mins = Math.max(1, Math.round((endMs - startMs) / 60000));
+        const label = mins >= 60 ? `${Math.floor(mins / 60)} س ${mins % 60} د` : `${mins} دقيقة`;
+        return { mins, label };
+    },
+
+    buildPatientResultUrl(orderId) {
+        const base = window.location.href.replace(/\/dashboards\/lab\/.*$/i, '/dashboards/patient/index.html');
+        return `${base}?result_type=lab&result_id=${encodeURIComponent(orderId)}`;
+    },
+
+    openResultShareModal(orderId) {
+        const o = this.getOrders().find(x => x.id === orderId);
+        if (!o) return;
+        const url = this.buildPatientResultUrl(o.id);
+        document.getElementById('lab-share-qr-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'lab-share-qr-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-3 text-xs text-center">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5 text-right">
+                    <h3 class="text-sm font-black text-slate-900 dark:text-white">📲 رابط وQR النتيجة المعتمدة وإشعار المريض</h3>
+                    <button type="button" onclick="document.getElementById('lab-share-qr-modal')?.remove()" class="text-slate-400 font-bold">✕</button>
+                </div>
+                <div class="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-1">
+                    <div class="font-black text-indigo-900 dark:text-indigo-200">${o.patient_name} — ${o.test_name}</div>
+                    <div class="font-mono text-[11px] text-slate-500">${o.sample_barcode} • ⏱️ TAT: ${o.tat_label || 'جاهز'}</div>
+                </div>
+                <div class="mx-auto w-36 h-36 p-2 bg-white rounded-2xl border-2 border-slate-900 flex flex-col items-center justify-center font-mono text-[10px] text-slate-900">
+                    <svg viewBox="0 0 64 64" class="w-24 h-24"><rect width="64" height="64" fill="#fff"/><rect x="4" y="4" width="18" height="18" fill="#0f172a"/><rect x="8" y="8" width="10" height="10" fill="#fff"/><rect x="10" y="10" width="6" height="6" fill="#0f172a"/><rect x="42" y="4" width="18" height="18" fill="#0f172a"/><rect x="46" y="8" width="10" height="10" fill="#fff"/><rect x="48" y="10" width="6" height="6" fill="#0f172a"/><rect x="4" y="42" width="18" height="18" fill="#0f172a"/><rect x="8" y="46" width="10" height="10" fill="#fff"/><rect x="10" y="48" width="6" height="6" fill="#0f172a"/><rect x="26" y="8" width="4" height="4" fill="#0f172a"/><rect x="34" y="12" width="4" height="8" fill="#0f172a"/><rect x="26" y="26" width="12" height="12" fill="#0f172a"/><rect x="42" y="28" width="8" height="4" fill="#0f172a"/><rect x="28" y="44" width="6" height="14" fill="#0f172a"/><rect x="42" y="44" width="14" height="6" fill="#0f172a"/><rect x="48" y="52" width="8" height="8" fill="#0f172a"/></svg>
+                    <span class="font-black tracking-widest mt-1">${o.sample_barcode || o.id}</span>
+                </div>
+                <input type="text" readonly value="${url}" dir="ltr" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-[10px]">
+                <div class="flex flex-wrap justify-center gap-2 pt-1">
+                    <button type="button" onclick="LabApp.notifyPatientWhatsApp('${o.id}')" class="btn-press px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow">💬 إرسال إشعار واتساب للمريض</button>
+                    <a href="../patient/index.html?result_type=lab&result_id=${encodeURIComponent(o.id)}" target="_blank" class="btn-press px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow">🔗 فتح ببوابة المريض ↗</a>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    notifyPatientWhatsApp(orderId) {
+        const o = this.getOrders().find(x => x.id === orderId);
+        if (!o) return;
+        const phone = String(o.patient_phone || '').replace(/[^\d]/g, '');
+        const intl = phone ? (phone.startsWith('20') ? phone : (phone.startsWith('0') ? '2' + phone : '20' + phone)) : '';
+        const url = this.buildPatientResultUrl(o.id);
+        const msg = `🏥 ${this._center().centerName}\n✅ مرحباً أ/ ${o.patient_name}\nنتيجة تحليل (${o.test_name}) أصبحت جاهزة ومعتمدة الآن.\nرقم العينة: ${o.sample_barcode}\n🔗 رابط عرض النتيجة الرسمي:\n${url}\nمع تمنياتنا بدوام الصحة والعافية 🌸`;
+        if (intl) window.open(`https://wa.me/${intl}?text=${encodeURIComponent(msg)}`, '_blank');
+        if (typeof Utils !== 'undefined') Utils.showToast(`💬 تم تجهيز إشعار جاهزية التحليل للمريض (${o.patient_name})!`, 'success');
     },
 
     printBarcodeLabel(id) {
@@ -518,10 +630,16 @@ const LabApp = {
         o.lab_comment = document.getElementById('lab-res-comment')?.value?.trim() || '';
         o.status = 'completed';
         o.completed_at = new Date().toISOString();
+        const tat = this._computeTAT(o);
+        o.tat_minutes = tat.mins;
+        o.tat_label = tat.label;
+        o.ref_gender = document.getElementById('lab-res-gender')?.value || 'male';
+        o.ref_age_group = document.getElementById('lab-res-age-group')?.value || 'adult';
+        o.patient_result_url = this.buildPatientResultUrl(o.id);
         this.saveOrders(orders);
         this.refreshAllViews();
         if (typeof Utils !== 'undefined') {
-            Utils.showToast(hasPanic ? `🚨 تنبيه قيمة حرجة (PANIC)! تم اعتماد نتيجة (${o.test_name}) وإشعار الطبيب المعالج` : `✅ تم اعتماد نتيجة (${o.test_name}) للمريض ${o.patient_name}`, hasPanic ? 'warning' : 'success');
+            Utils.showToast(hasPanic ? `🚨 تنبيه قيمة حرجة (PANIC)! تم اعتماد نتيجة (${o.test_name}) — TAT: ${tat.label}` : `✅ تم اعتماد نتيجة (${o.test_name}) — زمن النتيجة TAT: ${tat.label} (متاحة الآن ببوابة المريض!)`, hasPanic ? 'warning' : 'success');
         }
         if (shouldPrint) this.printLabResultReport(o.id);
     },

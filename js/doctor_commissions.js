@@ -9,10 +9,10 @@ const DoctorCommissions = {
     RULES_KEY: 'alwagih_doctor_comm_rules_v1',
 
     DEFAULT_RULES: [
-        { doctor: 'د. مؤمن البحيري', mode: 'percent', value: 40, note: 'نسبة 40% من خدمات الكاش' },
-        { doctor: 'د. أحمد العوضي', mode: 'fixed', value: 150, note: '150 ج.م ثابت لكل حالة كشف/جلسة' },
-        { doctor: 'د. سارة محمود', mode: 'percent', value: 35, note: 'نسبة 35% من الكشوفات' },
-        { doctor: 'د. طارق الشناوي', mode: 'fixed', value: 120, note: '120 ج.م ثابت لكل جلسة' }
+        { doctor: 'د. مؤمن البحيري', mode: 'percent', value: 40, corpMode: 'percent', corpValue: 30, note: 'كاش 40% • تعاقد 30%' },
+        { doctor: 'د. أحمد العوضي', mode: 'fixed', value: 150, corpMode: 'fixed', corpValue: 100, note: 'كاش 150 ج.م ثابت • تعاقد 100 ج.م ثابت' },
+        { doctor: 'د. سارة محمود', mode: 'percent', value: 35, corpMode: 'percent', corpValue: 25, note: 'كاش 35% • تعاقد 25%' },
+        { doctor: 'د. طارق الشناوي', mode: 'fixed', value: 120, corpMode: 'fixed', corpValue: 90, note: 'كاش 120 ج.م • تعاقد 90 ج.م' }
     ],
 
     _k(baseKey) {
@@ -37,7 +37,7 @@ const DoctorCommissions = {
         return rules;
     },
 
-    upsertRule({ doctor, mode = 'percent', value = 35, note = '' }) {
+    upsertRule({ doctor, mode = 'percent', value = 35, corpMode = 'percent', corpValue = 25, note = '' }) {
         const cleanDoc = String(doctor || '').trim();
         if (!cleanDoc) return null;
         const rules = this.getRules();
@@ -45,7 +45,9 @@ const DoctorCommissions = {
             doctor: cleanDoc,
             mode: mode === 'fixed' ? 'fixed' : 'percent',
             value: Math.max(0, Number(value || 0)),
-            note: String(note || (mode === 'fixed' ? `${value} ج.م ثابت لكل خدمة كاش` : `نسبة ${value}% من خدمات الكاش`)).trim()
+            corpMode: corpMode === 'fixed' ? 'fixed' : 'percent',
+            corpValue: Math.max(0, Number(corpValue || 0)),
+            note: String(note || `كاش: ${mode === 'fixed' ? value + ' ج.م' : value + '%'} • تعاقد: ${corpMode === 'fixed' ? corpValue + ' ج.م' : corpValue + '%'}`).trim()
         };
         const idx = rules.findIndex(r => r.doctor.trim() === cleanDoc);
         if (idx >= 0) rules[idx] = rec;
@@ -84,16 +86,17 @@ const DoctorCommissions = {
             if (raw) appts = JSON.parse(raw) || [];
         } catch (e) {}
 
-        // شمل الخدمات النقدية / الفيزا / المحافظ (غير الملغاة وغير المستردة بالكامل)
-        const cashPaidVisits = appts.filter(a => {
+        // شمل خدمات الكاش/الفيزا + خدمات التعاقدات والتأمين (غير الملغاة وغير المستردة بالكامل)
+        const eligibleVisits = appts.filter(a => {
             if (!a || a.status === 'cancelled' || a.status === 'refunded') return false;
-            if (a.payment_type === 'corporate') return false;
-            const paid = Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.amount || 0)) - Number(a.refund_amount || 0);
-            if (paid <= 0) return false;
             const d = String(a.date || '').slice(0, 10);
             if (dateFrom && d && d < dateFrom) return false;
             if (dateTo && d && d > dateTo) return false;
-            return true;
+            const isCorp = a.payment_type === 'corporate';
+            const val = isCorp
+                ? (Number(a.company_claim_amount || a.amount || 0) + Number(a.patient_paid_amount || 0))
+                : (Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.amount || 0)) - Number(a.refund_amount || 0));
+            return val > 0;
         });
 
         const byDoc = new Map();
@@ -104,29 +107,40 @@ const DoctorCommissions = {
                 rule: r,
                 visitsCount: 0,
                 grossCash: 0,
+                cashDue: 0,
+                grossCorp: 0,
+                corpDue: 0,
                 doctorDue: 0,
                 clinicShare: 0,
                 items: []
             });
         });
 
-        cashPaidVisits.forEach(a => {
+        eligibleVisits.forEach(a => {
             const docName = (a.exam_doctor || a.doctor_name || a.supervising_doctor || 'طبيب العيادة').trim();
             if (doctorFilter && !docName.includes(doctorFilter) && !doctorFilter.includes(docName)) return;
 
             const rule = this.getRuleForDoctor(docName);
-            const paid = Math.max(0, Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.amount || 0)) - Number(a.refund_amount || 0));
-            const due = rule.mode === 'fixed'
-                ? Math.min(paid, Number(rule.value || 0))
-                : Math.round(paid * (Number(rule.value || 0) / 100));
+            const isCorp = a.payment_type === 'corporate';
+            let paid = 0, due = 0;
+            if (isCorp) {
+                paid = Math.max(0, Number(a.company_claim_amount || a.amount || 0) + Number(a.patient_paid_amount || 0));
+                const cMode = rule.corpMode || rule.mode || 'percent';
+                const cVal = rule.corpValue !== undefined ? Number(rule.corpValue) : Math.max(0, Number(rule.value || 30) - 5);
+                due = cMode === 'fixed' ? Math.min(paid, cVal) : Math.round(paid * (cVal / 100));
+            } else {
+                paid = Math.max(0, Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.amount || 0)) - Number(a.refund_amount || 0));
+                due = rule.mode === 'fixed' ? Math.min(paid, Number(rule.value || 0)) : Math.round(paid * (Number(rule.value || 0) / 100));
+            }
             const clinicNet = Math.max(0, paid - due);
 
             if (!byDoc.has(docName)) {
-                byDoc.set(docName, { doctor: docName, rule, visitsCount: 0, grossCash: 0, doctorDue: 0, clinicShare: 0, items: [] });
+                byDoc.set(docName, { doctor: docName, rule, visitsCount: 0, grossCash: 0, cashDue: 0, grossCorp: 0, corpDue: 0, doctorDue: 0, clinicShare: 0, items: [] });
             }
             const bucket = byDoc.get(docName);
             bucket.visitsCount += 1;
-            bucket.grossCash += paid;
+            if (isCorp) { bucket.grossCorp += paid; bucket.corpDue += due; }
+            else { bucket.grossCash += paid; bucket.cashDue += due; }
             bucket.doctorDue += due;
             bucket.clinicShare += clinicNet;
             bucket.items.push({
@@ -134,7 +148,7 @@ const DoctorCommissions = {
                 date: a.date || '',
                 patient: a.patient_name || a.patient?.full_name || 'مريض',
                 procedure: a.procedure_name || a.procedure_notes || 'كشف / جلسة',
-                paymentMethod: a.payment_method_label || 'كاش',
+                paymentMethod: isCorp ? `🏢 تعاقد (${a.contract_name || 'تأمين'})` : (a.payment_method_label || 'كاش'),
                 paid,
                 due,
                 clinicNet
@@ -149,10 +163,13 @@ const DoctorCommissions = {
         const totals = summary.reduce((acc, s) => {
             acc.visitsCount += s.visitsCount;
             acc.grossCash += s.grossCash;
+            acc.cashDue += s.cashDue;
+            acc.grossCorp += s.grossCorp;
+            acc.corpDue += s.corpDue;
             acc.doctorDue += s.doctorDue;
             acc.clinicShare += s.clinicShare;
             return acc;
-        }, { visitsCount: 0, grossCash: 0, doctorDue: 0, clinicShare: 0 });
+        }, { visitsCount: 0, grossCash: 0, cashDue: 0, grossCorp: 0, corpDue: 0, doctorDue: 0, clinicShare: 0 });
 
         return { summary, totals };
     },
@@ -258,10 +275,11 @@ const DoctorCommissions = {
                     <thead class="bg-slate-100 dark:bg-slate-800">
                         <tr>
                             <th class="py-2.5 px-3">الطبيب</th>
-                            <th class="py-2.5 px-3">نظام الاحتساب</th>
-                            <th class="py-2.5 px-3">عدد الخدمات</th>
-                            <th class="py-2.5 px-3">إجمالي الكاش</th>
-                            <th class="py-2.5 px-3">مستحق الطبيب</th>
+                            <th class="py-2.5 px-3">قاعدة الاحتساب (كاش / تعاقد)</th>
+                            <th class="py-2.5 px-3">الحالات</th>
+                            <th class="py-2.5 px-3">مستحق الكاش</th>
+                            <th class="py-2.5 px-3">مستحق التعاقدات</th>
+                            <th class="py-2.5 px-3">صافي دخل الطبيب (كاش + تعاقد)</th>
                             <th class="py-2.5 px-3">صافي المركز</th>
                         </tr>
                     </thead>
@@ -271,15 +289,16 @@ const DoctorCommissions = {
                                 <td class="py-2.5 px-3 font-black text-slate-900 dark:text-white">🩺 ${s.doctor}</td>
                                 <td class="py-2.5 px-3">
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${s.rule.mode === 'fixed' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">
-                                        ${s.rule.mode === 'fixed' ? `💵 ${s.rule.value} ج.م ثابت / خدمة` : `📊 ${s.rule.value}% من الكاش`}
+                                        كاش: ${s.rule.mode === 'fixed' ? `${s.rule.value} ج.م` : `${s.rule.value}%`} • تعاقد: ${(s.rule.corpMode || s.rule.mode) === 'fixed' ? `${s.rule.corpValue ?? s.rule.value} ج.م` : `${s.rule.corpValue ?? Math.max(0, s.rule.value - 5)}%`}
                                     </span>
                                 </td>
                                 <td class="py-2.5 px-3 font-mono font-bold">${s.visitsCount}</td>
-                                <td class="py-2.5 px-3 font-mono font-bold text-sky-700">${s.grossCash.toLocaleString()} ج.م</td>
+                                <td class="py-2.5 px-3 font-mono font-bold text-sky-700">${(s.cashDue || 0).toLocaleString()} ج.م</td>
+                                <td class="py-2.5 px-3 font-mono font-bold text-purple-700">${(s.corpDue || 0).toLocaleString()} ج.م</td>
                                 <td class="py-2.5 px-3 font-mono font-black text-emerald-700 text-sm">${s.doctorDue.toLocaleString()} ج.م</td>
                                 <td class="py-2.5 px-3 font-mono font-bold text-indigo-700">${s.clinicShare.toLocaleString()} ج.م</td>
                             </tr>
-                        `).join('') || '<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد خدمات كاش مدفوعة حتى الآن</td></tr>'}
+                        `).join('') || '<tr><td colspan="7" class="py-6 text-center text-slate-400">لا توجد خدمات كاش أو تعاقدات مسجلة حتى الآن</td></tr>'}
                     </tbody>
                 </table>
             </div>
