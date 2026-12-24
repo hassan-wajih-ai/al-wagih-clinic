@@ -118,14 +118,14 @@ const RoleCommandMenu = {
                     title: '📑 التبويبات والأنظمة الداخلية للوحة المدير',
                     color: 'indigo',
                     items: [
-                        { icon: '📇', label: 'إدارة علاقات المرضى (CRM)', desc: 'المتابعات والواتساب وخدمة العملاء', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('crm'); document.getElementById('tab-crm')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
-                        { icon: '👆', label: 'البصمة والجزاءات والورديات', desc: 'حضور وانصراف الطاقم وجدول الورديات', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('hr_biometric'); document.getElementById('tab-hr_biometric')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
-                        { icon: '🛒', label: 'المشتريات والموردين', desc: 'فواتير الموردين وأوامر الشراء', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('procurement'); document.getElementById('tab-procurement')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
-                        { icon: '📈', label: 'مركز التقارير والإحصائيات', desc: 'مؤشرات الأداء والرسوم البيانية', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('reports'); document.getElementById('tab-reports')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
-                        { icon: '💰', label: 'نسب وعمولات الأطباء', desc: 'حساب مستحقات الاستشاريين والأخصائيين', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('commissions'); document.getElementById('tab-commissions')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
-                        { icon: '🎯', label: 'نظام صفر غياب (Zero No-Show)', desc: 'قائمة الانتظار الذكية وتقليل الغياب', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('zeroshow'); document.getElementById('tab-zeroshow')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
-                        { icon: '🏦', label: 'مركز القيادة المالية (RCM)', desc: 'قائمة الدخل وأعمار الديون والتدفقات', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('fincommand'); document.getElementById('tab-fincommand')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
-                        { icon: '🧭', label: 'غرفة القيادة الشاملة 360°', desc: 'ملخص الإغلاق اليومي وحوكمة الذكاء الاصطناعي', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('cockpit360'); document.getElementById('tab-cockpit360')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } }
+                        { icon: '📇', label: 'إدارة علاقات المرضى (CRM)', desc: 'المتابعات والواتساب وخدمة العملاء', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('crm'); document.getElementById('tab-content-crm')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '👆', label: 'البصمة والجزاءات والورديات', desc: 'حضور وانصراف الطاقم وجدول الورديات', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('hr_biometric'); document.getElementById('tab-content-hr_biometric')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '🛒', label: 'المشتريات والموردين', desc: 'فواتير الموردين وأوامر الشراء', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('procurement'); document.getElementById('tab-content-procurement')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '📈', label: 'مركز التقارير والإحصائيات', desc: 'مؤشرات الأداء والرسوم البيانية', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('reports'); document.getElementById('tab-content-reports')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '💰', label: 'نسب وعمولات الأطباء', desc: 'حساب مستحقات الاستشاريين والأخصائيين', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('commissions'); document.getElementById('tab-content-commissions')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '🎯', label: 'نظام صفر غياب (Zero No-Show)', desc: 'قائمة الانتظار الذكية وتقليل الغياب', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('zeroshow'); document.getElementById('tab-content-zeroshow')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '🏦', label: 'مركز القيادة المالية (RCM)', desc: 'قائمة الدخل وأعمار الديون والتدفقات', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('fincommand'); document.getElementById('tab-content-fincommand')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '🧭', label: 'غرفة القيادة الشاملة 360°', desc: 'ملخص الإغلاق اليومي وحوكمة الذكاء الاصطناعي', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('cockpit360'); document.getElementById('tab-content-cockpit360')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } }
                     ]
                 });
             }
@@ -428,6 +428,20 @@ const RoleCommandMenu = {
         }
 
         // =====================================================================
+        // سجل المرضى الموحد واستيراد إكسل (مشترك ومتاح في كل شاشة بالنظام!)
+        // =====================================================================
+        if (page !== 'queue') {
+            sections.unshift({
+                title: '📋 سجل المرضى الموحد واستيراد شيت إكسل',
+                color: 'teal',
+                items: [
+                    { icon: '📋', label: 'سجل المرضى الموحد', desc: 'نقل وإدارة بيانات المرضى: الاسم، السن، العنوان، التعاقد (كاش/شركة)', action: () => this._openPatientRegistry('list') },
+                    { icon: '📥', label: 'استيراد بيانات المرضى من شيت إكسل', desc: 'ارفع ملف Excel (.xlsx / .csv) وسيقرأ السيستم بيانات المرضى تلقائياً', action: () => this._openPatientRegistry('import') }
+                ]
+            });
+        }
+
+        // =====================================================================
         // قسم الحوكمة والصلاحيات والمهام وحساب المستخدم (مشترك ومخصّص لكل يوزر!)
         // =====================================================================
         if (prof && page !== 'patient' && page !== 'queue') {
@@ -548,6 +562,20 @@ const RoleCommandMenu = {
         return sections;
     },
 
+    _openPatientRegistry(tab = 'list') {
+        if (typeof PatientRegistry !== 'undefined' && typeof PatientRegistry.openModal === 'function') {
+            PatientRegistry.openModal(tab);
+            return;
+        }
+        if (!document.getElementById('alwagih-pr-auto-script')) {
+            const sc = document.createElement('script');
+            sc.id = 'alwagih-pr-auto-script';
+            sc.src = this._rel('js/patient_registry.js');
+            sc.onload = () => { if (typeof PatientRegistry !== 'undefined') PatientRegistry.openModal(tab); };
+            document.body.appendChild(sc);
+        }
+    },
+
     /**
      * حقن الأيقونة الموحدة داخل الشريط العلوي (<header>) لأي لوحة تحكم
      */
@@ -555,6 +583,14 @@ const RoleCommandMenu = {
         if (typeof document === 'undefined') return;
         const page = this._getCurrentDashboardKey();
         if (page === 'home') return;
+
+        // تحميل سجل المرضى الموحد تلقائياً في كل البوابات إن لم يكن مُدرجاً
+        if (typeof PatientRegistry === 'undefined' && !document.getElementById('alwagih-pr-auto-script')) {
+            const sc = document.createElement('script');
+            sc.id = 'alwagih-pr-auto-script';
+            sc.src = this._rel('js/patient_registry.js');
+            document.body.appendChild(sc);
+        }
 
         // إزالة شريط الحوكمة الأسود القديم لتوحيد الشريط العلوي ومنع تكدس الصفحات
         document.getElementById('alwagih-universal-gov-bar')?.remove();
@@ -595,6 +631,18 @@ const RoleCommandMenu = {
             tb.className = 'px-2.5 py-1 rounded-xl bg-amber-500 text-slate-950 text-[11px] font-black shadow-sm';
             tb.textContent = '🎟️ جلسة تجريبية';
             controlsBox.insertBefore(tb, controlsBox.firstChild);
+        }
+
+        // أيقونة «سجل المرضى» المباشرة في الشريط العلوي في كل البوابات
+        if (page !== 'queue' && !document.getElementById('rcm-patients-reg-btn')) {
+            const prBtn = document.createElement('button');
+            prBtn.id = 'rcm-patients-reg-btn';
+            prBtn.type = 'button';
+            prBtn.onclick = () => this._openPatientRegistry('list');
+            prBtn.title = 'سجل المرضى الموحد واستيراد شيت إكسل';
+            prBtn.className = 'btn-press flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md shadow-teal-600/20 border border-teal-400/30 transition';
+            prBtn.innerHTML = '<span class="text-sm leading-none">📋</span><span>سجل المرضى</span>';
+            controlsBox.insertBefore(prBtn, controlsBox.firstChild);
         }
 
         // إنشاء أو تحديث أيقونة قائمة الصلاحيات والاحتياجات الموحدة

@@ -69,6 +69,10 @@
                     <button type="button" data-hr-tab="adjustments" onclick="HRPortalApp.switchTab('adjustments')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">⚖️ السلف والمكافآت والجزاءات</button>
                     <button type="button" data-hr-tab="payroll" onclick="HRPortalApp.switchTab('payroll')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">💵 مسيّر الرواتب الشهري وعمولات الأطباء</button>
                 </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <button type="button" onclick="PatientRegistry.openExcelImportModal('employees')" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm">📥 استيراد موظفين من إكسل</button>
+                    <button type="button" onclick="PatientRegistry.downloadTemplate('employees')" class="btn-press px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">📄 قالب إكسل</button>
+                </div>
             </div>
             <div id="hr-modal-body" class="space-y-4 text-xs"></div>
         </div>
@@ -82,6 +86,7 @@
     <script src="../../js/center_branding.js"></script>
     <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/hr_payroll.js"></script>
+    <script src="../../js/patient_registry.js"></script>
     <script src="hr.js"></script>
 </body>
 </html>

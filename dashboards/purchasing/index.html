@@ -68,7 +68,8 @@
                 <button type="button" data-pur-tab="suppliers" onclick="PurchasingApp.switchTab('suppliers')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">🏢 سجل الموردين والشركات</button>
                 <button type="button" data-pur-tab="rfq" onclick="PurchasingApp.switchTab('rfq')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">⚖️ مقارنة عروض الأسعار (RFQ)</button>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="PatientRegistry.openExcelImportModal('purchasing')" class="btn-press px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-sm">📥 استيراد أصناف وموردين إكسل</button>
                 <button type="button" onclick="PurchasingApp.exportOrdersExcel()" class="btn-press px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black">📗 تصدير أوامر الشراء</button>
                 <a href="../warehouse/index.html" class="btn-press px-3.5 py-2 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 font-black border border-amber-300 dark:border-amber-800">📦 بوابة المخازن ↗</a>
             </div>
@@ -180,6 +181,7 @@
     <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/catalog_manager.js"></script>
     <script src="../../js/warehouse_engine.js"></script>
+    <script src="../../js/patient_registry.js"></script>
     <script src="purchasing.js"></script>
 </body>
 </html>

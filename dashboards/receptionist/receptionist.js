@@ -47,6 +47,18 @@ const ReceptionistApp = {
         this.initWeeklyClinics();
         this.bindEvents();
 
+        // استقبال مريض محوّل مباشرة من «سجل المرضى الموحد»
+        try {
+            const rawTr = sessionStorage.getItem('alwagih_transfer_patient');
+            if (rawTr) {
+                sessionStorage.removeItem('alwagih_transfer_patient');
+                const p = JSON.parse(rawTr);
+                if (p && p.name && typeof PatientRegistry !== 'undefined') {
+                    setTimeout(() => PatientRegistry.transferPatientToBooking(p.id), 150);
+                }
+            }
+        } catch (e) {}
+
         window.addEventListener('alwagih_language_changed', () => this.renderAppointmentsTable());
     },
 

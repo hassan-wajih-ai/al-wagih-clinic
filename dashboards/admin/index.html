@@ -711,9 +711,13 @@
                         </h3>
                         <p class="text-xs text-slate-500">احتساب أوقات الحضور الفعلي، دقائق التأخير، والساعات الإضافية آلياً</p>
                     </div>
-                    <button onclick="ClinicAdminApp.exportAttendanceExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5">
-                        <span>📗 تصدير سجل البصمة (Excel)</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="HRPayroll.openHRModal('staff')" class="btn-press px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black shadow-sm transition">➕ إضافة موظف / طبيب</button>
+                        <button type="button" onclick="PatientRegistry.openExcelImportModal('employees')" class="btn-press px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm transition">📥 استيراد موظفين (Excel)</button>
+                        <button onclick="ClinicAdminApp.exportAttendanceExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                            <span>📗 تصدير سجل البصمة (Excel)</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-right text-xs">
@@ -808,9 +812,13 @@
                         <h3 class="text-base font-bold text-slate-900">نظام المشتريات وإدارة الموردين الطبيين</h3>
                         <p class="text-xs text-slate-500">متابعة فواتير التوريد، أرصدة الموردين، وإصدار أوامر الشراء</p>
                     </div>
-                    <button onclick="ClinicAdminApp.exportSuppliersExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5">
-                        <span>📗 تصدير كشف الموردين (Excel)</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a href="../purchasing/index.html" class="btn-press px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black shadow-sm transition">➕ إضافة أصناف / أوامر شراء (بوابة المشتريات)</a>
+                        <button type="button" onclick="PatientRegistry.openExcelImportModal('purchasing')" class="btn-press px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm transition">📥 استيراد مشتريات (Excel)</button>
+                        <button onclick="ClinicAdminApp.exportSuppliersExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                            <span>📗 تصدير كشف الموردين (Excel)</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-right text-xs">
@@ -840,9 +848,13 @@
                         <h3 class="text-base font-bold text-slate-900">جرد المخازن وكارت الصنف ومتابعة التشغيلات (Batch Tracking)</h3>
                         <p class="text-xs text-slate-500">تتبع رقم التشغيلة، تواريخ الصلاحية، وأرصدة المستلزمات الطبية والأدوية</p>
                     </div>
-                    <button onclick="ClinicAdminApp.exportInventoryExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5">
-                        <span>📗 تصدير جرد المخزن (Excel)</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="WarehouseEngine.openWarehouseModal('in')" class="btn-press px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-sm transition">➕ إضافة / توريد صنف للمخزن</button>
+                        <button type="button" onclick="PatientRegistry.openExcelImportModal('warehouse')" class="btn-press px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm transition">📥 استيراد أصناف (Excel)</button>
+                        <button onclick="ClinicAdminApp.exportInventoryExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                            <span>📗 تصدير جرد المخزن (Excel)</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-right text-xs">
@@ -4375,6 +4387,7 @@
     <script src="../../js/doctor_commissions.js"></script>
     <script src="../../js/insurance_claims.js"></script>
     <script src="../../js/executive_kpis.js"></script>
+    <script src="../../js/patient_registry.js"></script>
     <script src="../../js/role_command_menu.js"></script>
     <script src="../../js/reports.js"></script>
     <script src="admin.js"></script>
