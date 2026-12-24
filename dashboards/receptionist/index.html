@@ -25,7 +25,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="../../css/style.css">
-    <script src="../../js/i18n.js?v=20261224v9"></script>
+    <script src="../../js/i18n.js?v=20261224v10"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
     <style>
         @media print {
@@ -375,20 +375,26 @@
                         </button>
                     </div>
 
-                    <!-- Inline Quick Book Patient into Selected Clinic (with Patient Lookup / ID) -->
+                    <!-- Inline Quick Book Patient into Selected Clinic (Linked Bi-directionally to PatientRegistry) -->
                     <form id="wc-quick-book-form" onsubmit="ReceptionistApp.submitQuickClinicBooking(event)" class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-teal-200 dark:border-teal-900 space-y-2.5 shadow-sm">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-black text-teal-800 dark:text-teal-300">➕ حجز مريض داخل هذه العيادة (أو اختيار مريض سابق من الدليل)</span>
-                            <span id="wc-selected-pid-badge" class="hidden px-2 py-0.5 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 font-mono text-[10px] font-black">ID: —</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-black text-teal-800 dark:text-teal-300">➕ حجز مريض داخل هذه العيادة (مربوط مباشرة بسجل المرضى الموحد)</span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="if(typeof PatientRegistry!=='undefined') PatientRegistry.openModalForClinicBooking()" class="btn-press px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black shadow-sm">📋 اختيار من سجل المرضى</button>
+                                <span id="wc-selected-pid-badge" class="hidden px-2 py-0.5 rounded-lg bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 font-mono text-[10px] font-black">ID: —</span>
+                            </div>
                         </div>
                         <input type="hidden" id="wc-qb-patient-id" value="">
+                        <input type="hidden" id="wc-qb-age" value="">
+                        <input type="hidden" id="wc-qb-address" value="">
+                        <input type="hidden" id="wc-qb-company" value="">
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs relative">
                             <div class="sm:col-span-4 relative">
-                                <input type="text" id="wc-qb-name" required autocomplete="off" oninput="ReceptionistApp.onQuickPatientLookup(this.value)" placeholder="اسم المريض (ابحث عن سابق أو اكتب جديد) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold text-xs">
-                                <div id="wc-patient-suggestions" class="hidden absolute z-30 right-0 left-0 top-full mt-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl shadow-xl max-h-44 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+                                <input type="text" id="wc-qb-name" required autocomplete="off" onfocus="ReceptionistApp.onQuickPatientLookup(this.value, true)" oninput="ReceptionistApp.onQuickPatientLookup(this.value)" placeholder="اسم المريض (ابحث بسجل المرضى أو اكتب جديد) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold text-xs">
+                                <div id="wc-patient-suggestions" class="hidden absolute z-30 right-0 left-0 top-full mt-1 bg-white dark:bg-slate-900 border border-teal-400 dark:border-teal-700 rounded-xl shadow-2xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
                             </div>
                             <div class="sm:col-span-3">
-                                <input type="tel" id="wc-qb-phone" required placeholder="رقم الهاتف (010...) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs">
+                                <input type="tel" id="wc-qb-phone" required autocomplete="off" oninput="ReceptionistApp.onQuickPatientLookup(this.value)" placeholder="رقم الهاتف (010...) *" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs">
                             </div>
                             <div class="sm:col-span-3">
                                 <select id="wc-qb-proc" onchange="ReceptionistApp.onQuickClinicProcChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold text-xs"></select>
@@ -414,11 +420,26 @@
                             </div>
                             <div class="sm:col-span-3">
                                 <button type="submit" class="btn-press w-full py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs shadow-md">
-                                    ➕ حجز في القائمة
+                                    ➕ حجز في العيادة
                                 </button>
                             </div>
                         </div>
                     </form>
+
+                    <!-- Separated Clinic Sub-Tabs: حالات الحجز (بانتظار التأكيد) vs حالات التأكيد (المؤكدة) -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" id="wc-roster-tab-pending" onclick="ReceptionistApp.switchWcRosterTab('pending')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-amber-500 text-white shadow-sm flex items-center gap-1.5">
+                                <span>📅 حالات الحجز بالعيادة (بانتظار التأكيد)</span>
+                                <span id="wc-roster-count-pending" class="px-2 py-0.5 rounded-full bg-white/25 font-mono text-[11px]">0</span>
+                            </button>
+                            <button type="button" id="wc-roster-tab-confirmed" onclick="ReceptionistApp.switchWcRosterTab('confirmed')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5">
+                                <span>✅ حالات التأكيد بالعيادة (المؤكدة والمنفذة)</span>
+                                <span id="wc-roster-count-confirmed" class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-mono text-[11px]">0</span>
+                            </button>
+                        </div>
+                        <span id="wc-roster-tab-hint" class="text-[10px] font-bold text-slate-500 px-1">مفصول تلقائياً: الحجوزات الجديدة هنا وتنتقل لـ «حالات التأكيد» فور الضغط على ✅ تأكيد</span>
+                    </div>
 
                     <!-- Active Clinic Roster Table -->
                     <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -443,15 +464,27 @@
         </section>
 
         <!-- Action Bar -->
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4">
+        <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" data-rec-tab="confirmed_all" onclick="ReceptionistApp.setTableQuickTab('confirmed_all')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-sm">✅ حالات التأكيد فقط (المؤكدة والمنفذة)</button>
+                    <button type="button" data-rec-tab="pending" onclick="ReceptionistApp.setTableQuickTab('pending')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800">📅 حالات الحجز فقط (بانتظار التأكيد)</button>
+                    <button type="button" data-rec-tab="balance_due" onclick="ReceptionistApp.setTableQuickTab('balance_due')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800">💳 متبقي مالي</button>
+                    <button type="button" data-rec-tab="all" onclick="ReceptionistApp.setTableQuickTab('all')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">📋 الكل</button>
+                </div>
+                <span class="text-[11px] font-bold text-slate-500">حالات التأكيد مفصولة تماماً عن حالات الحجز المعلّقة</span>
+            </div>
+            <div class="flex flex-col lg:flex-row items-center justify-between gap-4">
             <div class="flex flex-col sm:flex-row items-center gap-2 w-full lg:w-auto flex-1">
-                <input type="text" id="search-input" oninput="ReceptionistApp.onSearchChanged()" placeholder="بحث فوري باسم المريض أو الهاتف أو كود الحجز أو الإجراء..." class="w-full sm:w-80 px-4 py-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500">
-                <select id="rec-filter-select" onchange="ReceptionistApp.onSearchChanged()" class="w-full sm:w-44 px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
-                    <option value="all">عرض كافة الحالات</option>
-                    <option value="balance_due">💳 عليهم متبقي مالي</option>
-                    <option value="pending">⏳ قيد الانتظار</option>
-                    <option value="confirmed">✅ مؤكد / بالعيادة</option>
+                <input type="text" id="search-input" oninput="ReceptionistApp.onSearchChanged()" placeholder="بحث فوري باسم المريض أو العيادة أو الهاتف أو كود الحجز أو الإجراء..." class="w-full sm:w-80 px-4 py-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <select id="rec-filter-select" onchange="ReceptionistApp.onSearchChanged()" class="w-full sm:w-52 px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
+                    <option value="confirmed_all" selected>✅ حالات التأكيد (مؤكد / بالغرفة / مكتمل)</option>
+                    <option value="pending">📅 حالات الحجز (بانتظار التأكيد)</option>
+                    <option value="confirmed">✅ مؤكد (بالانتظار فقط)</option>
+                    <option value="in_progress">🩺 بغرفة الكشف</option>
                     <option value="completed">🏁 مكتمل</option>
+                    <option value="balance_due">💳 عليهم متبقي مالي</option>
+                    <option value="all">📋 عرض الكل معاً</option>
                 </select>
             </div>
             <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
@@ -464,6 +497,7 @@
                 <a href="../queue/index.html" target="_blank" class="btn-press px-3.5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-sky-600/20">
                     <span>📺</span> <span>شاشة الانتظار</span>
                 </a>
+            </div>
             </div>
         </div>
 
@@ -510,10 +544,35 @@
             </div>
             
             <form id="new-appointment-form" class="space-y-3.5">
+                <input type="hidden" id="modal-patient-id" value="">
+                <input type="hidden" id="modal-patient-address" value="">
+
+                <!-- ربط فوري بالعيادة التي أنشأتها (كشف ومتابعة / جلسات) -->
+                <div class="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border-2 border-indigo-200 dark:border-indigo-800 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-black text-indigo-900 dark:text-indigo-200">🏥 توجيه الحجز إلى العيادة التي أنشأتها (كشف / متابعة / جلسة):</span>
+                        <button type="button" onclick="if(typeof PatientRegistry!=='undefined'){ PatientRegistry._bookingTargetMode='modal'; PatientRegistry.openModal('list'); }" class="btn-press px-2.5 py-1 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-black shadow-sm">📋 اختيار مريض من سجل المرضى</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <div class="sm:col-span-4">
+                            <label class="block text-[11px] font-bold text-indigo-800 dark:text-indigo-300 mb-1">نوع قائمة العيادة *</label>
+                            <select id="modal-list-type" onchange="ReceptionistApp.onModalListTypeChanged()" class="w-full px-3 py-2 text-xs rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 font-black text-slate-900 dark:text-white">
+                                <option value="exam_followup">🩺 عيادة كشف ومتابعة</option>
+                                <option value="sessions">⚡ عيادة / قائمة جلسات</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-8">
+                            <label class="block text-[11px] font-bold text-indigo-800 dark:text-indigo-300 mb-1">العيادة المستهدفة (من العيادات التي أنشأتها) *</label>
+                            <select id="modal-clinic-select" onchange="ReceptionistApp.onModalClinicSelected()" class="w-full px-3 py-2 text-xs rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 font-bold text-slate-900 dark:text-white"></select>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المريض الكامل *</label>
-                        <input type="text" id="modal-patient-name" required placeholder="مثال: محمد قطب بلال" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500">
+                    <div class="sm:col-span-2 relative">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">اسم المريض الكامل * <span class="text-[10px] text-teal-600">(يبحث تلقائياً في سجل المرضى)</span></label>
+                        <input type="text" id="modal-patient-name" required autocomplete="off" onfocus="ReceptionistApp.onModalPatientLookup(this.value, true)" oninput="ReceptionistApp.onModalPatientLookup(this.value)" placeholder="ابحث باسم مريض من السجل أو اكتب اسماً جديداً..." class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500">
+                        <div id="modal-patient-suggestions" class="hidden absolute z-40 right-0 left-0 top-full mt-1 bg-white dark:bg-slate-900 border border-teal-400 dark:border-teal-700 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">السن (اختياري)</label>
@@ -650,10 +709,13 @@
 
                 <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                     <button type="button" onclick="document.getElementById('booking-modal').classList.add('hidden')" class="btn-press px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">إلغاء</button>
-                    <button type="submit" onclick="ReceptionistApp._printAfterSave = false" class="btn-press px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md flex items-center gap-1.5">
-                        <span>💾</span> <span>حفظ وتأكيد الحجز</span>
+                    <button type="submit" onclick="ReceptionistApp._modalSaveMode = 'pending'; ReceptionistApp._printAfterSave = false;" class="btn-press px-4 py-2.5 rounded-xl text-xs font-black text-white bg-amber-600 hover:bg-amber-700 shadow-md flex items-center gap-1.5">
+                        <span>📅</span> <span>حفظ كحجز بالعيادة (بانتظار التأكيد)</span>
                     </button>
-                    <button type="submit" onclick="ReceptionistApp._printAfterSave = true" class="btn-press px-5 py-2.5 rounded-xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/25 flex items-center gap-1.5">
+                    <button type="submit" onclick="ReceptionistApp._modalSaveMode = 'confirmed'; ReceptionistApp._printAfterSave = false;" class="btn-press px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md flex items-center gap-1.5">
+                        <span>✅</span> <span>حفظ وتأكيد الحجز</span>
+                    </button>
+                    <button type="submit" onclick="ReceptionistApp._modalSaveMode = 'confirmed'; ReceptionistApp._printAfterSave = true;" class="btn-press px-5 py-2.5 rounded-xl text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/25 flex items-center gap-1.5">
                         <span>🧾</span> <span>حفظ ومحاسبة وطباعة الإيصال فوراً</span>
                     </button>
                 </div>
@@ -904,25 +966,25 @@
     <div id="rec-print-area"></div>
 
     <!-- Scripts -->
-    <script src="../../js/config.js?v=20261224v9"></script>
-    <script src="../../js/printer_manager.js?v=20261224v9"></script>
-    <script src="../../js/security_shield.js?v=20261224v9"></script>
-    <script src="../../js/utils.js?v=20261224v9"></script>
-    <script src="../../js/audit_log.js?v=20261224v9"></script>
-    <script src="../../js/auth.js?v=20261224v9"></script>
-    <script src="../../js/doctor_commissions.js?v=20261224v9"></script>
-    <script src="../../js/role_command_menu.js?v=20261224v9"></script>
-    <script src="../../js/branch_manager.js?v=20261224v9"></script>
-    <script src="../../js/center_branding.js?v=20261224v9"></script>
-    <script src="../../js/sheets_sync.js?v=20261224v9"></script>
-    <script src="../../js/catalog_manager.js?v=20261224v9"></script>
-    <script src="../../js/clinic_lists.js?v=20261224v9"></script>
-    <script src="../../js/patient_emr360.js?v=20261224v9"></script>
-    <script src="../../js/patient_registry.js?v=20261224v9"></script>
-    <script src="../../js/smart_booking.js?v=20261224v9"></script>
-    <script src="../../js/reports.js?v=20261224v9"></script>
-    <script src="../../js/enterprise_systems.js?v=20261224v9"></script>
-    <script src="../../js/floating_chatbot.js?v=20261224v9"></script>
-    <script src="receptionist.js?v=20261224v9"></script>
+    <script src="../../js/config.js?v=20261224v10"></script>
+    <script src="../../js/printer_manager.js?v=20261224v10"></script>
+    <script src="../../js/security_shield.js?v=20261224v10"></script>
+    <script src="../../js/utils.js?v=20261224v10"></script>
+    <script src="../../js/audit_log.js?v=20261224v10"></script>
+    <script src="../../js/auth.js?v=20261224v10"></script>
+    <script src="../../js/doctor_commissions.js?v=20261224v10"></script>
+    <script src="../../js/role_command_menu.js?v=20261224v10"></script>
+    <script src="../../js/branch_manager.js?v=20261224v10"></script>
+    <script src="../../js/center_branding.js?v=20261224v10"></script>
+    <script src="../../js/sheets_sync.js?v=20261224v10"></script>
+    <script src="../../js/catalog_manager.js?v=20261224v10"></script>
+    <script src="../../js/clinic_lists.js?v=20261224v10"></script>
+    <script src="../../js/patient_emr360.js?v=20261224v10"></script>
+    <script src="../../js/patient_registry.js?v=20261224v10"></script>
+    <script src="../../js/smart_booking.js?v=20261224v10"></script>
+    <script src="../../js/reports.js?v=20261224v10"></script>
+    <script src="../../js/enterprise_systems.js?v=20261224v10"></script>
+    <script src="../../js/floating_chatbot.js?v=20261224v10"></script>
+    <script src="receptionist.js?v=20261224v10"></script>
 </body>
 </html>

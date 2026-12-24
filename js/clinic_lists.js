@@ -330,40 +330,144 @@ const ClinicLists = {
         return list;
     },
 
+    _normAr(str) {
+        return String(str || '')
+            .replace(/[\u064B-\u065F\u0670]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/ة/g, 'ه')
+            .replace(/ى/g, 'ي')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    },
+
+    findMatchingClinic(doctorName = '', procedureName = '', dateStr = '', preferredListType = '') {
+        const clinics = this.getClinics();
+        if (!clinics.length) return null;
+        const proc = String(procedureName || '');
+        const isSessionProc = preferredListType === 'sessions' ||
+            (!preferredListType && (proc.includes('جلس') || proc.includes('ليزر') || proc.includes('موجات') || proc.includes('تأهيل') || proc.includes('تنبيه')));
+        const targetType = isSessionProc ? 'sessions' : 'exam_followup';
+
+        let dayKey = '';
+        if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+            const jsDay = new Date(dateStr + 'T12:00:00').getDay();
+            const foundDay = this.WEEK_DAYS.find(w => w.jsDay === jsDay);
+            if (foundDay) dayKey = foundDay.key;
+        }
+
+        const normDoc = this._normAr(doctorName);
+        const byType = clinics.filter(c => c.listType === targetType);
+        const pool = byType.length ? byType : clinics;
+
+        if (normDoc && dayKey) {
+            const exact = pool.find(c => this._normAr(c.doctorName) === normDoc && c.dayKey === dayKey);
+            if (exact) return exact;
+        }
+        if (normDoc) {
+            const docMatch = pool.find(c => this._normAr(c.doctorName) === normDoc || this._normAr(c.clinicTitle).includes(normDoc));
+            if (docMatch) return docMatch;
+        }
+        if (dayKey) {
+            const dayMatch = pool.find(c => c.dayKey === dayKey);
+            if (dayMatch) return dayMatch;
+        }
+        return pool[0];
+    },
+
     // =========================================================================
     // دليل المرضى وتوليد رقم الـ ID المميز والدائم لكل مريض (PID-xxxx)
+    // مربوط ثنائياً بسجل المرضى الموحد (PatientRegistry) لظهور كل المرضى المستوردين والمسجلين
     // =========================================================================
     getPatientDirectory() {
+        const seen = new Map();
+        const addEntry = (entry) => {
+            const name = String(entry.name || '').trim();
+            if (!name) return;
+            const cleanPhone = String(entry.phone || '').replace(/[^\d]/g, '');
+            const cleanNid = String(entry.national_id || '').replace(/[^\d]/g, '');
+            const key = (cleanPhone.length >= 7) ? ('ph:' + cleanPhone) : (cleanNid.length >= 6 ? ('nid:' + cleanNid) : ('nm:' + this._normAr(name)));
+            if (!seen.has(key)) {
+                seen.set(key, {
+                    patient_id: entry.patient_id || entry.id || '',
+                    name,
+                    phone: String(entry.phone || '').trim() || '—',
+                    age: entry.age || '',
+                    national_id: entry.national_id || '',
+                    address: entry.address || '',
+                    contract_type: entry.contract_type || 'cash',
+                    company_name: entry.company_name || '',
+                    allergies: entry.allergies || '',
+                    chronic_diseases: entry.chronic_diseases || '',
+                    source: entry.source || 'registry'
+                });
+            } else {
+                const cur = seen.get(key);
+                if (!cur.patient_id && (entry.patient_id || entry.id)) cur.patient_id = entry.patient_id || entry.id;
+                if ((!cur.phone || cur.phone === '—') && entry.phone && entry.phone !== '—') cur.phone = entry.phone;
+                if (!cur.age && entry.age) cur.age = entry.age;
+                if (!cur.national_id && entry.national_id) cur.national_id = entry.national_id;
+                if (!cur.address && entry.address) cur.address = entry.address;
+                if (cur.contract_type !== 'company' && entry.contract_type === 'company') {
+                    cur.contract_type = 'company';
+                    cur.company_name = entry.company_name || cur.company_name;
+                }
+                if (!cur.allergies && entry.allergies) cur.allergies = entry.allergies;
+                if (!cur.chronic_diseases && entry.chronic_diseases) cur.chronic_diseases = entry.chronic_diseases;
+            }
+        };
+
+        // 1. الأولوية القصوى: قراءة كافة المرضى من «سجل المرضى الموحد» (بما فيها شيت الإكسل المرفوع)
+        if (typeof PatientRegistry !== 'undefined' && typeof PatientRegistry.getPatients === 'function') {
+            try {
+                const regPatients = PatientRegistry.getPatients() || [];
+                for (let i = 0; i < regPatients.length; i++) {
+                    const p = regPatients[i];
+                    addEntry({
+                        patient_id: p.id,
+                        name: p.name,
+                        phone: p.phone,
+                        age: p.age,
+                        national_id: p.national_id,
+                        address: p.address,
+                        contract_type: p.contract_type,
+                        company_name: p.company_name,
+                        allergies: p.allergies,
+                        chronic_diseases: p.chronic_diseases,
+                        source: 'registry'
+                    });
+                }
+            } catch (e) {}
+        }
+
+        // 2. دليل المرضى السريع المحفوظ بالعيادات
         let dir = [];
         try {
             const raw = localStorage.getItem(this._k(this.PATIENTS_DIR_KEY));
             if (raw) dir = JSON.parse(raw) || [];
         } catch (e) { dir = []; }
+        dir.forEach(p => addEntry({ ...p, source: 'directory' }));
 
-        // دمج تلقائي لأسماء المرضى من سجل الحجوزات والشيت لضمان إيجاد أي مريض سابق
-        const seen = new Map();
-        dir.forEach(p => {
-            const key = (p.phone && p.phone !== '—') ? p.phone : p.name;
-            if (key) seen.set(key, p);
-        });
-
+        // 3. دمج المرضى المسجلين في الحجوزات السابقة
         const apts = this.getAllAppointments();
-        let nextNum = 1001 + dir.length;
+        let nextNum = 1001 + seen.size;
         apts.forEach(a => {
             const name = (a.patient ? a.patient.full_name : a.patient_name || '').trim();
             const phone = (a.patient ? a.patient.phone : a.patient_phone || '').trim();
             if (!name) return;
-            const key = (phone && phone !== '—') ? phone : name;
-            if (!seen.has(key)) {
-                const pid = a.patient_id || a.booking_code || ('PID-' + (nextNum++));
-                seen.set(key, {
-                    patient_id: pid,
-                    name,
-                    phone: phone || '—',
-                    last_doctor: a.exam_doctor || a.doctor_name || '',
-                    last_procedure: a.procedure_name || ''
-                });
-            }
+            addEntry({
+                patient_id: a.patient_id || a.booking_code || ('PID-' + (nextNum++)),
+                name,
+                phone: phone || '—',
+                age: a.patient_age || '',
+                national_id: a.national_id || '',
+                address: a.patient_address || '',
+                contract_type: a.payment_type === 'corporate' ? 'company' : 'cash',
+                company_name: a.contract_name || '',
+                allergies: a.allergies || '',
+                chronic_diseases: a.chronic_diseases || '',
+                source: 'appointments'
+            });
         });
 
         return Array.from(seen.values());
@@ -372,6 +476,7 @@ const ClinicLists = {
     getOrCreatePatientId(name, phone, existingPid = '') {
         const cleanName = String(name || '').trim();
         const cleanPhone = String(phone || '').trim();
+        const digitsPhone = cleanPhone.replace(/[^\d]/g, '');
         const dirKey = this._k(this.PATIENTS_DIR_KEY);
         let dir = [];
         try {
@@ -379,18 +484,32 @@ const ClinicLists = {
             if (raw) dir = JSON.parse(raw) || [];
         } catch (e) { dir = []; }
 
+        // فحص سجل المرضى الموحد أولاً لمنع إنشاء ID مكرر لنفس المريض
+        if (!existingPid && typeof PatientRegistry !== 'undefined' && typeof PatientRegistry.getPatients === 'function') {
+            try {
+                const reg = PatientRegistry.getPatients() || [];
+                const normN = this._normAr(cleanName);
+                const regMatch = reg.find(p =>
+                    (digitsPhone.length >= 7 && String(p.phone || '').replace(/[^\d]/g, '') === digitsPhone) ||
+                    (normN && this._normAr(p.name) === normN)
+                );
+                if (regMatch && regMatch.id) existingPid = regMatch.id;
+            } catch (e) {}
+        }
+
         if (existingPid && existingPid.trim()) {
             const pid = existingPid.trim();
             if (!dir.some(p => p.patient_id === pid)) {
                 dir.unshift({ patient_id: pid, name: cleanName, phone: cleanPhone || '—' });
-                try { localStorage.setItem(dirKey, JSON.stringify(dir)); } catch (e) {}
+                try { localStorage.setItem(dirKey, JSON.stringify(dir.slice(0, 2000))); } catch (e) {}
             }
             return pid;
         }
 
+        const normN = this._normAr(cleanName);
         const match = dir.find(p =>
-            (cleanPhone && cleanPhone !== '—' && p.phone === cleanPhone) ||
-            (cleanName && p.name === cleanName)
+            (digitsPhone.length >= 7 && String(p.phone || '').replace(/[^\d]/g, '') === digitsPhone) ||
+            (normN && this._normAr(p.name) === normN)
         );
         if (match) return match.patient_id;
 
@@ -406,14 +525,26 @@ const ClinicLists = {
     },
 
     searchPatients(query) {
-        const q = String(query || '').toLowerCase().trim();
+        const rawQ = String(query || '').trim();
+        const qNorm = this._normAr(rawQ);
+        const qDigits = rawQ.replace(/[^\d]/g, '');
         const dir = this.getPatientDirectory();
-        if (!q) return dir.slice(0, 15);
-        return dir.filter(p =>
-            (p.name || '').toLowerCase().includes(q) ||
-            (p.phone || '').toLowerCase().includes(q) ||
-            (p.patient_id || '').toLowerCase().includes(q)
-        ).slice(0, 20);
+        if (!qNorm) return dir.slice(0, 20);
+        const results = [];
+        for (let i = 0; i < dir.length; i++) {
+            const p = dir[i];
+            const hit =
+                this._normAr(p.name).includes(qNorm) ||
+                String(p.patient_id || '').toLowerCase().includes(qNorm) ||
+                (qDigits.length >= 2 && (String(p.phone || '').replace(/[^\d]/g, '').includes(qDigits) || String(p.national_id || '').replace(/[^\d]/g, '').includes(qDigits))) ||
+                String(p.phone || '').toLowerCase().includes(qNorm) ||
+                this._normAr(p.company_name).includes(qNorm);
+            if (hit) {
+                results.push(p);
+                if (results.length >= 25) break;
+            }
+        }
+        return results;
     },
 
     // =========================================================================
@@ -437,12 +568,15 @@ const ClinicLists = {
         return list;
     },
 
-    getBookingsForClinic(clinicId, dateFilter = '') {
+    getBookingsForClinic(clinicId, dateFilter = '', statusGroup = 'all') {
         const all = this.getAllAppointments();
         return all.filter(a => {
             if (a.clinic_id !== clinicId) return false;
+            if (a.status === 'cancelled') return false;
             if (dateFilter && a.date && a.date !== dateFilter) return false;
             if (dateFilter && !a.date) return false;
+            if (statusGroup === 'pending') return a.status === 'pending';
+            if (statusGroup === 'confirmed') return a.status === 'confirmed' || a.status === 'in_progress' || a.status === 'completed';
             return true;
         });
     },
@@ -458,7 +592,30 @@ const ClinicLists = {
         const dateVal = payload.date !== undefined ? String(payload.date || '').trim() : '';
         const patientName = String(payload.patient_name || '').trim();
         const patientPhone = String(payload.patient_phone || '').trim();
-        const patientId = this.getOrCreatePatientId(patientName, patientPhone, payload.patient_id || '');
+        let patientId = this.getOrCreatePatientId(patientName, patientPhone, payload.patient_id || '');
+
+        // تسميع وحفظ فوري في «سجل المرضى الموحد» (PatientRegistry) لضمان التزامن الكامل في الاتجاهين
+        const payLabel = payload.payment_method_label || 'كاش';
+        const isCorp = payLabel.includes('تعاقد') || payload.payment_type === 'corporate';
+        if (typeof PatientRegistry !== 'undefined' && typeof PatientRegistry.upsertPatient === 'function' && patientName) {
+            try {
+                const regRes = PatientRegistry.upsertPatient({
+                    id: patientId,
+                    name: patientName,
+                    age: payload.patient_age || '',
+                    phone: patientPhone,
+                    national_id: payload.national_id || '',
+                    address: payload.patient_address || '',
+                    contract_type: isCorp ? 'company' : 'cash',
+                    company_name: isCorp ? (payload.contract_name || 'تعاقد شركة') : '',
+                    allergies: payload.allergies || '',
+                    chronic_diseases: payload.chronic_diseases || ''
+                });
+                if (regRes && regRes.patient && regRes.patient.id) {
+                    patientId = regRes.patient.id;
+                }
+            } catch (e) {}
+        }
 
         const existingInClinic = this.getBookingsForClinic(clinicId, dateVal);
         const queueOrder = existingInClinic.length + 1;
@@ -470,7 +627,6 @@ const ClinicLists = {
         const amount = Math.max(0, Number(payload.amount || 0));
         const paid = payload.patient_paid_amount !== undefined ? Number(payload.patient_paid_amount) : amount;
         const remaining = Math.max(0, amount - paid);
-        const payLabel = payload.payment_method_label || 'كاش';
 
         const isSessions = clinic.listType === 'sessions';
         const procName = payload.procedure_name || (isSessions ? 'جلسة' : 'كشف');
@@ -491,6 +647,11 @@ const ClinicLists = {
             time_slot: payload.time_slot || '14:00',
             patient_name: patientName,
             patient_phone: patientPhone || '—',
+            patient_age: payload.patient_age || '',
+            patient_address: payload.patient_address || '',
+            national_id: payload.national_id || '',
+            allergies: payload.allergies || '',
+            chronic_diseases: payload.chronic_diseases || '',
             doctor_name: clinic.doctorName,
             exam_doctor: isSessions ? (payload.exam_doctor || clinic.doctorName) : clinic.doctorName,
             supervising_doctor: isSessions ? clinic.doctorName : (payload.supervising_doctor || clinic.doctorName),
@@ -499,12 +660,12 @@ const ClinicLists = {
             sessions_count: payload.sessions_count ? Number(payload.sessions_count) : undefined,
             transferred_from_exam_id: payload.transferred_from_exam_id || undefined,
             amount,
-            payment_type: payLabel.includes('تعاقد') ? 'corporate' : 'cash',
+            payment_type: isCorp ? 'corporate' : 'cash',
             payment_method_label: payLabel,
             contract_name: payload.contract_name || undefined,
             patient_paid_amount: paid,
             remaining_balance: remaining,
-            company_claim_amount: payLabel.includes('تعاقد') ? amount : 0,
+            company_claim_amount: isCorp ? amount : 0,
             status: payload.status || 'pending',
             admin_notes: `قائمة ${typeInfo.shortLabel} - ${dayInfo.label} - ${clinic.clinicTitle} - ID: ${patientId}`,
             sheet_synced: false,

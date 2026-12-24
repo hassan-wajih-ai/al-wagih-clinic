@@ -9,10 +9,12 @@ const ReceptionistApp = {
     appointments: [],
     contracts: [],
     searchQuery: '',
-    statusFilter: 'all',
+    statusFilter: 'confirmed_all',
     visibleLimit: 60,
     sheetBundle: null,
     _printAfterSave: false,
+    _modalSaveMode: 'pending',
+    wcRosterTab: 'pending',
 
     async init() {
         const authData = await Auth.protectRoute(['receptionist', 'reception_manager', 'accountant', 'admin', 'superadmin', 'trial']);
@@ -44,6 +46,7 @@ const ReceptionistApp = {
         this.loadProceduresList();
         await this.loadTodayAppointments();
         this.initWeeklyClinics();
+        this._syncTableQuickTabStyles();
         this.bindEvents();
 
         // استقبال مريض محوّل مباشرة من «سجل المرضى الموحد»
@@ -192,6 +195,15 @@ const ReceptionistApp = {
         if (price > 0) {
             if (amountInput) amountInput.value = price;
             if (paidInput) paidInput.value = price;
+        }
+        // توجيه تلقائي لنوع العيادة (كشف ومتابعة vs جلسات) حسب الإجراء المختار
+        const label = String(procSelect.value || '');
+        const isSes = label.includes('جلس') || label.includes('ليزر') || label.includes('موجات') || label.includes('تأهيل') || label.includes('تنبيه');
+        const listTypeSel = document.getElementById('modal-list-type');
+        const desiredType = isSes ? 'sessions' : 'exam_followup';
+        if (listTypeSel && listTypeSel.value !== desiredType) {
+            listTypeSel.value = desiredType;
+            this.populateModalClinicSelector(desiredType);
         }
         this._recalcPatientBalance();
     },
@@ -671,8 +683,41 @@ const ReceptionistApp = {
 
     onSearchChanged() {
         this.searchQuery = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
-        this.statusFilter = document.getElementById('rec-filter-select')?.value || 'all';
+        this.statusFilter = document.getElementById('rec-filter-select')?.value || 'confirmed_all';
+        this._syncTableQuickTabStyles();
         this.renderAppointmentsTable();
+    },
+
+    setTableQuickTab(filterVal) {
+        this.statusFilter = filterVal || 'confirmed_all';
+        const sel = document.getElementById('rec-filter-select');
+        if (sel) sel.value = this.statusFilter;
+        this._syncTableQuickTabStyles();
+        this.renderAppointmentsTable();
+    },
+
+    _syncTableQuickTabStyles() {
+        document.querySelectorAll('[data-rec-tab]').forEach(btn => {
+            const tab = btn.getAttribute('data-rec-tab');
+            const active = tab === this.statusFilter;
+            if (tab === 'confirmed_all') {
+                btn.className = active
+                    ? 'btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-sm'
+                    : 'btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800';
+            } else if (tab === 'pending') {
+                btn.className = active
+                    ? 'btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-amber-500 text-white shadow-sm'
+                    : 'btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800';
+            } else if (tab === 'balance_due') {
+                btn.className = active
+                    ? 'btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-rose-600 text-white shadow-sm'
+                    : 'btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800';
+            } else {
+                btn.className = active
+                    ? 'btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-slate-800 text-white shadow-sm'
+                    : 'btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200';
+            }
+        });
     },
 
     getFilteredAppointments() {
@@ -681,14 +726,21 @@ const ReceptionistApp = {
             if (q) {
                 const hay = [
                     apt.booking_code,
+                    apt.patient_id,
                     apt.patient?.full_name || apt.patient_name,
                     apt.patient?.phone || apt.patient_phone,
                     apt.exam_doctor || apt.doctor_name,
                     apt.supervising_doctor,
+                    apt.clinic_title,
+                    apt.clinic_day_label,
+                    apt.list_type_label,
                     apt.procedure_name,
                     apt.procedure_notes
                 ].join(' ').toLowerCase();
                 if (!hay.includes(q)) return false;
+            }
+            if (this.statusFilter === 'confirmed_all') {
+                return ['confirmed', 'in_progress', 'completed'].includes(apt.status);
             }
             if (this.statusFilter === 'balance_due') {
                 return Number(apt.remaining_balance || 0) > 0 && apt.status !== 'cancelled';
@@ -753,6 +805,7 @@ const ReceptionistApp = {
                     <td class="py-3 px-3">
                         <div class="font-bold text-slate-800 dark:text-slate-200 text-[11px]">كشف: ${examDoctor}</div>
                         <div class="text-[10px] text-slate-500">مشرف: ${supDoctor}</div>
+                        ${apt.clinic_title ? `<button type="button" onclick="ReceptionistApp.jumpToClinic('${apt.clinic_id}', '${apt.status === 'pending' ? 'pending' : 'confirmed'}')" class="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[9px] font-black hover:bg-indigo-100" title="انتقل لعيادة الحجز">🏥 ${apt.clinic_title}</button>` : ''}
                     </td>
                     <td class="py-3 px-3 max-w-[180px]">
                         <div class="font-semibold text-slate-800 dark:text-slate-200 truncate" title="${procedure}">${procedure}</div>
@@ -964,8 +1017,7 @@ const ReceptionistApp = {
             </table>
         </div>`;
         if (typeof Utils !== 'undefined' && typeof Utils.openPrintPreview === 'function') {
-            const pMode = format === 'a4' ? 'A4' : ((typeof PrinterManager !== 'undefined' && PrinterManager.getConfig().thermal.width) || '80mm');
-            Utils.openPrintPreview(`إيصال سداد — ${patientName}`, html, '', pMode);
+            Utils.openPrintPreview(`كشف الحجوزات اليومي — ${dateStr}`, html, '', 'A4');
             return;
         }
         const area = document.getElementById('rec-print-area');
@@ -973,11 +1025,6 @@ const ReceptionistApp = {
             area.innerHTML = html;
             window.print();
         }
-    },
-
-    printReceiptOnly(apptId) {
-        const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
-        this.printReceipt(apptId, fmt);
     },
 
     // =========================================================================
@@ -1028,6 +1075,7 @@ const ReceptionistApp = {
                             <span class="font-mono font-black text-sky-700 dark:text-sky-400">${apt.booking_code || apt.id}</span>
                             <strong class="text-slate-900 dark:text-white">${pName}</strong>
                             ${apt.patient_id ? `<span class="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 font-mono text-[10px] font-bold">${apt.patient_id}</span>` : ''}
+                            ${apt.clinic_title ? `<button type="button" onclick="ReceptionistApp.jumpToClinic('${apt.clinic_id}', 'pending')" class="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 text-[10px] font-black hover:bg-indigo-200">🏥 ${apt.clinic_title} (${apt.list_type === 'sessions' ? 'جلسات' : 'كشف ومتابعة'})</button>` : ''}
                             <span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[10px] font-bold">${sourceTag}</span>
                         </div>
                         <div class="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1437,11 +1485,20 @@ const ReceptionistApp = {
         if (openBtn && modal) {
             openBtn.onclick = () => {
                 this.initOptionalDatePickers();
+                this.populateModalClinicSelector(this.wcListType, this.wcSelectedClinicId);
                 this._recalcPatientBalance();
                 modal.classList.remove('hidden');
             };
         }
         if (closeBtn && modal) closeBtn.onclick = () => modal.classList.add('hidden');
+
+        // إغلاق قوائم اقتراحات سجل المرضى عند النقر خارجها
+        document.addEventListener('click', (ev) => {
+            const wcBox = document.getElementById('wc-patient-suggestions');
+            if (wcBox && !ev.target.closest('#wc-quick-book-form')) wcBox.classList.add('hidden');
+            const mBox = document.getElementById('modal-patient-suggestions');
+            if (mBox && !ev.target.closest('#booking-modal')) mBox.classList.add('hidden');
+        });
 
         const payTypeSelect = document.getElementById('modal-payment-type');
         const corpContainer = document.getElementById('modal-corporate-container');
@@ -1506,24 +1563,66 @@ const ReceptionistApp = {
                     remainingBalance = 0;
                 }
 
-                // توحيد ملف المريض ومنع التكرار برقم الموبايل أو الرقم القومي وحفظ الحساسيات والأمراض المزمنة
-                let patientId = '';
-                if (typeof PatientEMR360 !== 'undefined' && typeof PatientEMR360.registerOrUpdateUnifiedPatient === 'function') {
+                // توحيد ملف المريض ومنع التكرار وحفظ/تسميع فوري في «سجل المرضى الموحد»
+                const existingPid = document.getElementById('modal-patient-id')?.value?.trim() || '';
+                const patientAddress = document.getElementById('modal-patient-address')?.value?.trim() || '';
+                let patientId = existingPid;
+                if (!patientId && typeof PatientEMR360 !== 'undefined' && typeof PatientEMR360.registerOrUpdateUnifiedPatient === 'function') {
                     const unified = PatientEMR360.registerOrUpdateUnifiedPatient({
                         name, phone, nationalId, age, allergies, chronicDiseases: chronic
                     });
                     patientId = unified.patientId;
-                } else if (typeof ClinicLists !== 'undefined') {
+                } else if (!patientId && typeof ClinicLists !== 'undefined') {
                     patientId = ClinicLists.getOrCreatePatientId(name, phone);
                 }
+                if (typeof PatientRegistry !== 'undefined' && typeof PatientRegistry.upsertPatient === 'function') {
+                    try {
+                        const regRes = PatientRegistry.upsertPatient({
+                            id: patientId,
+                            name,
+                            age,
+                            phone,
+                            national_id: nationalId,
+                            address: patientAddress,
+                            contract_type: payType === 'corporate' ? 'company' : 'cash',
+                            company_name: contractName || '',
+                            allergies,
+                            chronic_diseases: chronic
+                        });
+                        if (regRes && regRes.patient && regRes.patient.id) patientId = regRes.patient.id;
+                    } catch (errReg) {}
+                }
 
+                // ربط الحجز بالعيادة المحددة (سواء كشف أو متابعة أو جلسة) حتى يظهر بداخل عيادتها مباشرة
+                const selectedClinicId = document.getElementById('modal-clinic-select')?.value || '';
+                const modalListType = document.getElementById('modal-list-type')?.value || '';
+                let targetClinic = null;
+                if (typeof ClinicLists !== 'undefined') {
+                    const allCl = ClinicLists.getClinics();
+                    targetClinic = allCl.find(c => c.id === selectedClinicId)
+                        || ClinicLists.findMatchingClinic(modalListType === 'sessions' ? supDoctor : examDoctor, procName, dateVal, modalListType);
+                }
+
+                const targetStatus = (this._modalSaveMode === 'confirmed' || this._printAfterSave) ? 'confirmed' : 'pending';
                 const nextNum = 631 + this.appointments.filter(a => !a.from_google_sheet).length;
                 const bookingCode = 'PE-2026-' + String(nextNum).padStart(3, '0');
+                const dayInfo = (targetClinic && typeof ClinicLists !== 'undefined') ? ClinicLists.getDayInfo(targetClinic.dayKey) : null;
+                const typeInfo = (targetClinic && typeof ClinicLists !== 'undefined') ? (ClinicLists.LIST_TYPES[targetClinic.listType] || ClinicLists.LIST_TYPES.exam_followup) : null;
+                const queueOrder = (targetClinic && typeof ClinicLists !== 'undefined')
+                    ? (ClinicLists.getBookingsForClinic(targetClinic.id, dateVal).length + 1)
+                    : undefined;
 
                 const newApt = {
                     id: 'apt_' + Date.now(),
                     booking_code: bookingCode,
                     patient_id: patientId,
+                    queue_order: queueOrder,
+                    clinic_id: targetClinic ? targetClinic.id : undefined,
+                    clinic_title: targetClinic ? targetClinic.clinicTitle : undefined,
+                    clinic_day_key: targetClinic ? targetClinic.dayKey : undefined,
+                    clinic_day_label: dayInfo ? dayInfo.label : undefined,
+                    list_type: targetClinic ? targetClinic.listType : (modalListType || 'exam_followup'),
+                    list_type_label: typeInfo ? typeInfo.shortLabel : (modalListType === 'sessions' ? 'جلسات' : 'كشف ومتابعة'),
                     national_id: nationalId,
                     allergies,
                     chronic_diseases: chronic,
@@ -1532,7 +1631,8 @@ const ReceptionistApp = {
                     patient_name: name,
                     patient_phone: phone,
                     patient_age: age,
-                    doctor_name: examDoctor,
+                    patient_address: patientAddress,
+                    doctor_name: targetClinic ? targetClinic.doctorName : examDoctor,
                     exam_doctor: examDoctor,
                     supervising_doctor: supDoctor,
                     procedure_name: procName,
@@ -1547,7 +1647,9 @@ const ReceptionistApp = {
                     patient_paid_amount: patientPaid,
                     remaining_balance: remainingBalance,
                     company_claim_amount: companyClaim,
-                    status: 'confirmed',
+                    status: targetStatus,
+                    confirmed_by: targetStatus === 'confirmed' ? (this.currentStaff?.full_name || 'الاستقبال') : undefined,
+                    confirmed_at: targetStatus === 'confirmed' ? new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : undefined,
                     sheet_synced: false
                 };
 
@@ -1555,24 +1657,39 @@ const ReceptionistApp = {
                 this.saveVisitOverride(newApt);
                 this.saveStoredAppointments();
                 document.getElementById('modal-duplicate-alert')?.classList.add('hidden');
+                document.getElementById('modal-patient-suggestions')?.classList.add('hidden');
 
-                // تسميع فوري للحالة والإجراء في صفحتي «حجز المواعيد» و«تاكيد الحجز » بشيت جوجل
+                // تسميع فوري للحالة والإجراء في الشيت عند التفعيل
                 if (typeof SheetsSync !== 'undefined') {
-                    const syncRes = await SheetsSync.syncCaseToSheet(newApt, 'confirm_booking');
+                    const sheetAct = targetStatus === 'confirmed' ? 'confirm_booking' : 'book_appointment';
+                    await SheetsSync.syncCaseToSheet(newApt, sheetAct);
                     this.saveStoredAppointments();
-                    if (syncRes.synced) {
-                        Utils.showToast(`✅ تم الحجز والتأكيد (${newApt.booking_code}) وتسميعه فوراً في الشيت ولوحة الطبيب!`, 'success');
-                    } else {
-                        Utils.showToast(`✅ تم الحجز والتأكيد (${newApt.booking_code}) بالنظام — جاهز في لوحة الطبيب وشاشة الانتظار`, 'success');
-                    }
-                } else {
-                    Utils.showToast('تم تسجيل الحجز بنجاح', 'success');
                 }
+
+                const clLabel = targetClinic ? ` داخل «${targetClinic.clinicTitle}»` : '';
+                Utils.showToast(targetStatus === 'confirmed'
+                    ? `✅ تم الحجز والتأكيد (${newApt.booking_code})${clLabel} — ظهر في حالات التأكيد وشاشة الطبيب!`
+                    : `📅 تم تسجيل الحجز (${newApt.booking_code})${clLabel} في قائمة الحجوزات بانتظار التأكيد!`, 'success');
 
                 modal.classList.add('hidden');
                 form.reset();
+                const pidHidden = document.getElementById('modal-patient-id');
+                if (pidHidden) pidHidden.value = '';
+                const addrHidden = document.getElementById('modal-patient-address');
+                if (addrHidden) addrHidden.value = '';
                 this.clearModalDateOptional();
                 if (corpContainer) corpContainer.classList.add('hidden');
+
+                // توجيه شاشة قوائم العيادات تلقائياً إلى نفس العيادة والتبويب المناسب (حجز vs تأكيد)
+                if (targetClinic) {
+                    this.wcListType = targetClinic.listType;
+                    this.wcDayKey = targetClinic.dayKey;
+                    this.wcSelectedClinicId = targetClinic.id;
+                    this.wcRosterTab = targetStatus === 'confirmed' ? 'confirmed' : 'pending';
+                    this._syncWeeklyTypeButtons();
+                    this._populateQuickClinicProcedures();
+                }
+
                 this.populateQuickReceiptSelect(newApt.id);
                 this.renderBookingPipeline();
                 this.renderAppointmentsTable();
@@ -1588,6 +1705,7 @@ const ReceptionistApp = {
                     const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
                     this.printReceipt(newApt.id, fmt);
                 }
+                this._modalSaveMode = 'pending';
             };
         }
     },
@@ -1878,16 +1996,162 @@ const ReceptionistApp = {
             ? CatalogManager.getSheetProcedures()
             : ((typeof SheetsSync !== 'undefined' && SheetsSync.STANDARD_PROCEDURES) ? SheetsSync.STANDARD_PROCEDURES : []);
 
-        const preferred = this.wcListType === 'sessions'
-            ? allProcs.filter(p => p.label.includes('جلس') || p.label.includes('ليزر') || p.label.includes('موجات') || p.label.includes('تأهيل'))
-            : allProcs.filter(p => p.label.includes('كشف') || p.label.includes('متابع') || p.label.includes('استشار'));
+        const baseMandatory = this.wcListType === 'sessions'
+            ? [{ label: 'جلسة', defaultPrice: 0 }]
+            : [{ label: 'كشف', defaultPrice: 0 }, { label: 'متابعة', defaultPrice: 0 }];
 
-        const ordered = [...preferred, ...allProcs.filter(p => !preferred.includes(p))];
+        const merged = [...baseMandatory];
+        allProcs.forEach(p => {
+            if (!merged.some(m => m.label === p.label)) merged.push(p);
+        });
+
+        const preferred = this.wcListType === 'sessions'
+            ? merged.filter(p => p.label.includes('جلس') || p.label.includes('ليزر') || p.label.includes('موجات') || p.label.includes('تأهيل'))
+            : merged.filter(p => p.label.includes('كشف') || p.label.includes('متابع') || p.label.includes('استشار'));
+
+        const ordered = [...preferred, ...merged.filter(p => !preferred.includes(p))];
         sel.innerHTML = ordered.map(p => {
             const pr = Number(p.defaultPrice || 0);
             return `<option value="${p.label}" data-price="${pr}">${p.label}${pr > 0 ? ' (' + pr + ' ج.م)' : ''}</option>`;
         }).join('');
         this.onQuickClinicProcChange();
+    },
+
+    _syncWeeklyTypeButtons() {
+        const btnEx = document.getElementById('wc-type-exam_followup');
+        const btnSes = document.getElementById('wc-type-sessions');
+        if (!btnEx || !btnSes) return;
+        if (this.wcListType === 'exam_followup') {
+            btnEx.className = 'btn-press px-4 py-2.5 rounded-2xl text-xs font-black bg-sky-600 text-white shadow-md flex items-center gap-1.5';
+            btnSes.className = 'btn-press px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5';
+        } else {
+            btnSes.className = 'btn-press px-4 py-2.5 rounded-2xl text-xs font-black bg-teal-600 text-white shadow-md flex items-center gap-1.5';
+            btnEx.className = 'btn-press px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5';
+        }
+    },
+
+    switchWcRosterTab(tab) {
+        this.wcRosterTab = tab === 'confirmed' ? 'confirmed' : 'pending';
+        this.renderWeeklyClinicsWorkspace();
+    },
+
+    jumpToClinic(clinicId, targetTab = 'pending') {
+        if (typeof ClinicLists === 'undefined' || !clinicId) return;
+        const clinic = ClinicLists.getClinics().find(c => c.id === clinicId);
+        if (!clinic) return;
+        this.wcListType = clinic.listType;
+        this.wcDayKey = clinic.dayKey;
+        this.wcSelectedClinicId = clinic.id;
+        this.wcRosterTab = targetTab === 'confirmed' ? 'confirmed' : 'pending';
+        this._syncWeeklyTypeButtons();
+        this._populateQuickClinicProcedures();
+        this.renderWeeklyClinicsWorkspace();
+        this.scrollToWeeklyClinics();
+    },
+
+    populateModalClinicSelector(preferredType = '', preferredClinicId = '') {
+        if (typeof ClinicLists === 'undefined') return;
+        const typeSel = document.getElementById('modal-list-type');
+        const clinicSel = document.getElementById('modal-clinic-select');
+        if (!typeSel || !clinicSel) return;
+
+        const listType = preferredType || typeSel.value || this.wcListType || 'exam_followup';
+        typeSel.value = listType;
+
+        const allClinics = ClinicLists.getClinics();
+        const matching = allClinics.filter(c => c.listType === listType);
+        const pool = matching.length ? matching : allClinics;
+
+        clinicSel.innerHTML = pool.map(c => {
+            const dLbl = ClinicLists.getDayInfo(c.dayKey).label;
+            return `<option value="${c.id}">${dLbl} — ${c.clinicTitle} (${c.doctorName}${c.room ? ' • ' + c.room : ''})</option>`;
+        }).join('');
+
+        if (preferredClinicId && pool.some(c => c.id === preferredClinicId)) {
+            clinicSel.value = preferredClinicId;
+        } else if (this.wcSelectedClinicId && pool.some(c => c.id === this.wcSelectedClinicId)) {
+            clinicSel.value = this.wcSelectedClinicId;
+        }
+        this.onModalClinicSelected();
+    },
+
+    onModalListTypeChanged() {
+        const listType = document.getElementById('modal-list-type')?.value || 'exam_followup';
+        this.populateModalClinicSelector(listType);
+    },
+
+    onModalClinicSelected() {
+        if (typeof ClinicLists === 'undefined') return;
+        const clinicId = document.getElementById('modal-clinic-select')?.value || '';
+        const clinic = ClinicLists.getClinics().find(c => c.id === clinicId);
+        if (!clinic) return;
+        const exSel = document.getElementById('modal-doctor-select');
+        const supSel = document.getElementById('modal-supervising-doctor-select');
+        const ensureDocOption = (sel, docName) => {
+            if (!sel || !docName) return;
+            if (!Array.from(sel.options).some(o => o.value === docName)) {
+                const opt = document.createElement('option');
+                opt.value = docName;
+                opt.textContent = docName;
+                sel.insertBefore(opt, sel.firstChild);
+            }
+            sel.value = docName;
+        };
+        if (clinic.listType === 'sessions') ensureDocOption(supSel, clinic.doctorName);
+        else ensureDocOption(exSel, clinic.doctorName);
+    },
+
+    onModalPatientLookup(query, showOnFocus = false) {
+        const box = document.getElementById('modal-patient-suggestions');
+        if (!box || typeof ClinicLists === 'undefined') return;
+        const q = String(query || '').trim();
+        if (!showOnFocus && q.length < 1) {
+            box.classList.add('hidden');
+            return;
+        }
+        const matches = ClinicLists.searchPatients(q);
+        if (!matches.length) {
+            box.classList.add('hidden');
+            return;
+        }
+        this._modalPatientLookupCache = matches;
+        box.innerHTML = matches.map((m, idx) => {
+            const cBadge = m.contract_type === 'company'
+                ? `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[9px] font-black">🏢 ${m.company_name || 'شركة'}</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold">💵 كاش</span>`;
+            return `
+            <button type="button" onclick="ReceptionistApp.pickModalPatientSuggestion(${idx})" class="w-full text-start px-3 py-2 hover:bg-teal-50 dark:hover:bg-teal-950/60 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                    <div class="font-black text-slate-900 dark:text-white truncate">${m.name} ${m.age ? `<span class="text-[10px] text-slate-400 font-normal">(${m.age} سنة)</span>` : ''}</div>
+                    <div class="text-[10px] text-slate-500 font-mono">${m.phone || '—'} ${m.address ? '• ' + m.address : ''}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">${cBadge}<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-mono text-[10px] font-bold">${m.patient_id || ''}</span></div>
+            </button>`;
+        }).join('');
+        box.classList.remove('hidden');
+    },
+
+    pickModalPatientSuggestion(idx) {
+        const list = this._modalPatientLookupCache || [];
+        const p = list[idx];
+        const box = document.getElementById('modal-patient-suggestions');
+        if (box) box.classList.add('hidden');
+        if (!p) return;
+        const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+        set('modal-patient-id', p.patient_id || '');
+        set('modal-patient-name', p.name || '');
+        set('modal-patient-phone', (p.phone && p.phone !== '—') ? p.phone : '');
+        set('modal-patient-age', p.age || '');
+        set('modal-patient-national-id', p.national_id || '');
+        set('modal-patient-address', p.address || '');
+        set('modal-patient-allergies', p.allergies || '');
+        set('modal-patient-chronic', p.chronic_diseases || '');
+        const paySel = document.getElementById('modal-payment-type');
+        if (paySel) {
+            paySel.value = p.contract_type === 'company' ? 'corporate' : 'cash';
+            paySel.dispatchEvent(new Event('change'));
+        }
+        Utils.showToast(`📋 تم جلب بيانات المريض (${p.name}) من سجل المرضى الموحد!`, 'success');
     },
 
     onQuickClinicProcChange() {
@@ -1902,18 +2166,7 @@ const ReceptionistApp = {
     switchWeeklyListType(typeKey) {
         this.wcListType = typeKey === 'sessions' ? 'sessions' : 'exam_followup';
         this.wcSelectedClinicId = null;
-
-        const btnEx = document.getElementById('wc-type-exam_followup');
-        const btnSes = document.getElementById('wc-type-sessions');
-        if (btnEx && btnSes) {
-            if (this.wcListType === 'exam_followup') {
-                btnEx.className = 'btn-press px-4 py-2.5 rounded-2xl text-xs font-black bg-sky-600 text-white shadow-md flex items-center gap-1.5';
-                btnSes.className = 'btn-press px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5';
-            } else {
-                btnSes.className = 'btn-press px-4 py-2.5 rounded-2xl text-xs font-black bg-teal-600 text-white shadow-md flex items-center gap-1.5';
-                btnEx.className = 'btn-press px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5';
-            }
-        }
+        this._syncWeeklyTypeButtons();
         this._populateQuickClinicProcedures();
         this.renderWeeklyClinicsWorkspace();
     },
@@ -1974,7 +2227,9 @@ const ReceptionistApp = {
                     </div>`;
             } else {
                 cardsEl.innerHTML = dayClinics.map(c => {
-                    const count = ClinicLists.getBookingsForClinic(c.id, targetDate).length;
+                    const pendingCount = ClinicLists.getBookingsForClinic(c.id, targetDate, 'pending').length;
+                    const confirmedCount = ClinicLists.getBookingsForClinic(c.id, targetDate, 'confirmed').length;
+                    const totalCount = pendingCount + confirmedCount;
                     const isSel = c.id === this.wcSelectedClinicId;
                     return `
                         <div onclick="ReceptionistApp.selectWeeklyClinic('${c.id}')" class="cursor-pointer p-3.5 rounded-2xl border transition ${isSel ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-400 dark:border-indigo-600 shadow-sm' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-indigo-300'}">
@@ -1983,9 +2238,13 @@ const ReceptionistApp = {
                                     <div class="text-xs font-black text-slate-900 dark:text-white">${c.clinicTitle}</div>
                                     <div class="text-[11px] text-slate-500 mt-0.5">👨‍⚕️ ${c.doctorName} • 🚪 ${c.room || 'عيادة'}</div>
                                     <div class="text-[10px] text-slate-400 mt-0.5">🕒 ${c.timeRange || ''}</div>
+                                    <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${pendingCount > 0 ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}">📅 ${pendingCount} حجز</span>
+                                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${confirmedCount > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}">✅ ${confirmedCount} مؤكد</span>
+                                    </div>
                                 </div>
                                 <div class="flex flex-col items-end gap-1">
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${count > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">${count} / ${c.capacity}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${totalCount > 0 ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">${totalCount} / ${c.capacity}</span>
                                     <div class="flex items-center gap-1.5">
                                         <button type="button" onclick="event.stopPropagation(); ReceptionistApp.openCreateClinicModal('${c.id}')" class="text-[11px] text-sky-600 hover:text-sky-800 font-bold" title="تعديل بيانات العيادة">✏️</button>
                                         <button type="button" onclick="event.stopPropagation(); ReceptionistApp.deleteWeeklyClinic('${c.id}')" class="text-[11px] text-rose-500 hover:text-rose-700 font-bold" title="حذف العيادة">🗑️</button>
@@ -1997,29 +2256,52 @@ const ReceptionistApp = {
             }
         }
 
-        // 3. رسم تفاصيل وجدول مرضى العيادة المختارة
+        // 3. رسم تفاصيل وجدول مرضى العيادة المختارة (مفصول تماماً: حالات الحجز vs حالات التأكيد)
         const activeClinic = dayClinics.find(c => c.id === this.wcSelectedClinicId) || null;
         const titleEl = document.getElementById('wc-active-clinic-title');
         const badgeEl = document.getElementById('wc-active-clinic-badge');
         const metaEl = document.getElementById('wc-active-clinic-meta');
         const tbody = document.getElementById('wc-roster-tbody');
+        const tabPendBtn = document.getElementById('wc-roster-tab-pending');
+        const tabConfBtn = document.getElementById('wc-roster-tab-confirmed');
+        const cntPendEl = document.getElementById('wc-roster-count-pending');
+        const cntConfEl = document.getElementById('wc-roster-count-confirmed');
 
         if (!activeClinic) {
             if (titleEl) titleEl.textContent = 'اختر أو أنشئ عيادة لليوم المختار';
             if (badgeEl) badgeEl.textContent = dayInfo.label;
-            if (metaEl) metaEl.textContent = 'اضغط على «➕ إنشاء عيادة لطبيب ليوم معين» لإضافة عيادة جديدة';
+            if (metaEl) metaEl.textContent = 'اضغط على «➕ إنشاء / تعديل عيادة» لإضافة عيادة جديدة';
+            if (cntPendEl) cntPendEl.textContent = '0';
+            if (cntConfEl) cntConfEl.textContent = '0';
             if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد عيادة مختارة حالياً</td></tr>`;
             return;
         }
 
-        const roster = ClinicLists.getBookingsForClinic(activeClinic.id, targetDate);
+        const pendingRoster = ClinicLists.getBookingsForClinic(activeClinic.id, targetDate, 'pending');
+        const confirmedRoster = ClinicLists.getBookingsForClinic(activeClinic.id, targetDate, 'confirmed');
+        const roster = this.wcRosterTab === 'confirmed' ? confirmedRoster : pendingRoster;
+
+        if (cntPendEl) cntPendEl.textContent = String(pendingRoster.length);
+        if (cntConfEl) cntConfEl.textContent = String(confirmedRoster.length);
+        if (tabPendBtn && tabConfBtn) {
+            if (this.wcRosterTab === 'pending') {
+                tabPendBtn.className = 'btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-amber-500 text-white shadow-sm flex items-center gap-1.5';
+                tabConfBtn.className = 'btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5';
+            } else {
+                tabConfBtn.className = 'btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-sm flex items-center gap-1.5';
+                tabPendBtn.className = 'btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5';
+            }
+        }
+
         if (titleEl) titleEl.textContent = activeClinic.clinicTitle;
         if (badgeEl) badgeEl.textContent = `${typeInfo.icon} ${typeInfo.shortLabel} • ${dayInfo.label} (${dateDisplayLabel})`;
-        if (metaEl) metaEl.textContent = `👨‍⚕️ ${activeClinic.doctorName} • 🕒 ${activeClinic.timeRange} • إجمالي المحجوزين: ${roster.length} من ${activeClinic.capacity}`;
+        if (metaEl) metaEl.textContent = `👨‍⚕️ ${activeClinic.doctorName} • 🕒 ${activeClinic.timeRange} • 📅 حجوزات معلّقة: ${pendingRoster.length} • ✅ حالات مؤكدة: ${confirmedRoster.length} (الحد: ${activeClinic.capacity})`;
 
         if (tbody) {
             if (roster.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد حالات محجوزة في هذه العيادة (${dateDisplayLabel}) — احجز أول مريض من الخانة بالأعلى ☝️</td></tr>`;
+                tbody.innerHTML = this.wcRosterTab === 'pending'
+                    ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد حالات حجز معلّقة في «${activeClinic.clinicTitle}» (${dateDisplayLabel}) — احجز مريضاً من الخانة بالأعلى ☝️${confirmedRoster.length > 0 ? ` أو اضغط تبويب «✅ حالات التأكيد (${confirmedRoster.length})»` : ''}</td></tr>`
+                    : `<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد حالات مؤكدة في «${activeClinic.clinicTitle}» بعد — أكّد الحجوزات من تبويب «📅 حالات الحجز (${pendingRoster.length})» لتنتقل هنا ✅</td></tr>`;
             } else {
                 tbody.innerHTML = roster.map((b, idx) => {
                     const isConfirmed = b.status === 'confirmed' || b.status === 'completed';
@@ -2191,6 +2473,7 @@ const ReceptionistApp = {
             this.switchWeeklyListType('sessions');
             this.wcDayKey = res.booking.clinic_day_key || this.wcDayKey;
             this.wcSelectedClinicId = res.booking.clinic_id;
+            this.wcRosterTab = 'pending';
             if (dateVal) this.setCalendarValue('wc', 'wc-target-date', dateVal);
             else this.setCalendarValue('wc', 'wc-target-date', '');
             this.renderBookingPipeline();
@@ -2417,16 +2700,18 @@ const ReceptionistApp = {
         Utils.showToast('🗑️ تم حذف الطبيب من الدليل', 'info');
     },
 
-    onQuickPatientLookup(query) {
+    onQuickPatientLookup(query, showOnFocus = false) {
         const box = document.getElementById('wc-patient-suggestions');
         const pidInput = document.getElementById('wc-qb-patient-id');
         const pidBadge = document.getElementById('wc-selected-pid-badge');
-        if (pidInput) pidInput.value = '';
-        if (pidBadge) pidBadge.classList.add('hidden');
+        if (!showOnFocus) {
+            if (pidInput) pidInput.value = '';
+            if (pidBadge) pidBadge.classList.add('hidden');
+        }
 
         if (!box || typeof ClinicLists === 'undefined') return;
         const q = String(query || '').trim();
-        if (q.length < 2) {
+        if (!showOnFocus && q.length < 1) {
             box.classList.add('hidden');
             return;
         }
@@ -2435,32 +2720,64 @@ const ReceptionistApp = {
             box.classList.add('hidden');
             return;
         }
-        box.innerHTML = matches.map(m => `
-            <button type="button" onclick="ReceptionistApp.pickQuickPatientSuggestion('${String(m.patient_id).replace(/'/g, "\\'")}', '${String(m.name).replace(/'/g, "\\'")}', '${String(m.phone || '').replace(/'/g, "\\'")}')" class="w-full text-start px-3 py-2 hover:bg-teal-50 dark:hover:bg-teal-950/60 flex items-center justify-between gap-2 text-xs">
-                <div>
-                    <strong class="text-slate-900 dark:text-white">${m.name}</strong>
-                    <span class="text-[10px] text-slate-500 font-mono mr-2">${m.phone || ''}</span>
+        this._wcPatientLookupCache = matches;
+        box.innerHTML = matches.map((m, idx) => {
+            const cBadge = m.contract_type === 'company'
+                ? `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[9px] font-black">🏢 ${m.company_name || 'شركة'}</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold">💵 كاش</span>`;
+            return `
+            <button type="button" onclick="ReceptionistApp.pickQuickPatientSuggestion(${idx})" class="w-full text-start px-3 py-2 hover:bg-teal-50 dark:hover:bg-teal-950/60 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                    <div class="font-black text-slate-900 dark:text-white truncate">${m.name} ${m.age ? `<span class="text-[10px] text-slate-400 font-normal">(${m.age} سنة)</span>` : ''}</div>
+                    <div class="text-[10px] text-slate-500 font-mono">${m.phone || '—'} ${m.address ? '• ' + m.address : ''}</div>
                 </div>
-                <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-mono text-[10px] font-bold">${m.patient_id}</span>
-            </button>
-        `).join('');
+                <div class="flex items-center gap-1 shrink-0">
+                    ${cBadge}
+                    <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-mono text-[10px] font-bold">${m.patient_id || ''}</span>
+                </div>
+            </button>`;
+        }).join('');
         box.classList.remove('hidden');
     },
 
-    pickQuickPatientSuggestion(pid, name, phone) {
-        const nameEl = document.getElementById('wc-qb-name');
-        const phoneEl = document.getElementById('wc-qb-phone');
-        const pidEl = document.getElementById('wc-qb-patient-id');
-        const pidBadge = document.getElementById('wc-selected-pid-badge');
+    pickQuickPatientSuggestion(idxOrPid, fallbackName, fallbackPhone) {
+        let p = null;
+        if (typeof idxOrPid === 'number' && Array.isArray(this._wcPatientLookupCache)) {
+            p = this._wcPatientLookupCache[idxOrPid];
+        } else {
+            p = { patient_id: idxOrPid, name: fallbackName, phone: fallbackPhone };
+        }
         const box = document.getElementById('wc-patient-suggestions');
-        if (nameEl) nameEl.value = name;
-        if (phoneEl && phone && phone !== '—') phoneEl.value = phone;
-        if (pidEl) pidEl.value = pid;
-        if (pidBadge) {
-            pidBadge.textContent = `ID: ${pid}`;
+        if (box) box.classList.add('hidden');
+        if (!p) return;
+        this.applyRegistryPatientToWeeklyClinic(p, false);
+    },
+
+    applyRegistryPatientToWeeklyClinic(p, scrollAndToast = true) {
+        if (!p) return;
+        const pid = p.patient_id || p.id || '';
+        const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+        set('wc-qb-name', p.name || '');
+        set('wc-qb-phone', (p.phone && p.phone !== '—') ? p.phone : '');
+        set('wc-qb-patient-id', pid);
+        set('wc-qb-age', p.age || '');
+        set('wc-qb-address', p.address || '');
+        set('wc-qb-company', p.company_name || '');
+        const paySel = document.getElementById('wc-qb-pay');
+        if (paySel && p.contract_type) {
+            paySel.value = p.contract_type === 'company' ? 'تعاقد' : 'كاش';
+        }
+        const pidBadge = document.getElementById('wc-selected-pid-badge');
+        if (pidBadge && pid) {
+            pidBadge.textContent = `ID: ${pid}${p.contract_type === 'company' ? ' • 🏢 ' + (p.company_name || 'تعاقد') : ''}`;
             pidBadge.classList.remove('hidden');
         }
-        if (box) box.classList.add('hidden');
+        document.getElementById('wc-patient-suggestions')?.classList.add('hidden');
+        if (scrollAndToast) {
+            document.getElementById('wc-quick-book-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('wc-qb-amount')?.focus();
+            Utils.showToast(`✅ تم سحب بيانات المريض (${p.name}) من سجل المرضى إلى العيادة المفتوحة — اختر الإجراء واضغط حجز!`, 'success');
+        }
     },
 
     async submitQuickClinicBooking(e) {
@@ -2481,12 +2798,18 @@ const ReceptionistApp = {
         const payLabel = document.getElementById('wc-qb-pay')?.value || 'كاش';
         const notes = document.getElementById('wc-qb-notes')?.value?.trim() || '';
         const existingPid = document.getElementById('wc-qb-patient-id')?.value?.trim() || '';
+        const ageVal = document.getElementById('wc-qb-age')?.value?.trim() || '';
+        const addrVal = document.getElementById('wc-qb-address')?.value?.trim() || '';
+        const compVal = document.getElementById('wc-qb-company')?.value?.trim() || '';
 
         const res = await ClinicLists.bookPatientIntoClinic(this.wcSelectedClinicId, {
             date: targetDate,
             patient_name: name,
             patient_phone: phone,
             patient_id: existingPid,
+            patient_age: ageVal,
+            patient_address: addrVal,
+            contract_name: compVal,
             procedure_name: procName,
             amount,
             patient_paid_amount: amount,
@@ -2502,9 +2825,13 @@ const ReceptionistApp = {
             document.getElementById('wc-qb-phone').value = '';
             document.getElementById('wc-qb-notes').value = '';
             document.getElementById('wc-qb-patient-id').value = '';
+            const clr = (id) => { const el = document.getElementById(id); if (el) el.value = ''; };
+            clr('wc-qb-age'); clr('wc-qb-address'); clr('wc-qb-company');
             document.getElementById('wc-selected-pid-badge')?.classList.add('hidden');
             document.getElementById('wc-patient-suggestions')?.classList.add('hidden');
 
+            // إظهار تبويب «حالات الحجز بالعيادة» تلقائياً (مفصول عن حالات التأكيد)
+            this.wcRosterTab = 'pending';
             this.renderBookingPipeline();
             this.renderWeeklyClinicsWorkspace();
             this.renderAppointmentsTable();
@@ -2512,11 +2839,7 @@ const ReceptionistApp = {
             this.updateSheetStatusBadge();
             this.populateQuickReceiptSelect(res.booking.id);
 
-            if (res.syncResult && res.syncResult.synced) {
-                Utils.showToast(`✅ تم حجز ${res.booking.patient_name} (ID: ${res.booking.patient_id}) وتسميعه فوراً في صفحة «حجز المواعيد» بالشيت!`, 'success');
-            } else {
-                Utils.showToast(`✅ تم حجز ${res.booking.patient_name} (ID: ${res.booking.patient_id}) — جاهز في طابور تأكيد الحجوزات بالأعلى!`, 'success');
-            }
+            Utils.showToast(`📅 تم حجز ${res.booking.patient_name} (ID: ${res.booking.patient_id}) داخل «${res.booking.clinic_title}» وتسميعه بسجل المرضى!`, 'success');
         }
     },
 
@@ -2533,11 +2856,7 @@ const ReceptionistApp = {
             this.updateShiftSummaryKPIs();
             this.updateSheetStatusBadge();
             this.populateQuickReceiptSelect(res.booking.id);
-            if (res.syncResult && res.syncResult.synced) {
-                Utils.showToast(`✅ تم تأكيد حجز ${res.booking.patient_name} وتسميعه في الشيت ولوحة الطبيب وشاشة الانتظار!`, 'success');
-            } else {
-                Utils.showToast(`✅ تم تأكيد حجز ${res.booking.patient_name} بنجاح — ظهر الآن في لوحة الطبيب وشاشة الانتظار TV!`, 'success');
-            }
+            Utils.showToast(`✅ تم تأكيد حجز ${res.booking.patient_name} ونقله إلى تبويب «حالات التأكيد بالعيادة» ولوحة الطبيب وشاشة TV!`, 'success');
         }
     },
 

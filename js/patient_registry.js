@@ -276,19 +276,44 @@ const PatientRegistry = {
         this._renderTable();
     },
 
-    transferPatientToBooking(id) {
+    _bookingTargetMode: 'auto', // 'auto' | 'weekly_clinic' | 'modal'
+
+    openModalForClinicBooking() {
+        this._bookingTargetMode = 'weekly_clinic';
+        this.openModal('list');
+    },
+
+    transferPatientToBooking(id, targetMode = '') {
         const p = this.getPatients().find(x => x.id === id);
         if (!p) return;
-        // إذا كنا في شاشة الاستقبال نملأ نموذج الحجز مباشرة
+        const mode = targetMode || this._bookingTargetMode || 'auto';
+        this._bookingTargetMode = 'auto';
+
+        // 1. إذا كنا في شاشة الاستقبال وطلب المستخدم الحجز داخل العيادة النشطة (أو عبر زر الاختيار داخل العيادة)
+        const wcNameEl = document.getElementById('wc-qb-name');
+        if (wcNameEl && (mode === 'weekly_clinic' || (mode === 'auto' && typeof ReceptionistApp !== 'undefined' && ReceptionistApp.wcSelectedClinicId))) {
+            document.getElementById('alwagih-patient-registry-modal')?.remove();
+            if (typeof ReceptionistApp !== 'undefined' && typeof ReceptionistApp.applyRegistryPatientToWeeklyClinic === 'function') {
+                ReceptionistApp.applyRegistryPatientToWeeklyClinic(p);
+                return;
+            }
+        }
+
+        // 2. إذا كنا في شاشة الاستقبال نملأ نموذج الحجز الكامل مع ربط العيادة
         const nameEl = document.getElementById('modal-patient-name');
         if (nameEl) {
             document.getElementById('alwagih-patient-registry-modal')?.remove();
+            if (typeof ReceptionistApp !== 'undefined' && typeof ReceptionistApp.populateModalClinicSelector === 'function') {
+                ReceptionistApp.populateModalClinicSelector();
+            }
             document.getElementById('booking-modal')?.classList.remove('hidden');
             nameEl.value = p.name || '';
             const set = (elId, v) => { const el = document.getElementById(elId); if (el && v !== undefined) el.value = v; };
+            set('modal-patient-id', p.id || '');
             set('modal-patient-age', p.age || '');
             set('modal-patient-phone', p.phone || '');
             set('modal-patient-national-id', p.national_id || '');
+            set('modal-patient-address', p.address || '');
             set('modal-patient-allergies', p.allergies || '');
             set('modal-patient-chronic', p.chronic_diseases || '');
             const paySel = document.getElementById('modal-payment-type');
@@ -497,7 +522,8 @@ const PatientRegistry = {
                 </td>
                 <td class="py-2.5 px-3 text-center">
                     <div class="flex items-center justify-center gap-1 flex-wrap">
-                        <button type="button" onclick="PatientRegistry.transferPatientToBooking('${p.id}')" class="btn-press px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black">📅 حجز</button>
+                        <button type="button" onclick="PatientRegistry.transferPatientToBooking('${p.id}', 'weekly_clinic')" class="btn-press px-2 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-black" title="حجز داخل العيادة المفتوحة في قوائم العيادات">🏥 حجز بالعيادة</button>
+                        <button type="button" onclick="PatientRegistry.transferPatientToBooking('${p.id}', 'modal')" class="btn-press px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black" title="فتح نافذة الحجز الكاملة">📅 حجز</button>
                         <button type="button" onclick="PatientRegistry._editPatient('${p.id}')" class="btn-press px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold">✏️</button>
                         <button type="button" onclick="PatientRegistry.deletePatient('${p.id}')" class="btn-press px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-[10px] font-bold">🗑️</button>
                     </div>

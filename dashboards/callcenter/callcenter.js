@@ -186,24 +186,46 @@ const CallCenterApp = {
         let list = [];
         try { list = JSON.parse(localStorage.getItem(apptKey) || '[]') || []; } catch (e) {}
         const code = 'CC-' + String(Date.now()).slice(-5);
-        const patientId = (typeof ClinicLists !== 'undefined' && ClinicLists.getOrCreatePatientId)
+        let patientId = (typeof ClinicLists !== 'undefined' && ClinicLists.getOrCreatePatientId)
             ? ClinicLists.getOrCreatePatientId(name, phone)
             : ('PID-' + String(Date.now()).slice(-4));
+
+        // تسميع وحفظ المتصل في سجل المرضى الموحد
+        if (typeof PatientRegistry !== 'undefined' && typeof PatientRegistry.upsertPatient === 'function') {
+            try {
+                const regRes = PatientRegistry.upsertPatient({ id: patientId, name, phone, contract_type: 'cash' });
+                if (regRes && regRes.patient && regRes.patient.id) patientId = regRes.patient.id;
+            } catch (e) {}
+        }
+
+        // توجيه الحجز تلقائياً للعيادة المطابقة (كشف/متابعة أو جلسات)
+        const matchedClinic = (typeof ClinicLists !== 'undefined' && typeof ClinicLists.findMatchingClinic === 'function')
+            ? ClinicLists.findMatchingClinic(doctor, procedure, date)
+            : null;
+        const dayInfo = (matchedClinic && typeof ClinicLists !== 'undefined') ? ClinicLists.getDayInfo(matchedClinic.dayKey) : null;
+        const typeInfo = (matchedClinic && typeof ClinicLists !== 'undefined') ? (ClinicLists.LIST_TYPES[matchedClinic.listType] || ClinicLists.LIST_TYPES.exam_followup) : null;
+
         const newBooking = {
             id: 'apt_cc_' + Date.now(),
             booking_code: code,
             patient_id: patientId,
+            clinic_id: matchedClinic ? matchedClinic.id : undefined,
+            clinic_title: matchedClinic ? matchedClinic.clinicTitle : undefined,
+            clinic_day_key: matchedClinic ? matchedClinic.dayKey : undefined,
+            clinic_day_label: dayInfo ? dayInfo.label : undefined,
+            list_type: matchedClinic ? matchedClinic.listType : 'exam_followup',
+            list_type_label: typeInfo ? typeInfo.shortLabel : 'كشف ومتابعة',
             patient_name: name,
             patient_phone: phone,
             patient: { full_name: name, phone },
             exam_doctor: doctor,
-            doctor_name: doctor,
+            doctor_name: matchedClinic ? matchedClinic.doctorName : doctor,
             supervising_doctor: doctor,
             procedure_name: procedure,
             procedure_notes: notes ? `${procedure} (${notes})` : procedure,
-            amount: Number(price || 350),
+            amount: Number(price || 0),
             patient_paid_amount: 0,
-            remaining_balance: Number(price || 350),
+            remaining_balance: Number(price || 0),
             payment_type: 'cash',
             payment_method_label: 'حجز كول سنتر (يُحصّل بالاستقبال)',
             date: date || new Date().toISOString().slice(0, 10),
