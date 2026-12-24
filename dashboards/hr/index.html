@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>بوابة الموارد البشرية والرواتب (HR) | نظام الوجيه الطبي</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>tailwind.config = { darkMode: 'class' };</script>
+    <script>if (typeof tailwind !== 'undefined') tailwind.config = { darkMode: 'class' };</script>
     <link rel="stylesheet" href="../../css/style.css">
     <script src="../../js/i18n.js"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
@@ -32,9 +32,8 @@
                         <option value="br_main">🏥 الفرع الرئيسي</option>
                     </select>
                 </div>
-                <button type="button" onclick="Auth.openDepartmentTasksModal()" class="btn-press px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black">📋 مهام قسم الـ HR</button>
-                <button type="button" onclick="Auth.openCreateStaffUsersModal()" class="btn-press px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black">👥 إضافة يوزرات لموظفي الـ HR</button>
-                <button type="button" onclick="ThemeManager.toggleTheme()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">🌙</button>
+                <button type="button" onclick="ThemeManager.toggleTheme()" class="theme-toggle-btn px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">🌙</button>
+                <button type="button" onclick="I18n.toggleLanguage()" class="lang-toggle-btn px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sky-600 text-xs font-bold">EN</button>
                 <button type="button" onclick="Auth.logout()" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white border border-rose-200 text-xs font-bold transition">خروج</button>
             </div>
         </div>
@@ -78,6 +77,7 @@
     <script src="../../js/config.js"></script>
     <script src="../../js/utils.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/role_command_menu.js"></script>
     <script src="../../js/branch_manager.js"></script>
     <script src="../../js/center_branding.js"></script>
     <script src="../../js/sheets_sync.js"></script>

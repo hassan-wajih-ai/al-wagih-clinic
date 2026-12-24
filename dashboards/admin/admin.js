@@ -1262,11 +1262,11 @@ const ClinicAdminApp = {
         if (queueTicketForm && queueTicketModal) {
             queueTicketForm.onsubmit = (e) => {
                 e.preventDefault();
-                const patientName = document.getElementById('ticket-patient-name').value.trim();
-                const patientPhone = document.getElementById('ticket-patient-phone').value.trim();
+                const patientName = (document.getElementById('queue-ticket-patient-name') || document.getElementById('ticket-patient-name')).value.trim();
+                const patientPhone = (document.getElementById('queue-ticket-patient-phone') || document.getElementById('ticket-patient-phone')).value.trim();
                 const clinic = document.getElementById('ticket-clinic-select').value;
                 const doctor = document.getElementById('ticket-doctor-select').value;
-                const priority = document.getElementById('ticket-priority-select').value;
+                const priority = (document.getElementById('queue-ticket-priority-select') || document.getElementById('ticket-priority-select')).value;
                 const service = document.getElementById('ticket-service-type').value;
                 const notes = document.getElementById('ticket-notes').value.trim();
 
@@ -5802,30 +5802,40 @@ const ClinicAdminApp = {
     },
 
     openSavingsProposalModal() {
-        if (typeof EnterpriseSystems === 'undefined') return;
-        const prop = EnterpriseSystems.smartInventoryStaffing.savingsProposal;
-        alert(`📊 دراسة وفورات المخزون وجدولة الموظفين المرفوعة للإدارة:
-
-1. وفر خفض هالك ومستلزمات الصلاحية: ${prop.consumableWasteSavings.toLocaleString()} ج.م / سنوياً.
-2. وفر ترشيد ساعات العمل الإضافي ومواءمة النوبات: ${prop.overtimeSavings.toLocaleString()} ج.م / سنوياً.
-
-🎯 إجمالي الوفورات السنوية المستردة: ${prop.totalAnnualSavings.toLocaleString()} ج.م!
-(مرفوعة للملاك ضمن موازنة Q1).`);
+        if (typeof EnterpriseSystems === 'undefined' || !EnterpriseSystems.smartInventoryStaffing) return;
+        const staffSys = EnterpriseSystems.smartInventoryStaffing;
+        const summary = Array.isArray(staffSys.savingsSummary) ? staffSys.savingsSummary : [];
+        const totalAnnual = summary.reduce((s, r) => s + Number(r.annualSavings || 0), 0);
+        const totalMonthly = summary.reduce((s, r) => s + Number(r.monthlySavings || 0), 0);
+        const lines = summary.map((r, i) => `${i + 1}. ${r.area}: ${Number(r.annualSavings || 0).toLocaleString()} ج.م / سنوياً (${Number(r.monthlySavings || 0).toLocaleString()} ج.م شهرياً)\n   الآلية: ${r.method}`).join('\n\n');
+        const msg = `📊 دراسة وفورات المخزون وجدولة الموظفين المرفوعة للإدارة:\n\n${lines || 'لا توجد بنود وفورات مسجلة حالياً.'}\n\n🎯 إجمالي الوفورات الشهرية: ${totalMonthly.toLocaleString()} ج.م\n🎯 إجمالي الوفورات السنوية المستردة: ${totalAnnual.toLocaleString()} ج.م!`;
+        if (typeof Utils !== 'undefined') Utils.showToast(`🎯 إجمالي الوفورات السنوية المتوقعة: ${totalAnnual.toLocaleString()} ج.م`, 'success');
+        alert(msg);
     },
 
     exportSmartInventoryExcel() {
         if (typeof EnterpriseSystems === 'undefined' || typeof XLSX === 'undefined') {
-            alert('أداة التصدير غير مهيأة.');
+            if (typeof Utils !== 'undefined') Utils.showToast('أداة التصدير Excel غير متوفرة حالياً (تأكد من الاتصال بالإنترنت).', 'warning');
             return;
         }
-        const items = EnterpriseSystems.smartInventoryStaffing.consumables;
+        const items = EnterpriseSystems.smartInventoryStaffing.consumables || [];
         const rows = [
-            ['مركز الوجيه الطبي - تقرير الجرد الطبي الذكي وحساب نقاط إعادة الطلب (ROP)'],
+            ['نظام الوجيه الطبي - تقرير الجرد الطبي الذكي وحساب نقاط إعادة الطلب (ROP)'],
             ['تاريخ الاستخراج:', new Date().toLocaleDateString('ar-EG')],
             ['المعادلة المعتمدة:', 'ROP = (الاستهلاك اليومي d × مهلة التوريد L) + مخزون الأمان SS'],
             [''],
             ['اسم المستلزم الطبي', 'التصنيف', 'الرصيد المتاح', 'نقطة إعادة الطلب (ROP)', 'الوحدة', 'مهلة التوريد (أيام)', 'تاريخ انتهاء الصلاحية', 'حالة المخزون', 'المورد المعتمد'],
-            ...items.map(it => [it.name, it.category, it.currentStock, it.rop, it.unit, it.leadTimeDays, it.expiryDate, it.status === 'urgent' ? 'قرب نفاد' : (it.status === 'reorder_needed' ? 'تنبيه إعادة طلب' : 'آمن'), it.supplier])
+            ...items.map(it => [
+                it.name,
+                it.category,
+                it.current_stock ?? it.currentStock ?? 0,
+                it.rop ?? 0,
+                it.unit || '',
+                it.lead_time_days ?? it.leadTimeDays ?? 0,
+                it.expiry ?? it.expiryDate ?? '—',
+                (it.status === 'urgent' || it.status === 'low_stock') ? 'قرب نفاد / إعادة طلب' : (it.status === 'expiring_soon' ? 'قرب انتهاء صلاحية' : 'آمن'),
+                it.supplier || ''
+            ])
         ];
         const ws = XLSX.utils.aoa_to_sheet(rows);
         const wb = XLSX.utils.book_new();

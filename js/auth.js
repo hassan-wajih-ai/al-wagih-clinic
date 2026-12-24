@@ -1273,9 +1273,12 @@ const Auth = {
         if (emailInput && passInput) {
             emailInput.value = target.email;
             passInput.value = '';
+            passInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
             passInput.focus();
+            passInput.classList.add('ring-4', 'ring-sky-400/50');
+            setTimeout(() => passInput.classList.remove('ring-4', 'ring-sky-400/50'), 1400);
             if (typeof Utils !== 'undefined') {
-                Utils.showToast(`تم اختيار حساب (${target.full_name}) — أدخل كلمة المرور للدخول`, 'info');
+                Utils.showToast(`✅ تم اختيار (${target.full_name}) — أدخل كلمة المرور (الافتراضية: 4738) واضغط دخول`, 'info');
             }
         }
     },
@@ -1447,107 +1450,36 @@ const Auth = {
     },
 
     // =========================================================================
-    // شريط الحوكمة العلوي الموحد في جميع الشاشات:
-    // (تغيير الباسورد لكل يوزر + مرور المدير بدون باسورد + تفعيل التجريبي + إنشاء/تفعيل اليوزرات + وضع المنشأة)
+    // ربط الحوكمة والصلاحيات بالأيقونة الموحدة في الشريط العلوي (RoleCommandMenu)
     // =========================================================================
     injectGovernanceBar() {
         if (typeof document === 'undefined') return;
         const run = () => {
             const prof = this.getCurrentProfile();
             if (!prof || !window.location.pathname.includes('/dashboards/')) return;
-            if (document.getElementById('alwagih-universal-gov-bar')) {
-                this.refreshGovernanceBadges();
-                return;
-            }
 
-            // إخفاء رابط مدير العيادة الثابت في لوحة المحاسب إن لم يكن المستخدم مدير عيادة
+            // إزالة أي شريط علوي أسود قديم ومنع التكرار
+            document.getElementById('alwagih-universal-gov-bar')?.remove();
+
+            // إخفاء رابط مدير العيادة الثابت إن لم يكن المستخدم مدير عيادة
             if (prof.role !== 'admin' && prof.role !== 'superadmin' && !this.isClinicManagerMaster()) {
                 document.querySelectorAll('a[href*="../admin/index.html"]').forEach(a => a.classList.add('hidden'));
             }
 
-            const isMgrMaster = this.isClinicManagerMaster() || prof.role === 'admin' || prof.role === 'superadmin';
-            const isRecMgr = prof.role === 'reception_manager';
-            const isAcc = prof.role === 'accountant';
-            const isTrial = prof.role === 'trial';
-            const fMode = this.getFacilityMode();
-            const trialSt = this.getTrialState();
-            const pendingCount = this.getPendingPermissionsCount();
+            // تفعيل الأيقونة الموحدة في الشريط العلوي لكل يوزر (تفتح منها كل الصلاحيات والاحتياجات)
+            if (typeof RoleCommandMenu !== 'undefined' && typeof RoleCommandMenu.mount === 'function') {
+                RoleCommandMenu.mount();
+                return;
+            }
 
-            const bar = document.createElement('div');
-            bar.id = 'alwagih-universal-gov-bar';
-            bar.dir = 'rtl';
-            bar.className = 'bg-slate-900 text-white border-b border-slate-800 px-4 py-2 text-xs shadow-sm print:hidden';
-            bar.innerHTML = `
-                <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 font-black text-sky-300 flex items-center gap-1.5">
-                            <span>👤</span>
-                            <span>${prof.full_name}</span>
-                            <span class="text-[10px] text-slate-400">(${prof.role_label})</span>
-                        </span>
-                        <span class="px-2.5 py-1 rounded-lg bg-teal-950/80 border border-teal-700/60 font-bold text-teal-300">
-                            ${fMode.icon} وضع التشغيل: ${fMode.shortLabel}
-                        </span>
-                        ${isTrial ? `
-                            <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-black animate-pulse">
-                                🎟️ جلسة تجريبية لمرة واحدة فقط (تُغلق فور الخروج)
-                            </span>
-                        ` : ''}
-                        ${(this.isClinicManagerMaster() && prof.role !== 'admin') ? `
-                            <button type="button" onclick="Auth.returnToClinicManager()" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black shadow transition">
-                                👑 عودة لحساب مدير العيادة ↩
-                            </button>
-                        ` : ''}
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <!-- مهام اليوزر والقسم اليومية: متاحة لكل يوزر في السيستم -->
-                        <button type="button" onclick="Auth.openDepartmentTasksModal()" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-black transition shadow-sm">
-                            📋 مهام اليوزر والقسم
-                        </button>
-
-                        <!-- متاح لكل يوزر في السيستم: تغيير كلمة المرور الخاصة به -->
-                        ${!isTrial ? `
-                            <button type="button" onclick="Auth.openChangeMyPasswordModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold transition">
-                                🔑 تغيير الباسورد
-                            </button>
-                        ` : ''}
-
-                        <!-- لكل مسؤول/مدير قسم: إنشاء يوزرات لموظفي القسم التابع له -->
-                        ${this.canCreateDepartmentStaff() ? `
-                            <button type="button" onclick="Auth.openCreateStaffUsersModal()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-black transition shadow-sm">
-                                👥 إضافة يوزرات موظفي القسم
-                            </button>
-                        ` : ''}
-
-                        <!-- حصرياً لمدير العيادة والمحاسب فقط: منح وتفعيل الصلاحيات -->
-                        ${(isMgrMaster || isAcc) ? `
-                            <button type="button" onclick="Auth.openPermissionsGovernanceModal()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black transition shadow-sm flex items-center gap-1">
-                                <span>🛡️ إدارة اليوزرات ومنح الصلاحيات</span>
-                                <span id="gov-pending-users-badge" class="${pendingCount > 0 ? '' : 'hidden'} px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black">${pendingCount} جديد</span>
-                            </button>
-                        ` : ''}
-
-                        <!-- حصرياً لمدير العيادة (أو الجلسة التجريبية لاستكشاف كل الشاشات): المرور السريع لأي يوزر بدون باسورد -->
-                        ${(isMgrMaster || isTrial) ? `
-                            <button type="button" onclick="Auth.openQuickSwitchUserModal()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-black transition shadow-sm">
-                                ${isTrial ? '🧭 تجربة باقي شاشات السيستم' : '🚀 المرور لأي يوزر (بدون باسورد)'}
-                            </button>
-                        ` : ''}
-
-                        <!-- حصرياً لمدير العيادة: السماح لليوزر التجريبي لمرة واحدة + وضع تشغيل المنشأة -->
-                        ${isMgrMaster ? `
-                            <button type="button" onclick="Auth.openTrialControlModal()" id="gov-trial-permit-btn" class="px-2.5 py-1 rounded-lg ${trialSt.allowedRuns > 0 ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'} font-black transition shadow-sm">
-                                🎟️ التجريبي: ${trialSt.allowedRuns > 0 ? 'مسموح (1)' : 'مغلق — اضغط للسماح مرة واحدة'}
-                            </button>
-                            <button type="button" onclick="Auth.openFacilityModeModal()" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-black transition shadow-sm">
-                                🏥 وضع المنشأة
-                            </button>
-                        ` : ''}
-                    </div>
-                </div>
-            `;
-            document.body.insertBefore(bar, document.body.firstChild);
+            // تحميل تلقائي لملف RoleCommandMenu إن لم يكن مُدرجاً بالصفحة
+            if (!document.getElementById('alwagih-rcm-auto-script')) {
+                const sc = document.createElement('script');
+                sc.id = 'alwagih-rcm-auto-script';
+                sc.src = this.getRelativePath('js/role_command_menu.js');
+                sc.onload = () => { if (typeof RoleCommandMenu !== 'undefined') RoleCommandMenu.mount(); };
+                document.body.appendChild(sc);
+            }
         };
 
         if (document.readyState === 'loading') {
@@ -1558,6 +1490,9 @@ const Auth = {
     },
 
     refreshGovernanceBadges() {
+        if (typeof RoleCommandMenu !== 'undefined' && typeof RoleCommandMenu.mount === 'function') {
+            RoleCommandMenu.mount();
+        }
         const trialBtn = document.getElementById('gov-trial-permit-btn');
         if (trialBtn) {
             const st = this.getTrialState();

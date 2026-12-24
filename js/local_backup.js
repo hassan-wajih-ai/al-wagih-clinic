@@ -192,17 +192,24 @@ const LocalBackup = {
     // قاعدة بيانات المتصفح المحلية الضخمة (IndexedDB — سعة مئات الميجابايت مجاناً)
     // =========================================================================
     _openDB() {
-        return new Promise((resolve, reject) => {
+        return new Promise((resolve) => {
             if (typeof indexedDB === 'undefined') { resolve(null); return; }
-            const req = indexedDB.open(this.DB_NAME, 1);
-            req.onupgradeneeded = () => {
-                const db = req.result;
-                if (!db.objectStoreNames.contains(this.STORE_NAME)) {
-                    db.createObjectStore(this.STORE_NAME, { keyPath: 'id' });
-                }
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
+            let settled = false;
+            const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, 500);
+            try {
+                const req = indexedDB.open(this.DB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(this.STORE_NAME)) {
+                        db.createObjectStore(this.STORE_NAME, { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = () => { if (!settled) { settled = true; clearTimeout(timer); resolve(req.result); } };
+                req.onerror = () => { if (!settled) { settled = true; clearTimeout(timer); resolve(null); } };
+                req.onblocked = () => { if (!settled) { settled = true; clearTimeout(timer); resolve(null); } };
+            } catch (e) {
+                if (!settled) { settled = true; clearTimeout(timer); resolve(null); }
+            }
         });
     },
 
@@ -259,8 +266,7 @@ const LocalBackup = {
     // =========================================================================
     // نافذة إدارة التخزين والنسخ الاحتياطي المجاني والآمن
     // =========================================================================
-    async openBackupVaultModal() {
-        const snaps = await this.listIndexedDBSnapshots();
+    openBackupVaultModal() {
         const summary = this.collectAllClinicData();
 
         let modal = document.getElementById('lb-vault-modal');
@@ -272,7 +278,8 @@ const LocalBackup = {
             document.body.appendChild(modal);
         }
 
-        modal.innerHTML = `
+        const renderVault = (snaps) => {
+            modal.innerHTML = `
             <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto text-slate-800 dark:text-slate-100 max-h-[92vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                     <div class="flex items-center gap-2.5">
@@ -344,7 +351,14 @@ const LocalBackup = {
                 </div>
             </div>
         `;
-        modal.classList.remove('hidden');
+            modal.classList.remove('hidden');
+        };
+        renderVault([]);
+        this.listIndexedDBSnapshots().then(snaps => {
+            if (snaps && snaps.length > 0 && !modal.classList.contains('hidden')) {
+                renderVault(snaps);
+            }
+        }).catch(() => {});
     }
 };
 

@@ -6,7 +6,7 @@
     <title>لوحة الاستقبال والريسبشن | نظام الوجيه</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-        tailwind.config = {
+        if (typeof tailwind !== 'undefined') tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
@@ -88,78 +88,24 @@
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-fade-in">
 
-        <!-- Google Sheet Direct Sync Status Bar -->
-        <div class="bg-gradient-to-l from-emerald-900 via-teal-900 to-slate-900 text-white p-4 rounded-3xl border border-emerald-500/30 shadow-lg flex flex-col md:flex-row items-center justify-between gap-3">
+        <!-- Compact Reception Status & Daily Actions Strip (كافة أدوات الريسبشن والوردية والشيت داخل القائمة العلوية) -->
+        <div class="bg-gradient-to-l from-emerald-900 via-teal-900 to-slate-900 text-white p-3.5 sm:p-4 rounded-3xl border border-emerald-500/30 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <span class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-xl">📊</span>
+                <span class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-xl shrink-0">🛎️</span>
                 <div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        <h2 class="text-sm font-black text-emerald-100">الربط المباشر بشيت الحجوزات (Google Sheet — phyiso vist)</h2>
+                        <h2 class="text-sm font-black text-emerald-100">مكتب الاستقبال والحجوزات (مربوط بشيت phyiso vist)</h2>
                         <span id="rec-sheet-status-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40">متصل بالقراءة الحية</span>
                     </div>
-                    <p class="text-[11px] text-teal-200/80">أي حجز حالة أو إجراء أو تحديث حساب مريض تقومين به هنا يتم تسميعه في <strong>الورقة1</strong> بشيت جوجل (صلاحية الريسبشن ومدير العيادة فقط).</p>
+                    <p class="text-[11px] text-teal-200/80">الحجوزات والإيصالات وتقفيل الوردية والمرضى 360° والغرف منظّمة داخل قائمة «🧭 صلاحياتي وأدواتي» بالأعلى</p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="rec-create-staff-btn" onclick="Auth.openCreateStaffUsersModal()" class="hidden btn-press px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black shadow-md transition flex items-center gap-1.5">
-                    <span>👥</span> <span>إضافة يوزرات موظفين (بدون صلاحيات)</span>
-                </button>
-                <button type="button" onclick="PatientEMR360.openModal()" class="btn-press px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
-                    <span>🧑‍⚕️</span> <span>ملفات المرضى 360° والباقات</span>
-                </button>
-                <button type="button" onclick="SmartBooking.openBookingStudioModal('rooms')" class="btn-press px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
-                    <span>📅</span> <span>توزيع الغرف والباقات المتكررة والانتظار</span>
-                </button>
-                <button type="button" onclick="ReceptionistApp.pullFromGoogleSheet()" class="btn-press px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 transition flex items-center gap-1.5">
-                    <span>🔄</span> <span>سحب الحالات من الشيت</span>
-                </button>
-                <button type="button" onclick="ReceptionistApp.openGoogleSheetSettings()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-md transition flex items-center gap-1.5">
-                    <span>⚙️</span> <span>مزامنة وإعداد الكتابة على الشيت</span>
-                </button>
-                <a href="https://docs.google.com/spreadsheets/d/1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0/edit?usp=sharing" target="_blank" class="btn-press px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold border border-slate-700 transition">
-                    🔗 فتح الشيت ↗
-                </a>
+                <button type="button" id="rec-create-staff-btn" onclick="Auth.openCreateStaffUsersModal()" class="hidden btn-press px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black shadow-sm transition">👥 موظفو الريسبشن</button>
+                <button type="button" onclick="document.getElementById('btn-open-booking-modal').click()" class="btn-press px-3.5 py-2 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 text-xs font-black shadow-sm transition">➕ حجز وإجراء جديد</button>
+                <button type="button" onclick="ReceptionistApp.scrollToWeeklyClinics()" class="btn-press px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/20 transition">🗓️ قوائم العيادات</button>
+                <button type="button" onclick="RoleCommandMenu.open()" class="btn-press px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black shadow-md transition">🧭 كل الأدوات</button>
             </div>
-        </div>
-
-        <!-- Reception Quick-Icons Bar (8 Rich Action Icons) -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-center">
-            <button type="button" onclick="ReceptionistApp.scrollToWeeklyClinics()" class="btn-press p-3 rounded-2xl bg-violet-50 dark:bg-violet-950/40 hover:bg-violet-100 border-2 border-violet-300 dark:border-violet-700 flex flex-col items-center gap-1 transition shadow-sm">
-                <span class="text-xl">🗓️</span>
-                <span class="text-[11px] font-black text-violet-900 dark:text-violet-200">قوائم العيادات (سبت-خميس)</span>
-            </button>
-            <button type="button" onclick="document.getElementById('btn-open-booking-modal').click()" class="btn-press p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 border border-teal-200 dark:border-teal-800 flex flex-col items-center gap-1 transition">
-                <span class="text-xl">➕</span>
-                <span class="text-[11px] font-black text-teal-900 dark:text-teal-200">حجز وإجراء جديد</span>
-            </button>
-            <button type="button" onclick="ReceptionistApp.scrollToReceiptBox()" class="btn-press p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 flex flex-col items-center gap-1 transition">
-                <span class="text-xl">🧾</span>
-                <span class="text-[11px] font-black text-emerald-900 dark:text-emerald-200">طباعة إيصال فوري</span>
-            </button>
-            <button type="button" onclick="document.getElementById('rec-filter-select').value='balance_due'; ReceptionistApp.onSearchChanged();" class="btn-press p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 border border-rose-200 dark:border-rose-800 flex flex-col items-center gap-1 transition">
-                <span class="text-xl">💳</span>
-                <span class="text-[11px] font-black text-rose-900 dark:text-rose-200">عليهم متبقي مالي</span>
-            </button>
-            <button type="button" onclick="ReceptionistApp.pullFromGoogleSheet()" class="btn-press p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 border border-sky-200 dark:border-sky-800 flex flex-col items-center gap-1 transition">
-                <span class="text-xl">🔄</span>
-                <span class="text-[11px] font-black text-sky-900 dark:text-sky-200">تحديث من الشيت</span>
-            </button>
-            <button type="button" onclick="ReceptionistApp.openGoogleSheetSettings()" class="btn-press p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800 flex flex-col items-center gap-1 transition">
-                <span class="text-xl">📊</span>
-                <span class="text-[11px] font-black text-indigo-900 dark:text-indigo-200">إعداد الشيت</span>
-            </button>
-            <button type="button" onclick="ReceptionistApp.printDailySchedule()" class="btn-press p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 border border-amber-200 dark:border-amber-800 flex flex-col items-center gap-1 transition">
-                <span class="text-xl">🖨️</span>
-                <span class="text-[11px] font-black text-amber-900 dark:text-amber-200">طباعة كشف اليوم</span>
-            </button>
-            <button type="button" onclick="ReceptionistApp.openShiftCloseoutModal()" class="btn-press p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-1 transition">
-                <span class="text-xl">📗</span>
-                <span class="text-[11px] font-black text-slate-800 dark:text-slate-100">تقفيل الوردية</span>
-            </button>
-            <a href="../queue/index.html" target="_blank" class="btn-press p-3 rounded-2xl bg-cyan-50 dark:bg-cyan-950/40 hover:bg-cyan-100 border border-cyan-200 dark:border-cyan-800 flex flex-col items-center gap-1 transition">
-                <span class="text-xl">📺</span>
-                <span class="text-[11px] font-black text-cyan-900 dark:text-cyan-200">شاشة الانتظار TV</span>
-            </a>
         </div>
 
         <!-- Instant Post-Payment Receipt Station (خانة طباعة الإيصال بعد المحاسبة) + Today's Daily Revenue/Expense Summary -->
@@ -735,6 +681,7 @@
     <script src="../../js/config.js"></script>
     <script src="../../js/utils.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/role_command_menu.js"></script>
     <script src="../../js/branch_manager.js"></script>
     <script src="../../js/center_branding.js"></script>
     <script src="../../js/sheets_sync.js"></script>

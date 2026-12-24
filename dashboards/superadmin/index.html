@@ -6,7 +6,7 @@
     <title>لوحة المدير العام | نظام الوجيه</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-        tailwind.config = {
+        if (typeof tailwind !== 'undefined') tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
@@ -169,6 +169,9 @@
     <script src="../../js/config.js"></script>
     <script src="../../js/utils.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/role_command_menu.js"></script>
+    <script src="../../js/branch_manager.js"></script>
+    <script src="../../js/center_branding.js"></script>
     <script src="../../js/reports.js"></script>
     <script src="superadmin.js"></script>
 </body>

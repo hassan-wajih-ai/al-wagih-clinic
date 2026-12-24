@@ -1706,8 +1706,8 @@ const DoctorApp = {
             <!-- تذييل الروشتة والتوقيع وخاتم العيادة -->
             <div class="pt-6 border-t border-slate-200 flex items-end justify-between text-xs">
                 <div class="space-y-1 text-[10px] text-slate-500 font-mono">
-                    <div>مجمع عيادات الواجح التخصصي — رعاية طبية متكاملة</div>
-                    <div>العنوان: شارع النيل، الدور الثالث • خط ساخن: 19821 • واتساب: 01000000000</div>
+                    <div>${(typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) ? CenterBranding.getIdentity().centerFullName : 'مركز فيزيو إكسبيرت — نظام الوجيه الطبي'}</div>
+                    <div>العنوان: ${(typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) ? CenterBranding.getIdentity().address : 'الإسكندرية، سموحة'} • هاتف: ${(typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) ? CenterBranding.getIdentity().phone : '01000402463 - 034299727'}</div>
                     <div class="text-[9px] text-slate-400">رمز التحقق الإلكتروني: ${rxNumber} — صالحة لمدة 7 أيام</div>
                 </div>
                 <div class="text-center space-y-2">
@@ -1726,14 +1726,18 @@ const DoctorApp = {
     },
 
     saveAndPrintPrescription() {
-        // التحقق من وجود روشتة
+        this.ensureActivePatient();
         const form = document.getElementById('consultation-form');
-        if (form) {
-            this.handleConsultationSubmit(new Event('submit'));
+        if (form && typeof form.onsubmit === 'function') {
+            try {
+                form.onsubmit({ preventDefault() {} });
+            } catch (err) {
+                console.warn('Consultation submit warning:', err);
+            }
         }
         setTimeout(() => {
             this.openPrintPrescriptionModal('a4');
-        }, 300);
+        }, 250);
     },
 
     // =========================================================================

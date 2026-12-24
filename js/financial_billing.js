@@ -88,11 +88,26 @@ const FinancialBilling = {
 
         if ((cases.length === 0 || expenses.length === 0) && typeof SheetsSync !== 'undefined') {
             try {
-                const bundle = await SheetsSync.fetchAllClinicData();
-                if (bundle) {
-                    if (cases.length === 0 && bundle.cases) cases = bundle.cases;
-                    if (expenses.length === 0 && bundle.expenses) expenses = bundle.expenses;
-                    if (daily.length === 0 && bundle.dailyBreakdown) daily = bundle.dailyBreakdown;
+                // قراءة فورية من الكاش أولاً لمنع تعليق فتح النوافذ عند بطء أو انقطاع الإنترنت
+                const cachedRaw = localStorage.getItem(this._k(SheetsSync.BUNDLE_CACHE_KEY || 'alwagih_gsheet_full_bundle_v3'));
+                if (cachedRaw) {
+                    const cachedBundle = JSON.parse(cachedRaw);
+                    if (cachedBundle) {
+                        if (cases.length === 0 && cachedBundle.cases) cases = cachedBundle.cases;
+                        if (expenses.length === 0 && cachedBundle.expenses) expenses = cachedBundle.expenses;
+                        if (daily.length === 0 && cachedBundle.dailyBreakdown) daily = cachedBundle.dailyBreakdown;
+                    }
+                }
+                if (cases.length === 0 && expenses.length === 0) {
+                    const bundle = await Promise.race([
+                        SheetsSync.fetchAllClinicData(),
+                        new Promise(resolve => setTimeout(() => resolve(null), 2200))
+                    ]);
+                    if (bundle) {
+                        if (cases.length === 0 && bundle.cases) cases = bundle.cases;
+                        if (expenses.length === 0 && bundle.expenses) expenses = bundle.expenses;
+                        if (daily.length === 0 && bundle.dailyBreakdown) daily = bundle.dailyBreakdown;
+                    }
                 }
             } catch (e) {}
         }

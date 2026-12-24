@@ -972,10 +972,43 @@ const ReceptionistApp = {
     },
 
     sendWhatsAppConfirmation(apptId) {
-        const apt = this.appointments.find(a => a.id === apptId);
+        const apt = this.appointments.find(a => String(a.id) === String(apptId) || String(a.booking_code) === String(apptId));
         if (apt && typeof WhatsAppService !== 'undefined') {
             WhatsAppService.showBookingConfirmationModal(apt);
+            return;
         }
+        this.sendManualWhatsApp(apptId);
+    },
+
+    sendManualWhatsApp(bookingId) {
+        let rec = this.appointments.find(a => String(a.id) === String(bookingId) || String(a.booking_code) === String(bookingId));
+        if (!rec && typeof ClinicLists !== 'undefined' && typeof ClinicLists.getBookings === 'function') {
+            rec = ClinicLists.getBookings().find(b => String(b.id) === String(bookingId) || String(b.patient_id) === String(bookingId));
+        }
+        if (!rec) {
+            if (typeof Utils !== 'undefined') Utils.showToast('لم يتم العثور على بيانات الحجز لإرسال الواتساب', 'warning');
+            return;
+        }
+        if (typeof WhatsAppService !== 'undefined' && typeof WhatsAppService.showBookingConfirmationModal === 'function') {
+            WhatsAppService.showBookingConfirmationModal({
+                ...rec,
+                patient_name: rec.patient_name || (rec.patient && rec.patient.full_name) || 'المريض',
+                patient_phone: rec.patient_phone || (rec.patient && rec.patient.phone) || '',
+                doctor_name: rec.exam_doctor || rec.doctor_name || 'الطبيب المعالج',
+                date: rec.date || new Date().toISOString().split('T')[0],
+                time_slot: rec.time_slot || '12:00'
+            });
+            return;
+        }
+        const rawPhone = String(rec.patient_phone || (rec.patient && rec.patient.phone) || '').replace(/[^\d]/g, '');
+        if (!rawPhone) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ لا يوجد رقم هاتف مسجل لهذا المريض', 'warning');
+            return;
+        }
+        const intl = rawPhone.startsWith('20') ? rawPhone : (rawPhone.startsWith('0') ? '2' + rawPhone : '20' + rawPhone);
+        const centerName = (typeof CenterBranding !== 'undefined' && CenterBranding.getPrintCenterName) ? CenterBranding.getPrintCenterName() : 'مركز فيزيو إكسبيرت';
+        const msg = encodeURIComponent(`مرحباً أ/ ${rec.patient_name || 'الكريم'}،\nتأكيد موعدكم في ${centerName}\nالطبيب: ${rec.exam_doctor || rec.doctor_name || ''}\nالتاريخ: ${rec.date || ''}\nنتمنى لكم دوام الصحة والعافية.`);
+        window.open(`https://wa.me/${intl}?text=${msg}`, '_blank');
     },
 
     getMockContracts() {

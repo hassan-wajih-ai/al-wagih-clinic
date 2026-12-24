@@ -9,7 +9,7 @@
     <!-- Tailwind CSS CDN with Dark Mode Class -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-        tailwind.config = {
+        if (typeof tailwind !== 'undefined') tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
