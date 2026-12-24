@@ -498,6 +498,38 @@ const RoleCommandMenu = {
             }
 
             govItems.push({
+                icon: '🖨️',
+                label: 'ربط وإعداد الطابعات (حراري + ورقي / شبكة)',
+                desc: 'ربط طابعة الإيصالات الحرارية (80mm/58mm) والورقية (A4/A5) عبر الشبكة والنت',
+                action: () => {
+                    if (typeof PrinterManager !== 'undefined') PrinterManager.openSettingsModal('thermal');
+                    else if (!document.getElementById('alwagih-pm-auto-script')) {
+                        const sc = document.createElement('script');
+                        sc.id = 'alwagih-pm-auto-script';
+                        sc.src = this._rel('js/printer_manager.js?v=20261224v7');
+                        sc.onload = () => { if (typeof PrinterManager !== 'undefined') PrinterManager.openSettingsModal('thermal'); };
+                        document.body.appendChild(sc);
+                    }
+                }
+            });
+
+            govItems.push({
+                icon: '🛡️',
+                label: 'مركز الأمان وحماية النظام (Security Shield)',
+                desc: 'القفل التلقائي للشاشة، حماية كلمات المرور، النسخ المشفر AES-256، وسجل التدقيق',
+                action: () => {
+                    if (typeof SecurityShield !== 'undefined') SecurityShield.openModal();
+                    else if (!document.getElementById('alwagih-sec-auto-script')) {
+                        const sc = document.createElement('script');
+                        sc.id = 'alwagih-sec-auto-script';
+                        sc.src = this._rel('js/security_shield.js?v=20261224v7');
+                        sc.onload = () => { if (typeof SecurityShield !== 'undefined') SecurityShield.openModal(); };
+                        document.body.appendChild(sc);
+                    }
+                }
+            });
+
+            govItems.push({
                 icon: '📖',
                 label: 'تعليمات وخطوات التشغيل المرتبة (SOP)',
                 desc: 'خطوات العمل اليومية بالترتيب (1 ← 2 ← 3) حسب دورك مع إمكانية طباعتها',
@@ -616,8 +648,22 @@ const RoleCommandMenu = {
         if (page !== 'queue' && typeof AlWagihSOP === 'undefined' && !document.getElementById('alwagih-sop-auto-script')) {
             const sc2 = document.createElement('script');
             sc2.id = 'alwagih-sop-auto-script';
-            sc2.src = this._rel('js/floating_chatbot.js?v=20261224v6');
+            sc2.src = this._rel('js/floating_chatbot.js?v=20261224v7');
             document.body.appendChild(sc2);
+        }
+
+        // تحميل مدير الطابعات الشبكية ودرع الأمان تلقائياً في كل البوابات
+        if (page !== 'queue' && typeof PrinterManager === 'undefined' && !document.getElementById('alwagih-pm-auto-script')) {
+            const sc3 = document.createElement('script');
+            sc3.id = 'alwagih-pm-auto-script';
+            sc3.src = this._rel('js/printer_manager.js?v=20261224v7');
+            document.body.appendChild(sc3);
+        }
+        if (page !== 'queue' && typeof SecurityShield === 'undefined' && !document.getElementById('alwagih-sec-auto-script')) {
+            const sc4 = document.createElement('script');
+            sc4.id = 'alwagih-sec-auto-script';
+            sc4.src = this._rel('js/security_shield.js?v=20261224v7');
+            document.body.appendChild(sc4);
         }
 
         // إزالة شريط الحوكمة الأسود القديم لتوحيد الشريط العلوي ومنع تكدس الصفحات

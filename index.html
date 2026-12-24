@@ -31,7 +31,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="css/style.css">
     <!-- i18n & Theme Manager (Head load to prevent theme flash) -->
-    <script src="js/i18n.js?v=20261224v6"></script>
+    <script src="js/i18n.js?v=20261224v7"></script>
 </head>
 
 <body
@@ -83,29 +83,130 @@
     <!-- Main Content -->
     <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 animate-fade-in gap-6">
 
-        <!-- Facility Operating Mode Switcher (6 Standalone/Integrated Modes with Unified Roles & Permissions) -->
-        <section class="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md p-4 sm:p-5 space-y-3">
+        <!-- =============================================================== -->
+        <!-- البوابة الخارجية الإجبارية لاختيار نوع النظام قبل اختيار اليوزر -->
+        <!-- =============================================================== -->
+        <section id="prelogin-system-gate" class="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl border-2 border-sky-200 dark:border-sky-900 shadow-2xl p-6 sm:p-8 space-y-6 animate-slide-up">
+            <div class="text-center space-y-2">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs font-black">
+                    <span>🏛️</span>
+                    <span>الخطوة 1: اختر نوع النظام الذي تريد فتحه الآن</span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">مرحباً بك في منظومة الوجيه الطبية الشاملة</h2>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">
+                    اختر نوع المنشأة أو النظام المطلوب تشغيله من البوابة الخارجية، وسيتم توجيهك فوراً للصفحة الرئيسية المخصصة لاختيار اليوزر وتسجيل الدخول:
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- 1. مراكز وعيادات -->
+                <button type="button" onclick="enterSelectedSystemMode('clinics_only')"
+                    class="card-hover btn-press text-right p-5 rounded-3xl border-2 border-teal-200 dark:border-teal-800 bg-gradient-to-br from-teal-50/80 to-white dark:from-teal-950/40 dark:to-slate-900 hover:border-teal-500 shadow-md transition group flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-teal-600/25">🩺</div>
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">عيادات وجلسات</span>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300">مراكز وعيادات طبية</h3>
+                        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">إدارة العيادات الخارجية، قوائم الكشف والمتابعة، تحويل الجلسات، الاستقبال، الأطباء، الحسابات، المخازن، وHR.</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-teal-100 dark:border-teal-900 text-xs font-black text-teal-700 dark:text-teal-300">
+                        <span>الدخول لاختيار اليوزر</span>
+                        <span class="text-base">←</span>
+                    </div>
+                </button>
+
+                <!-- 2. مستشفى / مجمع متكامل -->
+                <button type="button" onclick="enterSelectedSystemMode('poly')"
+                    class="card-hover btn-press text-right p-5 rounded-3xl border-2 border-sky-300 dark:border-sky-800 bg-gradient-to-br from-sky-50/90 to-white dark:from-sky-950/40 dark:to-slate-900 hover:border-sky-500 shadow-md transition group flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-sky-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-sky-600/25">🏥</div>
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300">شامل 360° ★</span>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-sky-700 dark:group-hover:text-sky-300">مستشفى ومجمع متكامل (عيادات + معمل + أشعة)</h3>
+                        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">المنظومة الكاملة: العيادات التخصصية، معمل التحاليل LIS، مركز الأشعة RIS، الأسنان، الصيدلية، التعاقدات، والحسابات.</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-sky-100 dark:border-sky-900 text-xs font-black text-sky-700 dark:text-sky-300">
+                        <span>الدخول لاختيار اليوزر</span>
+                        <span class="text-base">←</span>
+                    </div>
+                </button>
+
+                <!-- 3. سيستم معامل تحاليل LIS -->
+                <button type="button" onclick="enterSelectedSystemMode('lab_only')"
+                    class="card-hover btn-press text-right p-5 rounded-3xl border-2 border-cyan-200 dark:border-cyan-800 bg-gradient-to-br from-cyan-50/80 to-white dark:from-cyan-950/40 dark:to-slate-900 hover:border-cyan-500 shadow-md transition group flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-cyan-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-cyan-600/25">🔬</div>
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300">LIS مستقل</span>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-cyan-700 dark:group-hover:text-cyan-300">سيستم معامل التحاليل الطبية (LIS)</h3>
+                        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">استقبال وسحب عينات بالباركود، المعدلات المرجعية حسب السن والنوع، حساب TAT، وبوابة نتائج QR وواتساب.</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-cyan-100 dark:border-cyan-900 text-xs font-black text-cyan-700 dark:text-cyan-300">
+                        <span>الدخول لاختيار اليوزر</span>
+                        <span class="text-base">←</span>
+                    </div>
+                </button>
+
+                <!-- 4. سيستم مراكز الأشعة RIS -->
+                <button type="button" onclick="enterSelectedSystemMode('radiology_only')"
+                    class="card-hover btn-press text-right p-5 rounded-3xl border-2 border-purple-200 dark:border-purple-800 bg-gradient-to-br from-purple-50/80 to-white dark:from-purple-950/40 dark:to-slate-900 hover:border-purple-500 shadow-md transition group flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-purple-600/25">🩻</div>
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300">RIS مستقل</span>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-purple-700 dark:group-hover:text-purple-300">سيستم مراكز الأشعة التشخيصية (RIS)</h3>
+                        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">جدولة أجهزة الأشعة ومنع التضارب، قوالب التقارير، روابط صور DICOM Viewer، وبوابة نتائج QR للمرضى.</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-purple-100 dark:border-purple-900 text-xs font-black text-purple-700 dark:text-purple-300">
+                        <span>الدخول لاختيار اليوزر</span>
+                        <span class="text-base">←</span>
+                    </div>
+                </button>
+            </div>
+
+            <!-- أنظمة إضافية متخصصة -->
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-center gap-2 text-xs">
+                <span class="text-slate-400 font-bold">أنظمة تخصصية إضافية:</span>
+                <button type="button" onclick="enterSelectedSystemMode('dental_only')" class="btn-press px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-sky-100 text-slate-700 dark:text-slate-200 font-bold">🦷 سيستم عيادات الأسنان فقط</button>
+                <button type="button" onclick="enterSelectedSystemMode('pharmacy_only')" class="btn-press px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-100 text-slate-700 dark:text-slate-200 font-bold">💊 سيستم الصيدلية فقط</button>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- الصفحة الرئيسية للنظام المختار لاختيار اليوزر وتسجيل الدخول -->
+        <!-- =============================================================== -->
+        <div id="main-login-portal" class="hidden w-full max-w-5xl space-y-6">
+
+        <!-- Facility Operating Mode Switcher Bar -->
+        <section class="w-full bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md p-4 sm:p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <h3 id="fmode-live-title" class="text-sm sm:text-base font-black text-slate-900 dark:text-white">🏥 منظومة المجمع الطبي المتكامل 360°</h3>
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">نفس هيكل اليوزرات والصلاحيات الموحد</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">الخطوة 2: اختر اليوزر للدخول</span>
                         <span id="fmode-lock-indicator" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">🔒 مثبت بواسطة المدير</span>
                     </div>
-                    <p id="fmode-live-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">اختر أيقونة نوع منشأتك لتشغيل السيستم كمجمع شامل أو كسيستم مخصص لعيادات فقط أو أشعة فقط أو معمل فقط أو أسنان فقط أو صيدلية فقط:</p>
+                    <p id="fmode-live-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">يمكنك التبديل السريع بين الأنظمة أو العودة للبوابة الخارجية:</p>
                 </div>
+                <button type="button" onclick="backToSystemGate()" class="btn-press px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 text-white text-xs font-black shadow-sm flex items-center gap-1.5">
+                    <span>🔙</span> <span>تغيير نوع النظام (البوابة الخارجية)</span>
+                </button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" data-fmode-btn="poly" onclick="Auth.setFacilityMode('poly')"><span>🏥</span><span>المجمع الشامل</span></button>
-                <button type="button" data-fmode-btn="clinics_only" onclick="Auth.setFacilityMode('clinics_only')"><span>🩺</span><span>مركز عيادات فقط</span></button>
-                <button type="button" data-fmode-btn="radiology_only" onclick="Auth.setFacilityMode('radiology_only')"><span>🩻</span><span>مركز أشعة فقط</span></button>
-                <button type="button" data-fmode-btn="lab_only" onclick="Auth.setFacilityMode('lab_only')"><span>🧪</span><span>معمل تحاليل فقط</span></button>
-                <button type="button" data-fmode-btn="dental_only" onclick="Auth.setFacilityMode('dental_only')"><span>🦷</span><span>عيادات أسنان فقط</span></button>
+                <button type="button" data-fmode-btn="clinics_only" onclick="Auth.setFacilityMode('clinics_only')"><span>🩺</span><span>مراكز وعيادات</span></button>
+                <button type="button" data-fmode-btn="poly" onclick="Auth.setFacilityMode('poly')"><span>🏥</span><span>مستشفى ومجمع متكامل</span></button>
+                <button type="button" data-fmode-btn="lab_only" onclick="Auth.setFacilityMode('lab_only')"><span>🔬</span><span>سيستم معامل LIS</span></button>
+                <button type="button" data-fmode-btn="radiology_only" onclick="Auth.setFacilityMode('radiology_only')"><span>🩻</span><span>سيستم أشعة RIS</span></button>
+                <button type="button" data-fmode-btn="dental_only" onclick="Auth.setFacilityMode('dental_only')"><span>🦷</span><span>أسنان فقط</span></button>
                 <button type="button" data-fmode-btn="pharmacy_only" onclick="Auth.setFacilityMode('pharmacy_only')"><span>💊</span><span>صيدلية فقط</span></button>
             </div>
         </section>
 
-        <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
             <!-- Information / Feature Highlights Column -->
             <div class="lg:col-span-5 space-y-5 animate-slide-up">
@@ -198,7 +299,7 @@
                             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                             <span>قاعدة بيانات مستقلة مشفّرة <strong>AES-256</strong> • دعم الفروع المعزولة 100%</span>
                         </span>
-                        <span class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 font-bold text-[10px]">Cloud ERP v4.6 • أسعار يدوية + SOP + تحويل الجلسات</span>
+                        <span class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 font-bold text-[10px]">Cloud ERP v4.7 • بوابة الأنظمة + الطابعات + الأمان</span>
                     </div>
                 </div>
             </div>
@@ -310,6 +411,7 @@
             </div>
 
         </div>
+        </div>
     </main>
 
     <!-- Footer -->
@@ -319,16 +421,51 @@
     </footer>
 
     <!-- Scripts -->
-    <script src="js/config.js?v=20261224v6"></script>
-    <script src="js/utils.js?v=20261224v6"></script>
-    <script src="js/audit_log.js?v=20261224v6"></script>
-    <script src="js/auth.js?v=20261224v6"></script>
-    <script src="js/branch_manager.js?v=20261224v6"></script>
-    <script src="js/center_branding.js?v=20261224v6"></script>
-    <script src="js/sheets_sync.js?v=20261224v6"></script>
-    <script src="js/enterprise_systems.js?v=20261224v6"></script>
-    <script src="js/floating_chatbot.js?v=20261224v6"></script>
+    <script src="js/config.js?v=20261224v7"></script>
+    <script src="js/printer_manager.js?v=20261224v7"></script>
+    <script src="js/security_shield.js?v=20261224v7"></script>
+    <script src="js/utils.js?v=20261224v7"></script>
+    <script src="js/audit_log.js?v=20261224v7"></script>
+    <script src="js/auth.js?v=20261224v7"></script>
+    <script src="js/branch_manager.js?v=20261224v7"></script>
+    <script src="js/center_branding.js?v=20261224v7"></script>
+    <script src="js/sheets_sync.js?v=20261224v7"></script>
+    <script src="js/enterprise_systems.js?v=20261224v7"></script>
+    <script src="js/floating_chatbot.js?v=20261224v7"></script>
     <script>
+        function enterSelectedSystemMode(modeKey) {
+            if (typeof Auth !== 'undefined' && typeof Auth.setFacilityMode === 'function') {
+                Auth.setFacilityMode(modeKey);
+            }
+            try { sessionStorage.setItem('alwagih_gate_selected', modeKey); } catch (e) {}
+            const gate = document.getElementById('prelogin-system-gate');
+            const portal = document.getElementById('main-login-portal');
+            if (gate) gate.classList.add('hidden');
+            if (portal) portal.classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function backToSystemGate() {
+            try { sessionStorage.removeItem('alwagih_gate_selected'); } catch (e) {}
+            const gate = document.getElementById('prelogin-system-gate');
+            const portal = document.getElementById('main-login-portal');
+            if (portal) portal.classList.add('hidden');
+            if (gate) gate.classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const st = (typeof Auth !== 'undefined' && Auth.getFacilityModeState) ? Auth.getFacilityModeState() : null;
+            const prevChosen = sessionStorage.getItem('alwagih_gate_selected');
+            // إذا ثبّت المدير وضع المنشأة أو تم الاختيار بالفعل في نفس التبويب نفتح صفحة اليوزرات مباشرة
+            if (st && st.lockedByManager) {
+                document.getElementById('prelogin-system-gate')?.classList.add('hidden');
+                document.getElementById('main-login-portal')?.classList.remove('hidden');
+            } else if (prevChosen) {
+                enterSelectedSystemMode(prevChosen);
+            }
+        });
+
         document.getElementById('login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const email = document.getElementById('email').value.trim();

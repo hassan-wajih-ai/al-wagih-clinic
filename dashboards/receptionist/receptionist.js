@@ -138,19 +138,31 @@ const ReceptionistApp = {
         const examSelect = document.getElementById('modal-doctor-select');
         const supSelect = document.getElementById('modal-supervising-doctor-select');
 
-        const examDocs = (typeof SheetsSync !== 'undefined' && SheetsSync.CLINIC_EXAM_DOCTORS)
-            ? SheetsSync.CLINIC_EXAM_DOCTORS
-            : ['د. مؤمن البحيري', 'د. محمد جمال', 'د. مي فريد', 'د. بسمة عبد المطلب'];
+        const regDocs = (typeof ClinicLists !== 'undefined' && typeof ClinicLists.getAllDoctors === 'function')
+            ? ClinicLists.getAllDoctors()
+            : null;
 
-        const supDocs = (typeof SheetsSync !== 'undefined' && SheetsSync.CLINIC_SUPERVISING_DOCTORS)
-            ? SheetsSync.CLINIC_SUPERVISING_DOCTORS
-            : ['د. مؤمن البحيري', 'د. معتز علاء', 'د. أحمد محمد', 'د. مريم مصطفى', 'د. مريم علاء', 'د. منصور السعيد', 'د. عمر عصام', 'د. سلمى الشعراوي'];
+        const examDocs = (regDocs && regDocs.exam && regDocs.exam.length)
+            ? regDocs.exam
+            : ((typeof SheetsSync !== 'undefined' && SheetsSync.CLINIC_EXAM_DOCTORS)
+                ? SheetsSync.CLINIC_EXAM_DOCTORS
+                : ['د. مؤمن البحيري', 'د. محمد جمال', 'د. مي فريد', 'د. بسمة عبد المطلب']);
+
+        const supDocs = (regDocs && regDocs.sessions && regDocs.sessions.length)
+            ? regDocs.sessions
+            : ((typeof SheetsSync !== 'undefined' && SheetsSync.CLINIC_SUPERVISING_DOCTORS)
+                ? SheetsSync.CLINIC_SUPERVISING_DOCTORS
+                : ['د. مؤمن البحيري', 'د. معتز علاء', 'د. أحمد محمد', 'د. مريم مصطفى', 'د. مريم علاء', 'د. منصور السعيد', 'د. عمر عصام', 'د. سلمى الشعراوي']);
 
         if (examSelect) {
+            const prev = examSelect.value;
             examSelect.innerHTML = examDocs.map(d => `<option value="${d}">${d}</option>`).join('');
+            if (prev && examDocs.includes(prev)) examSelect.value = prev;
         }
         if (supSelect) {
+            const prev = supSelect.value;
             supSelect.innerHTML = supDocs.map(d => `<option value="${d}">${d}</option>`).join('');
+            if (prev && supDocs.includes(prev)) supSelect.value = prev;
         }
     },
 
@@ -782,11 +794,9 @@ const ReceptionistApp = {
                             ${sheetsOn ? `<button onclick="ReceptionistApp.syncSingleRow('${apt.id}')" title="مزامنة مع Google Sheets" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">📤 Sheets</button>` : ''}
                             ${paid > 0 && Number(apt.refund_amount || 0) < paid ? `<button onclick="ReceptionistApp.openRefundModal('${apt.id}')" title="مرتجع / إلغاء فاتورة بصلاحية مدير" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white border border-rose-200 transition">↩️ مرتجع</button>` : ''}
 
-                            ${Auth.canModifyVisits() ? (
-                                (apt.status === 'completed' || apt.status === 'cancelled')
-                                    ? `<button onclick="ReceptionistApp.reopenVisitForEdit('${apt.id}')" title="فتح الزيارة المغلقة للتعديل (صلاحية مدير الريسبشن والمحاسب ومدير العيادة)" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-sm transition">🔓 فتح للتعديل</button>`
-                                    : `<button onclick="ReceptionistApp.openEditVisitModal('${apt.id}')" title="تعديل بيانات الزيارة" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition">✏️ تعديل</button>`
-                            ) : ''}
+                            ${Auth.canModifyVisits() ? `
+                                <button onclick="ReceptionistApp.openEditVisitModal('${apt.id}')" title="تعديل الإجراء والحساب (حتى بعد إتمام المحاسبة)" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition">✏️ تعديل الإجراء</button>
+                            ` : ''}
 
                             ${Auth.canDeleteVisits() ? `
                                 <button onclick="ReceptionistApp.deleteVisitRecord('${apt.id}')" title="مسح السجل نهائياً" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition">🗑️ مسح</button>
@@ -886,7 +896,8 @@ const ReceptionistApp = {
         </div>`;
 
         if (typeof Utils !== 'undefined' && typeof Utils.openPrintPreview === 'function') {
-            Utils.openPrintPreview(`إيصال سداد — ${patientName}`, html);
+            const pMode = format === 'a4' ? 'A4' : ((typeof PrinterManager !== 'undefined' && PrinterManager.getConfig().thermal.width) || '80mm');
+            Utils.openPrintPreview(`إيصال سداد — ${patientName}`, html, '', pMode);
             return;
         }
         const area = document.getElementById('rec-print-area');
@@ -953,7 +964,8 @@ const ReceptionistApp = {
             </table>
         </div>`;
         if (typeof Utils !== 'undefined' && typeof Utils.openPrintPreview === 'function') {
-            Utils.openPrintPreview(`إيصال سداد — ${patientName}`, html);
+            const pMode = format === 'a4' ? 'A4' : ((typeof PrinterManager !== 'undefined' && PrinterManager.getConfig().thermal.width) || '80mm');
+            Utils.openPrintPreview(`إيصال سداد — ${patientName}`, html, '', pMode);
             return;
         }
         const area = document.getElementById('rec-print-area');
@@ -1190,10 +1202,45 @@ const ReceptionistApp = {
         };
     },
 
+    _computeDetailedShiftCases() {
+        const all = (this.appointments || []).filter(a => a.status !== 'cancelled' || Number(a.refund_amount || 0) > 0);
+        const byProc = {};
+        let totGross = 0, totPaid = 0, totRem = 0, totDisc = 0, totRef = 0;
+
+        const rows = all.map((a, idx) => {
+            const pName = a.patient ? a.patient.full_name : (a.patient_name || 'مريض');
+            const doc = a.exam_doctor || a.doctor_name || '—';
+            const proc = a.procedure_name || a.procedure_notes || 'كشف / جلسة';
+            const payLbl = a.payment_type === 'corporate' ? ('تعاقد - ' + (a.contract_name || 'شركة')) : (a.payment_method_label || 'كاش');
+            const gross = Number(a.amount || 0);
+            const paid = a.payment_type === 'corporate' ? Number(a.patient_paid_amount || 0) : Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : gross);
+            const disc = Number(a.discount_amount || 0);
+            const ref = Number(a.refund_amount || 0);
+            const rem = Number(a.remaining_balance || 0);
+
+            totGross += gross;
+            totPaid += paid;
+            totRem += rem;
+            totDisc += disc;
+            totRef += ref;
+
+            const procKey = String(proc).split('|')[0].trim() || 'إجراء عيادة';
+            if (!byProc[procKey]) byProc[procKey] = { name: procKey, count: 0, gross: 0, paid: 0 };
+            byProc[procKey].count += 1;
+            byProc[procKey].gross += gross;
+            byProc[procKey].paid += paid;
+
+            return { num: idx + 1, code: a.booking_code || a.id, pName, doc, proc: procKey, payLbl, gross, paid, disc, ref, rem, date: a.date || 'مفتوح', status: a.status };
+        });
+
+        return { rows, procSummary: Object.values(byProc), totGross, totPaid, totRem, totDisc, totRef };
+    },
+
     openShiftCloseoutModal() {
         const modal = document.getElementById('shift-closeout-modal');
         if (!modal) return;
         const b = this._computeShiftBreakdown();
+        const det = this._computeDetailedShiftCases();
         this._lastShiftBreakdown = b;
 
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -1207,6 +1254,42 @@ const ReceptionistApp = {
         set('modal-closeout-discounts', Utils.formatCurrency(b.discountsTotal));
         set('modal-closeout-refunds', Utils.formatCurrency(b.refundsTotal));
         set('modal-closeout-revenue', Utils.formatCurrency(b.expectedDrawerCash));
+        set('modal-closeout-cases-count-tag', `${det.rows.length} حالة`);
+
+        const tbody = document.getElementById('modal-closeout-cases-tbody');
+        const tfoot = document.getElementById('modal-closeout-cases-tfoot');
+        if (tbody) {
+            tbody.innerHTML = det.rows.length
+                ? det.rows.map(r => `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-900/50">
+                        <td class="py-1.5 px-2 font-mono text-slate-400">${r.num}</td>
+                        <td class="py-1.5 px-2 font-bold text-slate-900 dark:text-white">${r.pName} <span class="text-[9px] font-mono text-slate-400">(${r.code})</span></td>
+                        <td class="py-1.5 px-2 text-slate-600 dark:text-slate-300">${r.doc}</td>
+                        <td class="py-1.5 px-2 font-bold text-indigo-700 dark:text-indigo-300">${r.proc}</td>
+                        <td class="py-1.5 px-2 text-[10px]">${r.payLbl}</td>
+                        <td class="py-1.5 px-2 font-mono font-bold">${r.gross.toLocaleString()}</td>
+                        <td class="py-1.5 px-2 font-mono font-black text-emerald-700 dark:text-emerald-400">${r.paid.toLocaleString()}${r.ref > 0 ? ' (-' + r.ref + ')' : ''}</td>
+                        <td class="py-1.5 px-2 font-mono ${r.rem > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'}">${r.rem.toLocaleString()}</td>
+                    </tr>`).join('')
+                : `<tr><td colspan="8" class="py-5 text-center text-slate-400">لا توجد حالات مسجلة في الوردية الحالية</td></tr>`;
+        }
+        if (tfoot) {
+            tfoot.innerHTML = `
+                <tr>
+                    <td colspan="5" class="py-2 px-2 text-slate-900 dark:text-white">الإجمالي الكلي لتفصيل الحالات (${det.rows.length} حالة):</td>
+                    <td class="py-2 px-2 font-mono text-slate-900 dark:text-white">${det.totGross.toLocaleString()} ج.م</td>
+                    <td class="py-2 px-2 font-mono text-emerald-800 dark:text-emerald-300">${det.totPaid.toLocaleString()} ج.م</td>
+                    <td class="py-2 px-2 font-mono text-rose-700 dark:text-rose-300">${det.totRem.toLocaleString()} ج.م</td>
+                </tr>`;
+        }
+
+        const procBox = document.getElementById('modal-closeout-proc-summary');
+        if (procBox) {
+            procBox.innerHTML = `<div class="font-black text-indigo-900 dark:text-indigo-200 mb-1.5">📊 تجميع الإيراد حسب نوع الإجراء:</div>` +
+                (det.procSummary.length
+                    ? `<div class="flex flex-wrap gap-1.5">${det.procSummary.map(ps => `<span class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 font-bold">${ps.name}: <strong class="font-mono text-indigo-700 dark:text-indigo-300">${ps.count} حالة</strong> • قيمة <strong class="font-mono text-emerald-700 dark:text-emerald-400">${ps.gross.toLocaleString()} ج.م</strong> (محصّل ${ps.paid.toLocaleString()} ج.م)</span>`).join('')}</div>`
+                    : `<span class="text-slate-400">لا توجد إجراءات مسجلة</span>`);
+        }
 
         const actInput = document.getElementById('closeout-actual-cash');
         if (actInput) actInput.value = b.expectedDrawerCash;
@@ -1235,17 +1318,18 @@ const ReceptionistApp = {
 
     finalizeAndPrintShiftCloseout() {
         const b = this._computeShiftBreakdown();
+        const det = this._computeDetailedShiftCases();
         const actualCash = Number(document.getElementById('closeout-actual-cash')?.value ?? b.expectedDrawerCash);
         const diff = actualCash - b.expectedDrawerCash;
         const notes = document.getElementById('closeout-handover-notes')?.value?.trim() || '';
         const staffName = this.currentStaff?.full_name || 'مسؤول الاستقبال';
         const shiftId = 'SHF-' + String(Date.now()).slice(-6);
 
-        // حفظ الوردية المقفلة بأرشيف الفرع
+        // حفظ الوردية المقفلة بأرشيف الفرع (شامل تفصيل الحالات)
         const shKey = (typeof BranchManager !== 'undefined' && BranchManager.storageKey) ? BranchManager.storageKey('alwagih_closed_shifts_v1') : 'alwagih_closed_shifts_v1';
         let hist = [];
         try { hist = JSON.parse(localStorage.getItem(shKey) || '[]') || []; } catch (e) {}
-        const rec = { id: shiftId, closed_at: new Date().toISOString(), staff: staffName, ...b, actualCash, diff, notes };
+        const rec = { id: shiftId, closed_at: new Date().toISOString(), staff: staffName, ...b, actualCash, diff, notes, casesCount: det.rows.length, procSummary: det.procSummary, detailedCases: det.rows };
         hist.unshift(rec);
         localStorage.setItem(shKey, JSON.stringify(hist.slice(0, 200)));
 
@@ -1254,19 +1338,66 @@ const ReceptionistApp = {
                 action: 'shift_close',
                 entity: 'shift',
                 entityId: shiftId,
-                summary: `إقفال وردية الاستقبال (${shiftId}) — كاش متوقع: ${b.expectedDrawerCash} ج.م | فعلي: ${actualCash} ج.م | فيزا: ${b.visaTotal} ج.م | مرتجعات: ${b.refundsTotal} ج.م`,
+                summary: `إقفال وردية الاستقبال (${shiftId}) — ${det.rows.length} حالة | كاش متوقع: ${b.expectedDrawerCash} ج.م | فعلي: ${actualCash} ج.م | فيزا: ${b.visaTotal} ج.م | مرتجعات: ${b.refundsTotal} ج.م`,
                 reason: notes || (diff === 0 ? 'مطابق للخزنة 100%' : `فرق جرد: ${diff} ج.م`)
             });
         }
 
         document.getElementById('shift-closeout-modal')?.classList.add('hidden');
-        Utils.showToast(`🔐 تم اعتماد إقفال الوردية (${shiftId}) بنجاح وتوثيقها في سجل التدقيق!`, 'success');
+        Utils.showToast(`🔐 تم اعتماد إقفال الوردية (${shiftId}) وتجهيز التقرير التفصيلي الكامل!`, 'success');
 
         const hdr = (typeof CenterBranding !== 'undefined' && CenterBranding.buildPrintHeaderHTML)
-            ? CenterBranding.buildPrintHeaderHTML(`تقرير إقفال وردية الاستقبال ومطابقة الخزنة (${shiftId})`, `المسؤول: ${staffName} • ${new Date().toLocaleString('ar-EG')}`)
-            : `<h2>تقرير إقفال وردية الاستقبال (${shiftId})</h2>`;
+            ? CenterBranding.buildPrintHeaderHTML(`تقرير التقفيل اليومي وإقفال الوردية التفصيلي (${shiftId})`, `المسؤول: ${staffName} • ${new Date().toLocaleString('ar-EG')}`)
+            : `<h2>تقرير التقفيل اليومي وإقفال الوردية التفصيلي (${shiftId})</h2>`;
+
+        const casesTableHtml = `
+            <h3 style="margin:14px 0 6px;font-size:13px;color:#0f172a;border-right:4px solid #0d9488;padding-right:8px;">أولاً: كشف الحالات التفصيلي بالاسم والإجراء والقيمة (${det.rows.length} حالة)</h3>
+            <table style="width:100%;border-collapse:collapse;font-size:11px;">
+                <thead>
+                    <tr style="background:#f1f5f9;">
+                        <th>#</th><th>كود الحجز</th><th>اسم المريض</th><th>الطبيب</th><th>الإجراء / الجلسة</th><th>الدفع</th><th>القيمة</th><th>المدفوع</th><th>خصم/مرتجع</th><th>المتبقي</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${det.rows.map(r => `
+                        <tr>
+                            <td style="text-align:center;">${r.num}</td>
+                            <td style="font-family:monospace;">${r.code}</td>
+                            <td><strong>${r.pName}</strong></td>
+                            <td>${r.doc}</td>
+                            <td>${r.proc}</td>
+                            <td>${r.payLbl}</td>
+                            <td style="font-family:monospace;">${r.gross.toLocaleString()}</td>
+                            <td style="font-family:monospace;font-weight:bold;color:#047857;">${r.paid.toLocaleString()}</td>
+                            <td style="font-family:monospace;color:#be123c;">${(r.disc + r.ref) > 0 ? (r.disc + r.ref).toLocaleString() : '—'}</td>
+                            <td style="font-family:monospace;color:${r.rem > 0 ? '#be123c' : '#475569'};">${r.rem.toLocaleString()}</td>
+                        </tr>`).join('') || '<tr><td colspan="10" style="text-align:center;">لا توجد حالات مسجلة</td></tr>'}
+                </tbody>
+                <tfoot>
+                    <tr style="background:#ecfdf5;font-weight:900;">
+                        <td colspan="6">الإجمالي الكلي لكشف الحالات (${det.rows.length} حالة)</td>
+                        <td style="font-family:monospace;">${det.totGross.toLocaleString()} ج.م</td>
+                        <td style="font-family:monospace;color:#047857;">${det.totPaid.toLocaleString()} ج.م</td>
+                        <td style="font-family:monospace;color:#be123c;">${(det.totDisc + det.totRef).toLocaleString()} ج.م</td>
+                        <td style="font-family:monospace;">${det.totRem.toLocaleString()} ج.م</td>
+                    </tr>
+                </tfoot>
+            </table>`;
+
+        const procSummaryHtml = det.procSummary.length ? `
+            <h3 style="margin:14px 0 6px;font-size:13px;color:#0f172a;border-right:4px solid #4f46e5;padding-right:8px;">ثانياً: تجميع الحالات حسب نوع الإجراء</h3>
+            <table style="width:100%;border-collapse:collapse;font-size:11px;">
+                <thead><tr style="background:#eef2ff;"><th>الإجراء / الخدمة</th><th>عدد الحالات</th><th>إجمالي القيمة</th><th>إجمالي المحصّل</th></tr></thead>
+                <tbody>
+                    ${det.procSummary.map(ps => `<tr><td><strong>${ps.name}</strong></td><td style="font-family:monospace;">${ps.count}</td><td style="font-family:monospace;">${ps.gross.toLocaleString()} ج.م</td><td style="font-family:monospace;font-weight:bold;color:#047857;">${ps.paid.toLocaleString()} ج.م</td></tr>`).join('')}
+                </tbody>
+            </table>` : '';
+
         const inner = `
             ${hdr}
+            ${casesTableHtml}
+            ${procSummaryHtml}
+            <h3 style="margin:14px 0 6px;font-size:13px;color:#0f172a;border-right:4px solid #0284c7;padding-right:8px;">ثالثاً: ملخص الخزنة وطرق الدفع ومطابقة الجرد الفعلي</h3>
             <table>
                 <tr><th>إجمالي الحالات / المؤكدة / الملغية</th><td>${b.totalCases} حالة (${b.confirmedOrCompleted} مؤكدة ومكتملة • ${b.cancelledCount} ملغية/مستردة)</td></tr>
                 <tr><th>💵 إجمالي المحصّل نقداً (كاش)</th><td><strong>${b.cashOnly.toLocaleString()} ج.م</strong></td></tr>
@@ -1279,12 +1410,13 @@ const ReceptionistApp = {
                 <tr style="background:#eff6ff;"><th>🧮 الجرد الفعلي بالدرج</th><td><strong>${actualCash.toLocaleString()} ج.م</strong> (${diff === 0 ? '✅ مطابق 100%' : (diff < 0 ? '⚠️ عجز ' + diff + ' ج.م' : 'ℹ️ زيادة +' + diff + ' ج.م')})</td></tr>
                 ${notes ? `<tr><th>ملاحظات التسليم</th><td>${notes}</td></tr>` : ''}
             </table>
-            <div style="margin-top:34px;display:flex;justify-content:space-between;font-size:12px;">
-                <div>مسؤول الاستقبال (المُسلّم): ${staffName}</div>
+            <div style="margin-top:28px;display:flex;justify-content:space-between;font-size:12px;">
+                <div>مسؤول الاستقبال (المُسلّم): <strong>${staffName}</strong></div>
                 <div>أمين الخزنة / المحاسب (المُستلم): ....................</div>
+                <div>اعتماد مدير المركز: ....................</div>
             </div>`;
         if (typeof Utils !== 'undefined' && Utils.openPrintPreview) {
-            Utils.openPrintPreview(`تقرير إقفال الوردية ${shiftId}`, inner);
+            Utils.openPrintPreview(`تقرير التقفيل التفصيلي للوردية ${shiftId}`, inner, '', 'A4');
         }
     },
 
@@ -1854,7 +1986,10 @@ const ReceptionistApp = {
                                 </div>
                                 <div class="flex flex-col items-end gap-1">
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${count > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">${count} / ${c.capacity}</span>
-                                    <button type="button" onclick="event.stopPropagation(); ReceptionistApp.deleteWeeklyClinic('${c.id}')" class="text-[10px] text-rose-500 hover:text-rose-700 font-bold" title="حذف العيادة">🗑️</button>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="event.stopPropagation(); ReceptionistApp.openCreateClinicModal('${c.id}')" class="text-[11px] text-sky-600 hover:text-sky-800 font-bold" title="تعديل بيانات العيادة">✏️</button>
+                                        <button type="button" onclick="event.stopPropagation(); ReceptionistApp.deleteWeeklyClinic('${c.id}')" class="text-[11px] text-rose-500 hover:text-rose-700 font-bold" title="حذف العيادة">🗑️</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>`;
@@ -1921,11 +2056,7 @@ const ReceptionistApp = {
                                 ` : ''}
                                 <button type="button" onclick="ReceptionistApp.checkoutAndPrintClinicBooking('${b.id}')" title="محاسبة وتعديل السداد/الخصم" class="btn-press px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-sm">💰</button>
                                 <button type="button" onclick="ReceptionistApp.sendManualWhatsApp('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-green-100 hover:bg-green-200 text-green-800 text-[10px] font-bold" title="إرسال واتساب يدوي">💬</button>
-                                ${Auth.canModifyVisits() ? (
-                                    (b.status === 'completed' || b.status === 'cancelled')
-                                        ? `<button type="button" onclick="ReceptionistApp.reopenVisitForEdit('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-black" title="فتح الزيارة للتعديل">🔓</button>`
-                                        : `<button type="button" onclick="ReceptionistApp.openEditVisitModal('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-black" title="تعديل">✏️</button>`
-                                ) : ''}
+                                ${Auth.canModifyVisits() ? `<button type="button" onclick="ReceptionistApp.openEditVisitModal('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-black" title="تعديل الإجراء والحساب (حتى بعد إتمام الحساب)">✏️ تعديل</button>` : ''}
                                 ${Auth.canDeleteVisits() ? `<button type="button" onclick="ReceptionistApp.deleteWeeklyClinicBooking('${b.id}')" class="btn-press px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[10px] font-bold" title="مسح">🗑️</button>` : ''}
                             </div>
                         </td>
@@ -2071,17 +2202,45 @@ const ReceptionistApp = {
         }
     },
 
-    openCreateClinicModal() {
+    openCreateClinicModal(editClinicId = '') {
         const modal = document.getElementById('rec-create-clinic-modal');
         if (!modal || typeof ClinicLists === 'undefined') return;
+        const editIdEl = document.getElementById('cc-edit-clinic-id');
+        const titleHdr = document.getElementById('cc-modal-title');
+        const submitBtn = document.getElementById('cc-submit-btn');
         const typeSel = document.getElementById('cc-list-type');
         const daySel = document.getElementById('cc-day-key');
+        const docIn = document.getElementById('cc-doctor-name');
+        const titleIn = document.getElementById('cc-clinic-title');
+        const timeIn = document.getElementById('cc-time-range');
+        const roomIn = document.getElementById('cc-room');
+        const capIn = document.getElementById('cc-capacity');
         const dl = document.getElementById('cc-doctors-datalist');
-        if (typeSel) typeSel.value = this.wcListType;
-        if (daySel) daySel.value = this.wcDayKey;
+
         if (dl) {
             const docs = ClinicLists.getAllDoctors().all;
             dl.innerHTML = docs.map(d => `<option value="${d}"></option>`).join('');
+        }
+
+        const existing = editClinicId ? ClinicLists.getClinics().find(c => c.id === editClinicId) : null;
+        if (existing) {
+            if (editIdEl) editIdEl.value = existing.id;
+            if (titleHdr) titleHdr.textContent = '✏️ تعديل بيانات العيادة والطبيب';
+            if (submitBtn) submitBtn.textContent = '💾 حفظ تعديلات العيادة';
+            if (typeSel) typeSel.value = existing.listType;
+            if (daySel) daySel.value = existing.dayKey;
+            if (docIn) docIn.value = existing.doctorName || '';
+            if (titleIn) titleIn.value = existing.clinicTitle || '';
+            if (timeIn) timeIn.value = existing.timeRange || '12:00 م - 09:00 م';
+            if (roomIn) roomIn.value = existing.room || 'عيادة 1';
+            if (capIn) capIn.value = existing.capacity || 20;
+        } else {
+            document.getElementById('rec-create-clinic-form')?.reset();
+            if (editIdEl) editIdEl.value = '';
+            if (titleHdr) titleHdr.textContent = '➕ إنشاء عيادة جديدة لطبيب في يوم محدد';
+            if (submitBtn) submitBtn.textContent = '💾 حفظ وإنشاء العيادة';
+            if (typeSel) typeSel.value = this.wcListType;
+            if (daySel) daySel.value = this.wcDayKey;
         }
         modal.classList.remove('hidden');
     },
@@ -2089,12 +2248,13 @@ const ReceptionistApp = {
     submitCreateClinic(e) {
         if (e) e.preventDefault();
         if (typeof ClinicLists === 'undefined') return;
+        const editId = document.getElementById('cc-edit-clinic-id')?.value?.trim() || '';
         const listType = document.getElementById('cc-list-type')?.value || 'exam_followup';
         const dayKey = document.getElementById('cc-day-key')?.value || 'sat';
         const doctorName = document.getElementById('cc-doctor-name')?.value?.trim() || '';
         if (!doctorName) return;
 
-        const created = ClinicLists.createClinic({
+        const payload = {
             listType,
             dayKey,
             doctorName,
@@ -2102,23 +2262,28 @@ const ReceptionistApp = {
             timeRange: document.getElementById('cc-time-range')?.value?.trim() || '12:00 م - 09:00 م',
             room: document.getElementById('cc-room')?.value?.trim() || 'عيادة 1',
             capacity: Number(document.getElementById('cc-capacity')?.value || 20)
-        });
+        };
+
+        const saved = editId ? ClinicLists.updateClinic(editId, payload) : ClinicLists.createClinic(payload);
+        if (!saved) return;
 
         document.getElementById('rec-create-clinic-form')?.reset();
+        if (document.getElementById('cc-edit-clinic-id')) document.getElementById('cc-edit-clinic-id').value = '';
         document.getElementById('rec-create-clinic-modal')?.classList.add('hidden');
-        this.wcListType = created.listType;
-        this.wcDayKey = created.dayKey;
-        this.wcSelectedClinicId = created.id;
-        this.switchWeeklyListType(created.listType);
-        this.selectWeeklyDay(created.dayKey);
-        this.wcSelectedClinicId = created.id;
+        this.loadDoctorsList();
+        this.wcListType = saved.listType;
+        this.wcDayKey = saved.dayKey;
+        this.wcSelectedClinicId = saved.id;
+        this.switchWeeklyListType(saved.listType);
+        this.selectWeeklyDay(saved.dayKey);
+        this.wcSelectedClinicId = saved.id;
         this.renderWeeklyClinicsWorkspace();
-        Utils.showToast(`✅ تم إنشاء العيادة: ${created.clinicTitle} بنجاح!`, 'success');
+        Utils.showToast(editId ? `✅ تم تعديل العيادة: ${saved.clinicTitle} بنجاح!` : `✅ تم إنشاء العيادة: ${saved.clinicTitle} بنجاح!`, 'success');
     },
 
     deleteWeeklyClinic(clinicId) {
-        if (!Auth.canDeleteVisits()) {
-            Utils.showToast('⛔ صلاحية المسح متاحة فقط لمدير الريسبشن، المحاسب، أو مدير العيادة', 'error');
+        if (!Auth.canModifyVisits()) {
+            Utils.showToast('⛔ صلاحية إدارة العيادات غير متاحة لهذا الحساب', 'error');
             return;
         }
         if (typeof ClinicLists === 'undefined') return;
@@ -2127,6 +2292,129 @@ const ReceptionistApp = {
         if (this.wcSelectedClinicId === clinicId) this.wcSelectedClinicId = null;
         this.renderWeeklyClinicsWorkspace();
         Utils.showToast('🗑️ تم حذف العيادة من القائمة', 'info');
+    },
+
+    // =========================================================================
+    // إدارة وإضافة وتعديل الأطباء مباشرة من الريسبشن
+    // =========================================================================
+    openDoctorsManagerModal() {
+        if (typeof ClinicLists === 'undefined') return;
+        document.getElementById('rec-doctors-mgr-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'rec-doctors-mgr-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full p-5 sm:p-6 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-4 text-xs my-auto text-slate-800 dark:text-slate-100 max-h-[90vh] flex flex-col">
+                <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 shrink-0">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-teal-700 dark:text-teal-300">👨‍⚕️ إدارة الأطباء (إضافة / تعديل / حذف) — صلاحية الاستقبال</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">أي طبيب تضيفه أو تعدّله هنا يظهر فوراً في قوائم العيادات وحجز الكشف والجلسات</p>
+                    </div>
+                    <button type="button" onclick="document.getElementById('rec-doctors-mgr-modal')?.remove()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold">✕</button>
+                </div>
+
+                <form id="rec-doc-mgr-form" onsubmit="ReceptionistApp._saveDoctorFromModal(event)" class="p-3.5 rounded-2xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end shrink-0">
+                    <input type="hidden" id="rdm-id" value="">
+                    <div class="sm:col-span-4">
+                        <label class="block font-bold mb-1">اسم الطبيب *</label>
+                        <input type="text" id="rdm-name" required placeholder="مثال: د. كريم محمود" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block font-bold mb-1">التخصص</label>
+                        <input type="text" id="rdm-spec" placeholder="عظام / باطنة / علاج طبيعي" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block font-bold mb-1">نوع العمل</label>
+                        <select id="rdm-type" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="both">🩺⚡ كشف وجلسات معاً</option>
+                            <option value="exam">🩺 كشف ومتابعة فقط</option>
+                            <option value="sessions">⚡ جلسات وإشراف فقط</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <button type="submit" id="rdm-submit-btn" class="btn-press w-full py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black shadow">➕ حفظ</button>
+                    </div>
+                </form>
+
+                <div class="overflow-y-auto flex-1 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 sticky top-0">
+                            <tr>
+                                <th class="py-2.5 px-3">اسم الطبيب</th>
+                                <th class="py-2.5 px-3">التخصص</th>
+                                <th class="py-2.5 px-3">نوع العمل</th>
+                                <th class="py-2.5 px-3 text-center">تعديل / حذف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rec-doc-mgr-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+        this._renderDoctorsManagerRows();
+    },
+
+    _renderDoctorsManagerRows() {
+        const tbody = document.getElementById('rec-doc-mgr-tbody');
+        if (!tbody || typeof ClinicLists === 'undefined') return;
+        const docs = ClinicLists.getDoctorsRegistry();
+        const typeLbl = { both: '🩺⚡ كشف وجلسات', exam: '🩺 كشف ومتابعة', sessions: '⚡ جلسات وإشراف' };
+        tbody.innerHTML = docs.map(d => `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="py-2.5 px-3 font-black text-slate-900 dark:text-white">${d.name}</td>
+                <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">${d.specialty || '—'}</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">${typeLbl[d.type] || typeLbl.both}</span></td>
+                <td class="py-2.5 px-3 text-center">
+                    <div class="flex items-center justify-center gap-1.5">
+                        <button type="button" onclick="ReceptionistApp._editDoctorInModal('${d.id}')" class="btn-press px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[10px]">✏️ تعديل</button>
+                        <button type="button" onclick="ReceptionistApp._deleteDoctorInModal('${d.id}')" class="btn-press px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-[10px]">🗑️ حذف</button>
+                    </div>
+                </td>
+            </tr>
+        `).join('') || `<tr><td colspan="4" class="py-6 text-center text-slate-400">لا يوجد أطباء مسجلون بعد</td></tr>`;
+    },
+
+    _editDoctorInModal(docId) {
+        if (typeof ClinicLists === 'undefined') return;
+        const doc = ClinicLists.getDoctorsRegistry().find(d => d.id === docId);
+        if (!doc) return;
+        document.getElementById('rdm-id').value = doc.id;
+        document.getElementById('rdm-name').value = doc.name;
+        document.getElementById('rdm-spec').value = doc.specialty || '';
+        document.getElementById('rdm-type').value = doc.type || 'both';
+        const btn = document.getElementById('rdm-submit-btn');
+        if (btn) btn.textContent = '💾 تحديث';
+    },
+
+    _saveDoctorFromModal(e) {
+        if (e) e.preventDefault();
+        if (typeof ClinicLists === 'undefined') return;
+        const id = document.getElementById('rdm-id')?.value?.trim() || '';
+        const name = document.getElementById('rdm-name')?.value?.trim() || '';
+        const specialty = document.getElementById('rdm-spec')?.value?.trim() || 'عيادة تخصصية';
+        const type = document.getElementById('rdm-type')?.value || 'both';
+        if (!name) return;
+
+        ClinicLists.upsertDoctor({ id: id || undefined, name, specialty, type });
+        document.getElementById('rec-doc-mgr-form')?.reset();
+        if (document.getElementById('rdm-id')) document.getElementById('rdm-id').value = '';
+        const btn = document.getElementById('rdm-submit-btn');
+        if (btn) btn.textContent = '➕ حفظ';
+        this.loadDoctorsList();
+        this.renderWeeklyClinicsWorkspace();
+        this._renderDoctorsManagerRows();
+        Utils.showToast(id ? `✅ تم تحديث بيانات الطبيب (${name}) في كل القوائم!` : `✅ تمت إضافة الطبيب (${name}) بنجاح!`, 'success');
+    },
+
+    _deleteDoctorInModal(docId) {
+        if (typeof ClinicLists === 'undefined') return;
+        if (typeof confirm === 'function' && !confirm('هل تريد حذف هذا الطبيب من دليل الأطباء؟')) return;
+        ClinicLists.deleteDoctor(docId);
+        this.loadDoctorsList();
+        this._renderDoctorsManagerRows();
+        Utils.showToast('🗑️ تم حذف الطبيب من الدليل', 'info');
     },
 
     onQuickPatientLookup(query) {
@@ -2353,14 +2641,27 @@ const ReceptionistApp = {
                         <label class="block font-bold mb-1">المدفوع من المريض (ج.م)</label>
                         <input type="number" id="pev-paid" value="${paid}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold">
                     </div>
-                    <div class="sm:col-span-2">
+                    <div>
+                        <label class="block font-bold mb-1">طريقة الدفع</label>
+                        <select id="pev-paymethod" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="كاش" ${(apt.payment_method_label || 'كاش') === 'كاش' ? 'selected' : ''}>💵 كاش</option>
+                            <option value="فيزا" ${(apt.payment_method_label || '').includes('فيزا') ? 'selected' : ''}>💳 فيزا</option>
+                            <option value="فودافون كاش / إنستاباي" ${(apt.payment_method_label || '').includes('فودافون') || (apt.payment_method_label || '').includes('إنستا') ? 'selected' : ''}>📱 فودافون كاش / إنستاباي</option>
+                            <option value="تعاقد" ${apt.payment_type === 'corporate' ? 'selected' : ''}>🏢 تعاقد شركة / تأمين</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="block font-bold mb-1">حالة الزيارة بعد التعديل</label>
                         <select id="pev-status" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
                             <option value="pending" ${apt.status === 'pending' ? 'selected' : ''}>قيد الانتظار</option>
                             <option value="confirmed" ${apt.status === 'confirmed' ? 'selected' : ''}>مؤكد (مفتوح)</option>
-                            <option value="completed" ${apt.status === 'completed' ? 'selected' : ''}>مكتمل (إغلاق الزيارة)</option>
+                            <option value="completed" ${apt.status === 'completed' ? 'selected' : ''}>مكتمل (تم الحساب)</option>
                             <option value="cancelled" ${apt.status === 'cancelled' ? 'selected' : ''}>ملغى</option>
                         </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold mb-1">سبب / ملاحظة التعديل (يُوثّق في سجل التدقيق)</label>
+                        <input type="text" id="pev-edit-reason" placeholder="مثال: تعديل نوع الإجراء أو إضافة جلسة بعد الحساب..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
                     </div>
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
@@ -2385,7 +2686,11 @@ const ReceptionistApp = {
         const dt = document.getElementById('pev-date')?.value || apt.date;
         const amt = Number(document.getElementById('pev-amt')?.value || 0);
         const paid = Number(document.getElementById('pev-paid')?.value || 0);
+        const payMethod = document.getElementById('pev-paymethod')?.value || apt.payment_method_label || 'كاش';
         const st = document.getElementById('pev-status')?.value || apt.status;
+        const editReason = document.getElementById('pev-edit-reason')?.value?.trim() || 'تعديل الإجراء/الحساب من الاستقبال';
+        const prevProc = apt.procedure_name || '';
+        const prevAmt = Number(apt.amount || 0);
 
         apt.patient_name = pName;
         apt.patient_phone = pPhone;
@@ -2396,6 +2701,8 @@ const ReceptionistApp = {
         apt.procedure_name = proc;
         apt.date = dt;
         apt.amount = amt;
+        apt.payment_method_label = payMethod;
+        apt.payment_type = payMethod.includes('تعاقد') ? 'corporate' : 'cash';
         apt.patient_paid_amount = paid;
         apt.remaining_balance = apt.payment_type === 'corporate' ? 0 : Math.max(0, amt - paid);
         apt.status = st;
@@ -2403,7 +2710,16 @@ const ReceptionistApp = {
         this.saveVisitOverride(apt);
         this.saveStoredAppointments();
         if (typeof ClinicLists !== 'undefined') ClinicLists.saveAllAppointments(this.appointments);
-        Auth.logVisitPrivilegeAction('تعديل بيانات زيارة', apt.booking_code || apt.id, `المريض: ${pName} • المبلغ: ${amt} ج.م`);
+        Auth.logVisitPrivilegeAction('تعديل إجراء/حساب زيارة', apt.booking_code || apt.id, `المريض: ${pName} • الإجراء: ${prevProc} ← ${proc} • القيمة: ${prevAmt} ← ${amt} ج.م`);
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'visit_post_billing_edit',
+                entity: 'appointment',
+                entityId: apt.booking_code || apt.id,
+                summary: `تعديل إجراء وحساب المريض (${pName}): ${prevProc} (${prevAmt} ج.م) ← ${proc} (${amt} ج.م • مدفوع: ${paid} ج.م • ${payMethod})`,
+                reason: editReason
+            });
+        }
 
         if (typeof SheetsSync !== 'undefined') {
             await SheetsSync.syncCaseToSheet(apt, 'upsert_booking');

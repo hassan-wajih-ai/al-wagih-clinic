@@ -12,6 +12,7 @@
 
 const ClinicLists = {
     CLINICS_KEY: 'alwagih_weekly_clinics_v1',
+    DOCTORS_KEY: 'alwagih_doctors_registry_v1',
     PATIENTS_DIR_KEY: 'alwagih_patient_directory_v1',
     APPOINTMENTS_KEY: 'alwagih_appointments',
     CUSTOM_YEARS_KEY: 'alwagih_custom_years_v1',
@@ -100,18 +101,89 @@ const ClinicLists = {
         return `${y}-${m}-${dd}`;
     },
 
-    getAllDoctors() {
-        const exam = (typeof SheetsSync !== 'undefined' && Array.isArray(SheetsSync.CLINIC_EXAM_DOCTORS))
+    getDoctorsRegistry() {
+        try {
+            const raw = localStorage.getItem(this._k(this.DOCTORS_KEY));
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            }
+        } catch (e) {}
+        const defExam = (typeof SheetsSync !== 'undefined' && Array.isArray(SheetsSync.CLINIC_EXAM_DOCTORS))
             ? SheetsSync.CLINIC_EXAM_DOCTORS
             : ['د. مؤمن البحيري', 'د. محمد جمال', 'د. مي فريد', 'د. بسمة عبد المطلب'];
-        const sup = (typeof SheetsSync !== 'undefined' && Array.isArray(SheetsSync.CLINIC_SUPERVISING_DOCTORS))
+        const defSup = (typeof SheetsSync !== 'undefined' && Array.isArray(SheetsSync.CLINIC_SUPERVISING_DOCTORS))
             ? SheetsSync.CLINIC_SUPERVISING_DOCTORS
-            : ['د. مؤمن البحيري', 'د. معتز علاء', 'د. أحمد محمد', 'د. مريم مصطفى', 'د. مريم علاء', 'د. منصور السعيد', 'د. محمد جمال', 'د. عمر عصام', 'د. سلمى الشعراوي'];
-        return {
-            exam,
-            sessions: sup,
-            all: Array.from(new Set([...exam, ...sup]))
+            : ['د. مؤمن البحيري', 'د. معتز علاء', 'د. أحمد محمد', 'د. مريم مصطفى', 'د. مريم علاء', 'د. منصور السعيد', 'د. عمر عصام', 'د. سلمى الشعراوي'];
+        const map = new Map();
+        defExam.forEach((name, i) => map.set(name, { id: 'doc_ex_' + (i + 1), name, specialty: 'كشف ومتابعة وتخصصي', type: 'both', phone: '', notes: '' }));
+        defSup.forEach((name, i) => {
+            if (!map.has(name)) map.set(name, { id: 'doc_ses_' + (i + 1), name, specialty: 'جلسات وعلاج طبيعي', type: 'sessions', phone: '', notes: '' });
+        });
+        const seeded = Array.from(map.values());
+        this.saveDoctorsRegistry(seeded);
+        return seeded;
+    },
+
+    saveDoctorsRegistry(list) {
+        try { localStorage.setItem(this._k(this.DOCTORS_KEY), JSON.stringify(list)); } catch (e) {}
+        if (typeof SheetsSync !== 'undefined') {
+            const d = this._extractDoctorArrays(list);
+            SheetsSync.CLINIC_EXAM_DOCTORS = d.exam;
+            SheetsSync.CLINIC_SUPERVISING_DOCTORS = d.sessions;
+        }
+        return list;
+    },
+
+    _extractDoctorArrays(list) {
+        const exam = list.filter(d => d.type === 'exam' || d.type === 'both').map(d => d.name);
+        const sessions = list.filter(d => d.type === 'sessions' || d.type === 'both').map(d => d.name);
+        const all = Array.from(new Set(list.map(d => d.name)));
+        return { exam: exam.length ? exam : all, sessions: sessions.length ? sessions : all, all };
+    },
+
+    upsertDoctor({ id, name, specialty, type, phone, notes }) {
+        const cleanName = String(name || '').trim();
+        if (!cleanName) return null;
+        const list = this.getDoctorsRegistry();
+        const idx = id ? list.findIndex(d => d.id === id) : list.findIndex(d => d.name === cleanName);
+        const oldName = idx >= 0 ? list[idx].name : null;
+        const rec = {
+            id: id || (idx >= 0 ? list[idx].id : 'doc_' + Date.now()),
+            name: cleanName,
+            specialty: String(specialty || 'عيادة تخصصية').trim(),
+            type: ['exam', 'sessions', 'both'].includes(type) ? type : 'both',
+            phone: String(phone || '').trim(),
+            notes: String(notes || '').trim()
         };
+        if (idx >= 0) list[idx] = rec;
+        else list.unshift(rec);
+        this.saveDoctorsRegistry(list);
+
+        // إذا تم تعديل اسم الطبيب نحدّثه تلقائياً في عياداته المرتبطة
+        if (oldName && oldName !== cleanName) {
+            const clinics = this.getClinics().map(c => c.doctorName === oldName ? { ...c, doctorName: cleanName, clinicTitle: c.clinicTitle.replace(oldName, cleanName) } : c);
+            this.saveClinics(clinics);
+        }
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({ action: 'doctor_upsert', entity: 'doctor', entityId: rec.id, summary: `${idx >= 0 ? 'تعديل بيانات طبيب' : 'إضافة طبيب جديد'}: ${rec.name} (${rec.specialty})` });
+        }
+        return rec;
+    },
+
+    deleteDoctor(docId) {
+        const list = this.getDoctorsRegistry();
+        const target = list.find(d => d.id === docId);
+        const next = list.filter(d => d.id !== docId);
+        this.saveDoctorsRegistry(next);
+        if (target && typeof AuditLog !== 'undefined') {
+            AuditLog.log({ action: 'doctor_delete', entity: 'doctor', entityId: docId, summary: `حذف طبيب من الدليل: ${target.name}` });
+        }
+        return next;
+    },
+
+    getAllDoctors() {
+        return this._extractDoctorArrays(this.getDoctorsRegistry());
     },
 
     _buildDefaultClinics() {
@@ -212,7 +284,44 @@ const ClinicLists = {
 
         list.unshift(rec);
         this.saveClinics(list);
+        // إضافة الطبيب تلقائياً لدليل الأطباء إن لم يكن موجوداً
+        const docs = this.getDoctorsRegistry();
+        if (!docs.some(d => d.name === doc)) {
+            this.upsertDoctor({ name: doc, specialty: typeKey === 'sessions' ? 'جلسات وتأهيل' : 'كشف ومتابعة', type: typeKey === 'sessions' ? 'sessions' : 'exam' });
+        }
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({ action: 'clinic_create', entity: 'clinic', entityId: rec.id, summary: `إنشاء عيادة جديدة: ${rec.clinicTitle} (${this.getDayInfo(rec.dayKey).label})` });
+        }
         return rec;
+    },
+
+    updateClinic(clinicId, { listType, dayKey, doctorName, clinicTitle, timeRange, room, capacity }) {
+        const list = this.getClinics();
+        const idx = list.findIndex(c => c.id === clinicId);
+        if (idx === -1) return null;
+        const typeKey = listType === 'sessions' ? 'sessions' : 'exam_followup';
+        const dKey = this.WEEK_DAYS.some(w => w.key === dayKey) ? dayKey : list[idx].dayKey;
+        const doc = String(doctorName || list[idx].doctorName).trim();
+        const defaultTitle = typeKey === 'sessions' ? `قائمة جلسات — ${doc}` : `عيادة كشف ومتابعة — ${doc}`;
+        list[idx] = {
+            ...list[idx],
+            listType: typeKey,
+            dayKey: dKey,
+            doctorName: doc,
+            clinicTitle: String(clinicTitle || defaultTitle).trim(),
+            timeRange: String(timeRange || list[idx].timeRange || '12:00 م - 09:00 م').trim(),
+            room: String(room || list[idx].room || 'عيادة 1').trim(),
+            capacity: Math.max(1, Number(capacity || list[idx].capacity || 20))
+        };
+        this.saveClinics(list);
+        const docs = this.getDoctorsRegistry();
+        if (!docs.some(d => d.name === doc)) {
+            this.upsertDoctor({ name: doc, specialty: typeKey === 'sessions' ? 'جلسات وتأهيل' : 'كشف ومتابعة', type: typeKey === 'sessions' ? 'sessions' : 'exam' });
+        }
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({ action: 'clinic_update', entity: 'clinic', entityId: clinicId, summary: `تعديل عيادة: ${list[idx].clinicTitle} (${this.getDayInfo(dKey).label})` });
+        }
+        return list[idx];
     },
 
     deleteClinic(clinicId) {

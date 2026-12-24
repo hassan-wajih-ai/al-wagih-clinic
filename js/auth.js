@@ -1208,6 +1208,14 @@ const Auth = {
             return null;
         }
 
+        if (typeof SecurityShield !== 'undefined') {
+            const rate = SecurityShield.checkLoginRateLimit();
+            if (!rate.allowed) {
+                if (typeof Utils !== 'undefined') Utils.showToast(`🔒 تم قفل تسجيل الدخول مؤقتاً للحماية — أعد المحاولة بعد ${rate.remainingSeconds} ثانية`, 'error');
+                return null;
+            }
+        }
+
         const matchedUser = this.findUserByLogin(normalized);
         if (!matchedUser) {
             if (typeof Utils !== 'undefined') Utils.showToast('❌ الحساب غير موجود! اختر أحد الحسابات المفعّلة من القائمة', 'error');
@@ -1238,10 +1246,18 @@ const Auth = {
                 return null;
             }
             if (storedPassNorm !== normalizedPass && matchedUser.password !== rawPass) {
+                if (typeof SecurityShield !== 'undefined') {
+                    const fail = SecurityShield.recordLoginFailure(normalized);
+                    if (fail.locked) {
+                        if (typeof Utils !== 'undefined') Utils.showToast(`🔒 تم قفل الدخول مؤقتاً (${SecurityShield.LOCK_SECONDS} ثانية) بعد ${fail.count} محاولات خاطئة للحماية!`, 'error');
+                        return null;
+                    }
+                }
                 if (typeof Utils !== 'undefined') Utils.showToast('❌ كلمة المرور غير صحيحة! يرجى التأكد وإعادة المحاولة.', 'error');
                 return null;
             }
         }
+        if (typeof SecurityShield !== 'undefined') SecurityShield.resetLoginFailures();
 
         // فحص صارم لليوزر التجريبي (يعمل لمرة واحدة فقط!)
         if (matchedUser.role === 'trial' || matchedUser.isOneTimeTrial) {
@@ -1392,11 +1408,11 @@ const Auth = {
         return Boolean(profile.permissions && profile.permissions[permName]);
     },
 
-    // صلاحية التعديل ومسح البيانات وفتح الزيارات للتعديل: حصرياً لمدير العيادة، مدير الريسبشن، والمحاسب (أو من مُنح الصلاحية صراحةً)
+    // صلاحية التعديل على الإجراءات والزيارات حتى بعد الحساب (متاحة للريسبشن ومدير الريسبشن والمحاسب والمدير مع توثيق كامل في سجل التدقيق)
     canModifyVisits() {
         const profile = this.getCurrentProfile();
         if (!profile) return false;
-        if (['admin', 'superadmin', 'reception_manager', 'accountant'].includes(profile.role)) return true;
+        if (['admin', 'superadmin', 'branch_manager', 'reception_manager', 'receptionist', 'accountant'].includes(profile.role)) return true;
         return Boolean(profile.permissions && (profile.permissions.canEditRecords || profile.permissions.canReopenVisits));
     },
 

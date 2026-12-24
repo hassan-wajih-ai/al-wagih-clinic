@@ -25,7 +25,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="../../css/style.css">
-    <script src="../../js/i18n.js?v=20261224v6"></script>
+    <script src="../../js/i18n.js?v=20261224v7"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
     <style>
         @media print {
@@ -301,8 +301,14 @@
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="ReceptionistApp.openDoctorsManagerModal()" class="btn-press px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md flex items-center gap-1.5">
+                        <span>👨‍⚕️</span> <span>إدارة وإضافة الأطباء</span>
+                    </button>
                     <button type="button" onclick="ReceptionistApp.openCreateClinicModal()" class="btn-press px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md flex items-center gap-1.5">
-                        <span>➕</span> <span>إنشاء عيادة لطبيب ليوم معين</span>
+                        <span>➕</span> <span>إنشاء / تعديل عيادة</span>
+                    </button>
+                    <button type="button" onclick="if(typeof PrinterManager!=='undefined') PrinterManager.openSettingsModal('thermal')" class="btn-press px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
+                        <span>🖨️</span> <span>ربط الطابعة</span>
                     </button>
                 </div>
             </div>
@@ -655,9 +661,9 @@
         </div>
     </div>
 
-    <!-- Modal: Shift Closeout & Cash Drawer Reconciliation -->
-    <div id="shift-closeout-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto animate-scale-in text-slate-800 dark:text-slate-100">
+    <!-- Modal: Shift Closeout & Cash Drawer Reconciliation (Detailed Daily Cases + Totals) -->
+    <div id="shift-closeout-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto animate-scale-in text-slate-800 dark:text-slate-100 max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <div>
                     <h3 class="font-black text-slate-900 dark:text-white text-base">🔐 إقفال وتسليم الوردية ومطابقة الخزنة (Shift Closing)</h3>
@@ -715,6 +721,35 @@
                         <span id="modal-closeout-revenue" class="font-black text-base font-mono text-emerald-400">0 ج.م</span>
                     </div>
                 </div>
+
+                <!-- تفاصيل حالات اليوم / الوردية بالاسم والإجراء والقيمة وتجميعها -->
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-950">
+                    <div class="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800/80 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700">
+                        <span class="font-black text-slate-800 dark:text-white text-xs">📋 تفصيل حالات اليوم والوردية (الاسم • الطبيب • الإجراء • القيمة • المدفوع)</span>
+                        <span id="modal-closeout-cases-count-tag" class="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 font-mono text-[10px] font-black">0 حالة</span>
+                    </div>
+                    <div class="max-h-56 overflow-y-auto">
+                        <table class="w-full text-right text-[11px]">
+                            <thead class="bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 sticky top-0 border-b border-slate-200 dark:border-slate-800">
+                                <tr>
+                                    <th class="py-2 px-2">#</th>
+                                    <th class="py-2 px-2">اسم المريض</th>
+                                    <th class="py-2 px-2">الطبيب</th>
+                                    <th class="py-2 px-2">الإجراء / الجلسة</th>
+                                    <th class="py-2 px-2">الدفع</th>
+                                    <th class="py-2 px-2 font-mono">القيمة</th>
+                                    <th class="py-2 px-2 font-mono">المدفوع</th>
+                                    <th class="py-2 px-2 font-mono">المتبقي</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-closeout-cases-tbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                            <tfoot id="modal-closeout-cases-tfoot" class="bg-emerald-50/70 dark:bg-emerald-950/30 font-black border-t-2 border-emerald-300 dark:border-emerald-800"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- تجميع الإجراءات في الوردية -->
+                <div id="modal-closeout-proc-summary" class="p-3 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800 text-[11px]"></div>
 
                 <!-- جرد الخزنة الفعلي ومطابقة العهدة -->
                 <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border-2 border-teal-300 dark:border-teal-800 space-y-2">
@@ -802,17 +837,18 @@
         </div>
     </div>
 
-    <!-- Modal: Create Weekly Clinic for Any Doctor on Selected Day -->
+    <!-- Modal: Create / Edit Weekly Clinic for Any Doctor on Selected Day -->
     <div id="rec-create-clinic-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                 <div>
-                    <h4 class="font-black text-slate-900 dark:text-white text-sm">➕ إنشاء عيادة جديدة لطبيب في يوم محدد</h4>
-                    <p class="text-[11px] text-slate-500">أضف عيادة كشف ومتابعة أو قائمة جلسات لأي يوم من السبت إلى الخميس</p>
+                    <h4 id="cc-modal-title" class="font-black text-slate-900 dark:text-white text-sm">➕ إنشاء عيادة جديدة لطبيب في يوم محدد</h4>
+                    <p class="text-[11px] text-slate-500">أضف أو عدّل عيادة كشف ومتابعة أو قائمة جلسات لأي يوم من السبت إلى الخميس</p>
                 </div>
                 <button type="button" onclick="document.getElementById('rec-create-clinic-modal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-slate-700 font-bold">✕</button>
             </div>
             <form id="rec-create-clinic-form" onsubmit="ReceptionistApp.submitCreateClinic(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="cc-edit-clinic-id" value="">
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold mb-1">نوع القائمة *</label>
@@ -858,7 +894,7 @@
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                     <button type="button" onclick="document.getElementById('rec-create-clinic-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold">إلغاء</button>
-                    <button type="submit" class="btn-press px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-md">💾 حفظ وإنشاء العيادة</button>
+                    <button type="submit" id="cc-submit-btn" class="btn-press px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-md">💾 حفظ وإنشاء العيادة</button>
                 </div>
             </form>
         </div>
@@ -868,23 +904,25 @@
     <div id="rec-print-area"></div>
 
     <!-- Scripts -->
-    <script src="../../js/config.js?v=20261224v6"></script>
-    <script src="../../js/utils.js?v=20261224v6"></script>
-    <script src="../../js/audit_log.js?v=20261224v6"></script>
-    <script src="../../js/auth.js?v=20261224v6"></script>
-    <script src="../../js/doctor_commissions.js?v=20261224v6"></script>
-    <script src="../../js/role_command_menu.js?v=20261224v6"></script>
-    <script src="../../js/branch_manager.js?v=20261224v6"></script>
-    <script src="../../js/center_branding.js?v=20261224v6"></script>
-    <script src="../../js/sheets_sync.js?v=20261224v6"></script>
-    <script src="../../js/catalog_manager.js?v=20261224v6"></script>
-    <script src="../../js/clinic_lists.js?v=20261224v6"></script>
-    <script src="../../js/patient_emr360.js?v=20261224v6"></script>
-    <script src="../../js/patient_registry.js?v=20261224v6"></script>
-    <script src="../../js/smart_booking.js?v=20261224v6"></script>
-    <script src="../../js/reports.js?v=20261224v6"></script>
-    <script src="../../js/enterprise_systems.js?v=20261224v6"></script>
-    <script src="../../js/floating_chatbot.js?v=20261224v6"></script>
-    <script src="receptionist.js?v=20261224v6"></script>
+    <script src="../../js/config.js?v=20261224v7"></script>
+    <script src="../../js/printer_manager.js?v=20261224v7"></script>
+    <script src="../../js/security_shield.js?v=20261224v7"></script>
+    <script src="../../js/utils.js?v=20261224v7"></script>
+    <script src="../../js/audit_log.js?v=20261224v7"></script>
+    <script src="../../js/auth.js?v=20261224v7"></script>
+    <script src="../../js/doctor_commissions.js?v=20261224v7"></script>
+    <script src="../../js/role_command_menu.js?v=20261224v7"></script>
+    <script src="../../js/branch_manager.js?v=20261224v7"></script>
+    <script src="../../js/center_branding.js?v=20261224v7"></script>
+    <script src="../../js/sheets_sync.js?v=20261224v7"></script>
+    <script src="../../js/catalog_manager.js?v=20261224v7"></script>
+    <script src="../../js/clinic_lists.js?v=20261224v7"></script>
+    <script src="../../js/patient_emr360.js?v=20261224v7"></script>
+    <script src="../../js/patient_registry.js?v=20261224v7"></script>
+    <script src="../../js/smart_booking.js?v=20261224v7"></script>
+    <script src="../../js/reports.js?v=20261224v7"></script>
+    <script src="../../js/enterprise_systems.js?v=20261224v7"></script>
+    <script src="../../js/floating_chatbot.js?v=20261224v7"></script>
+    <script src="receptionist.js?v=20261224v7"></script>
 </body>
 </html>
