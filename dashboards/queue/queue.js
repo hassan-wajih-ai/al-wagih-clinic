@@ -15,8 +15,17 @@ const QueueApp = {
         this.loadQueueData();
         this.renderQueue();
 
-        // ربط مفتاح التحديث الدوري أو استقبال الأحداث
-        setInterval(() => this.simulateQueueUpdate(), 30000);
+        // تحديث لحظي تلقائي عند تأكيد أو إدخال أي مريض من الريسبشن أو الطبيب
+        window.addEventListener('storage', (e) => {
+            if (!e.key || e.key.includes('alwagih_appointments')) {
+                this.loadQueueData();
+                this.renderQueue();
+            }
+        });
+        setInterval(() => {
+            this.loadQueueData();
+            this.renderQueue();
+        }, 6000);
     },
 
     startClock() {
@@ -37,8 +46,36 @@ const QueueApp = {
     },
 
     loadQueueData() {
+        // قراءة الحالات المؤكدة والتي بالكشف حالياً من تخزين الريسبشن والطبيب الحقيقي
+        let liveAppts = [];
+        try {
+            const key = (typeof BranchManager !== 'undefined' && typeof BranchManager.storageKey === 'function')
+                ? BranchManager.storageKey('alwagih_appointments')
+                : 'alwagih_appointments';
+            const raw = localStorage.getItem(key);
+            if (raw) liveAppts = JSON.parse(raw) || [];
+        } catch (e) { liveAppts = []; }
+
+        const liveInRoom = liveAppts.filter(a => a.status === 'in_progress').slice(0, 4).map((a, i) => ({
+            ticket: a.booking_code || `A-${101 + i}`,
+            patient_name: a.patient ? a.patient.full_name : (a.patient_name || 'مريض'),
+            clinic: a.clinic_title || a.procedure_name || 'عيادة الكشف',
+            doctor: a.exam_doctor || a.doctor_name || 'الطبيب المعالج',
+            room: a.room || `غرفة ${i + 1}`,
+            called_at: 'الآن',
+            status: 'in_consultation'
+        }));
+
+        const liveConfirmed = liveAppts.filter(a => a.status === 'confirmed').slice(0, 12).map((a, i) => ({
+            ticket: a.booking_code || `Q-${201 + i}`,
+            patient_name: a.patient ? a.patient.full_name : (a.patient_name || 'مريض'),
+            clinic: a.clinic_title || a.procedure_name || 'عيادة الكشف',
+            room: a.room || `غرفة ${(i % 3) + 1}`,
+            wait_time: `${(i + 1) * 5} دقائق`
+        }));
+
         // الحالات الحالية في غرف الكشف (Now Serving)
-        this.activeCalling = [
+        this.activeCalling = liveInRoom.length > 0 ? liveInRoom : [
             {
                 ticket: 'A-101',
                 patient_name: 'أحمد سعيد عبد الله',
@@ -78,7 +115,7 @@ const QueueApp = {
         ];
 
         // الحالات التالية في صالة الانتظار (Next in Line)
-        this.upcomingQueue = [
+        this.upcomingQueue = liveConfirmed.length > 0 ? liveConfirmed : [
             { ticket: 'A-102', patient_name: 'خالد مصطفى العوضي', clinic: 'عيادة الباطنة', room: 'غرفة 1', wait_time: '5 دقائق' },
             { ticket: 'B-205', patient_name: 'ياسمين عبد الرحمن', clinic: 'عيادة الأطفال', room: 'غرفة 3', wait_time: '10 دقائق' },
             { ticket: 'C-306', patient_name: 'حامد زكريا النمر', clinic: 'عيادة العظام', room: 'غرفة 2', wait_time: '15 دقيقة' },

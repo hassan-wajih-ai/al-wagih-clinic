@@ -167,9 +167,10 @@ const RoleCommandMenu = {
         // =====================================================================
         if (page === 'receptionist') {
             sections.push({
-                title: '🛎️ الحجوزات والاستقبال والمرضى',
+                title: '🛎️ الحجوزات وتأكيد المواعيد والمرضى',
                 color: 'teal',
                 items: [
+                    { icon: '✅', label: 'مركز تأكيد الحجوزات (5 مراحل)', desc: 'تأكيد الحجوزات المعلّقة وإدخال المرضى للطبيب', action: () => document.getElementById('rec-booking-pipeline-section')?.scrollIntoView({ behavior: 'smooth' }) },
                     { icon: '➕', label: 'حجز حالة وإجراء جديد', desc: 'تسجيل مريض جديد أو حجز وتسميعه بالشيت', action: () => document.getElementById('btn-open-booking-modal')?.click() },
                     { icon: '🗓️', label: 'قوائم العيادات (سبت - خميس)', desc: 'الانتقال المباشر لقوائم الكشف والجلسات', action: () => typeof ReceptionistApp !== 'undefined' && ReceptionistApp.scrollToWeeklyClinics() },
                     { icon: '🧑‍⚕️', label: 'ملفات المرضى 360° والباقات', desc: 'فتح الأرشيف الطبي الموحد وباقات الجلسات', action: () => typeof PatientEMR360 !== 'undefined' && PatientEMR360.openModal() },

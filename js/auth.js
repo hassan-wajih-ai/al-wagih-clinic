@@ -1339,7 +1339,7 @@ const Auth = {
     canWriteSheet() {
         const profile = this.getCurrentProfile();
         if (!profile) return false;
-        return ['admin', 'superadmin', 'reception_manager', 'receptionist', 'accountant'].includes(profile.role) || this.hasPermission('canWriteSheet');
+        return ['admin', 'superadmin', 'reception_manager', 'receptionist', 'accountant', 'callcenter_manager', 'callcenter', 'trial'].includes(profile.role) || this.hasPermission('canWriteSheet') || this.hasPermission('canBook');
     },
 
     canViewPrices() {

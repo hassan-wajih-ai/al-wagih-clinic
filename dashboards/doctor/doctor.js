@@ -93,17 +93,32 @@ const DoctorApp = {
             if (firstWaiting) this.selectPatient(firstWaiting.id);
         }
 
-        // تحديث صامت تلقائي لأحدث الحجوزات الحقيقية من شيت جوجل (قراءة فقط للطبيب)
+        // تحديث صامت تلقائي لأحدث الحجوزات الحقيقية من شيت جوجل (قراءة فقط للطبيب بدون مسح الحجوزات المحلية المؤكدة)
         if (typeof SheetsSync !== 'undefined') {
             try {
                 const sheetCases = await SheetsSync.fetchCasesFromSheet(50);
                 if (sheetCases && sheetCases.length > 0) {
-                    const localNew = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-                    this.appointments = [...localNew, ...sheetCases];
+                    const localKept = this.appointments.filter(a => !a.from_google_sheet && !String(a.id).startsWith('10'));
+                    const localCodes = new Set(localKept.map(a => String(a.booking_code || a.id)));
+                    const dedupSheet = sheetCases.filter(s => !localCodes.has(String(s.booking_code || s.id)));
+                    let merged = [...localKept, ...dedupSheet];
+                    // تطبيق التعديلات والحذف المعتمد من الريسبشن والمحاسب
+                    try {
+                        const delSet = new Set(JSON.parse(localStorage.getItem(this._k('alwagih_deleted_visits_v1')) || '[]'));
+                        const ovMap = JSON.parse(localStorage.getItem(this._k('alwagih_visit_overrides_v1')) || '{}') || {};
+                        merged = merged
+                            .filter(a => !delSet.has(String(a.id)) && !delSet.has(String(a.booking_code || '')))
+                            .map(a => {
+                                const ov = ovMap[String(a.id)] || ovMap[String(a.booking_code || '')];
+                                return ov ? { ...a, ...ov } : a;
+                            });
+                    } catch (e) {}
+                    this.appointments = merged;
                     this.saveStoredAppointments();
                     this.renderWaitingList();
-                    if (this.appointments.length > 0) {
-                        this.selectPatient(this.appointments[0].id);
+                    if (!this.activeAppointment && this.appointments.length > 0) {
+                        const firstReady = this.appointments.find(a => a.status === 'in_progress' || a.status === 'confirmed' || a.status === 'pending') || this.appointments[0];
+                        if (firstReady) this.selectPatient(firstReady.id);
                     }
                 }
             } catch (e) {}
@@ -206,7 +221,17 @@ const DoctorApp = {
         if (!apt) return;
 
         this.activeAppointment = apt;
-        if (apt.status === 'pending' || apt.status === 'confirmed') apt.status = 'in_progress';
+        if (apt.status === 'pending' || apt.status === 'confirmed') {
+            apt.status = 'in_progress';
+            this.saveStoredAppointments();
+            try {
+                const ovKey = this._k('alwagih_visit_overrides_v1');
+                const ov = JSON.parse(localStorage.getItem(ovKey) || '{}') || {};
+                ov[String(apt.id)] = { ...apt };
+                if (apt.booking_code) ov[String(apt.booking_code)] = { ...apt };
+                localStorage.setItem(ovKey, JSON.stringify(ov));
+            } catch (e) {}
+        }
 
         // تحديث واجهة غرفة الفحص باسم المريض ورقم الـ ID
         const patientName = apt.patient ? apt.patient.full_name : apt.patient_name;

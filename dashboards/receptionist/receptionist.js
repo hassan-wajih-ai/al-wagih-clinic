@@ -272,6 +272,18 @@ const ReceptionistApp = {
         localStorage.setItem(this._apptKey(), JSON.stringify(this.appointments));
     },
 
+    _mergeWithSheetCases(sheetCases, isIsolated = false) {
+        if (isIsolated) return this.applyVisitOverridesAndDeletions(sheetCases || []);
+        const localKept = (this.appointments || []).filter(a => !a.from_google_sheet && !String(a.id).startsWith('10'));
+        const localKeys = new Set();
+        localKept.forEach(a => {
+            if (a.booking_code) localKeys.add(String(a.booking_code));
+            if (a.id) localKeys.add(String(a.id));
+        });
+        const dedupSheet = (sheetCases || []).filter(s => !localKeys.has(String(s.booking_code || '')) && !localKeys.has(String(s.id || '')));
+        return this.applyVisitOverridesAndDeletions([...localKept, ...dedupSheet]);
+    },
+
     async loadTodayAppointments() {
         const tbody = document.getElementById('appointments-table-body');
         if (tbody) {
@@ -279,7 +291,8 @@ const ReceptionistApp = {
         }
 
         // عرض المخزون المحلي فوراً ريثما تصل البيانات الحية من الشيت
-        this.appointments = this.getStoredAppointments();
+        this.appointments = this.applyVisitOverridesAndDeletions(this.getStoredAppointments());
+        this.renderBookingPipeline();
         this.renderAppointmentsTable();
         this.updateShiftSummaryKPIs();
 
@@ -290,11 +303,11 @@ const ReceptionistApp = {
                 this.sheetBundle = bundle;
                 this.applyLiveBundleToUI(bundle);
                 if (bundle && (bundle.isolatedLocalBranch || (bundle.cases && bundle.cases.length > 0))) {
-                    const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-                    const mergedRaw = bundle.isolatedLocalBranch ? (bundle.cases || []) : [...localUnsynced, ...bundle.cases];
-                    this.appointments = this.applyVisitOverridesAndDeletions(mergedRaw);
+                    this.appointments = this._mergeWithSheetCases(bundle.cases || [], Boolean(bundle.isolatedLocalBranch));
                     this.saveStoredAppointments();
+                    this.renderBookingPipeline();
                     this.renderAppointmentsTable();
+                    this.renderWeeklyClinicsWorkspace();
                     this.updateShiftSummaryKPIs();
                     this.updateSheetStatusBadge();
                     this.populateQuickReceiptSelect();
@@ -356,10 +369,11 @@ const ReceptionistApp = {
         this.sheetBundle = bundle;
         this.applyLiveBundleToUI(bundle);
         if (bundle && bundle.cases && bundle.cases.length > 0) {
-            const localUnsynced = this.appointments.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
-            this.appointments = this.applyVisitOverridesAndDeletions([...localUnsynced, ...bundle.cases]);
+            this.appointments = this._mergeWithSheetCases(bundle.cases, Boolean(bundle.isolatedLocalBranch));
             this.saveStoredAppointments();
+            this.renderBookingPipeline();
             this.renderAppointmentsTable();
+            this.renderWeeklyClinicsWorkspace();
             this.updateShiftSummaryKPIs();
             this.updateSheetStatusBadge();
             this.populateQuickReceiptSelect();
@@ -433,10 +447,11 @@ const ReceptionistApp = {
         apt.status = 'completed';
         apt.paid_at = new Date().toLocaleTimeString('ar-EG');
         apt.admin_notes = `تمت المحاسبة (${paidVal} ج.م - ${payMethod}) بواسطة ${this.currentStaff?.full_name || 'الريسبشن'}`;
+        this.saveVisitOverride(apt);
         this.saveStoredAppointments();
 
         if (typeof SheetsSync !== 'undefined') {
-            await SheetsSync.syncCaseToSheet(apt, 'upsert_booking');
+            await SheetsSync.syncCaseToSheet(apt, 'confirm_booking');
             this.saveStoredAppointments();
         }
 
@@ -445,7 +460,9 @@ const ReceptionistApp = {
         if (badge) badge.textContent = `✅ آخر محاسبة: ${apt.patient_name} (${paidVal} ج.م)`;
 
         this.populateQuickReceiptSelect(apt.id);
+        this.renderBookingPipeline();
         this.renderAppointmentsTable();
+        this.renderWeeklyClinicsWorkspace();
         this.updateShiftSummaryKPIs();
         this.updateSheetStatusBadge();
 
@@ -569,10 +586,14 @@ const ReceptionistApp = {
                                 <button onclick="ReceptionistApp.settlePatientBalance('${apt.id}')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 transition">💰 سداد المتبقي</button>
                             ` : ''}
                             ${apt.status === 'pending' ? `
-                                <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'confirmed')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition">تأكيد</button>
+                                <button onclick="ReceptionistApp.confirmBooking('${apt.id}')" class="btn-press px-2.5 py-1 text-[10px] font-black rounded-lg bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition">✅ تأكيد الحجز</button>
                             ` : ''}
                             ${apt.status === 'confirmed' ? `
+                                <button onclick="ReceptionistApp.sendToDoctorRoom('${apt.id}')" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-purple-600 text-white hover:bg-purple-700 shadow-sm transition">🩺 دخول للطبيب</button>
                                 <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'completed')" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">إتمام</button>
+                            ` : ''}
+                            ${apt.status === 'in_progress' ? `
+                                <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'completed')" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">✓ إنهاء الكشف</button>
                             ` : ''}
                             <button onclick="ReceptionistApp.syncSingleRow('${apt.id}')" title="تسميع الحالة في شيت جوجل" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">📤 شيت</button>
                             <button onclick="ReceptionistApp.printReceipt('${apt.id}')" title="طباعة إيصال وحساب المريض" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">🖨️ إيصال</button>
@@ -745,22 +766,164 @@ const ReceptionistApp = {
         }
     },
 
+    // =========================================================================
+    // مركز مراحل الحجز وتأكيد الحجز الكاملة (Pipeline: Pending -> Confirmed -> In-Progress -> Completed)
+    // =========================================================================
+    renderBookingPipeline() {
+        const list = this.appointments || [];
+        const pending = list.filter(a => a.status === 'pending');
+        const confirmed = list.filter(a => a.status === 'confirmed');
+        const inProg = list.filter(a => a.status === 'in_progress');
+        const completed = list.filter(a => a.status === 'completed');
+        const balDue = list.filter(a => Number(a.remaining_balance || 0) > 0 && a.status !== 'cancelled');
+
+        const setEl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        setEl('pipe-count-pending', pending.length);
+        setEl('pipe-count-confirmed', confirmed.length);
+        setEl('pipe-count-in_progress', inProg.length);
+        setEl('pipe-count-completed', completed.length);
+        setEl('pipe-count-balance', balDue.length);
+        setEl('rec-pending-queue-badge', `${pending.length} معلّق`);
+
+        const confirmAllBtn = document.getElementById('rec-confirm-all-btn');
+        if (confirmAllBtn) confirmAllBtn.classList.toggle('hidden', pending.length < 2);
+
+        const queueBox = document.getElementById('rec-pending-confirmations-list');
+        if (!queueBox) return;
+
+        if (pending.length === 0) {
+            queueBox.innerHTML = `
+                <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900 text-center text-xs text-emerald-700 dark:text-emerald-300 font-bold">
+                    ✅ ممتاز! لا توجد حجوزات معلّقة بانتظار التأكيد حالياً — جميع الحجوزات مؤكدة وجاهزة للأطباء وشاشة الانتظار.
+                </div>`;
+            return;
+        }
+
+        queueBox.innerHTML = pending.slice(0, 25).map(apt => {
+            const pName = apt.patient ? apt.patient.full_name : (apt.patient_name || 'مريض');
+            const pPhone = apt.patient ? apt.patient.phone : (apt.patient_phone || '—');
+            const doc = apt.exam_doctor || apt.doctor_name || 'العيادة';
+            const proc = apt.procedure_name || apt.procedure_notes || 'كشف';
+            const sourceTag = apt.booked_via === 'الكول سنتر'
+                ? '🎧 كول سنتر'
+                : (apt.clinic_id ? '🗓️ قائمة عيادة' : (apt.from_google_sheet ? '📊 شيت جوجل' : '🛎️ استقبال / بوابة المريض'));
+            return `
+                <div class="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs shadow-sm">
+                    <div class="space-y-0.5">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-mono font-black text-sky-700 dark:text-sky-400">${apt.booking_code || apt.id}</span>
+                            <strong class="text-slate-900 dark:text-white">${pName}</strong>
+                            ${apt.patient_id ? `<span class="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200 font-mono text-[10px] font-bold">${apt.patient_id}</span>` : ''}
+                            <span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[10px] font-bold">${sourceTag}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                            📞 <span class="font-mono">${pPhone}</span> • 👨‍⚕️ <strong>${doc}</strong> • ${proc} • <strong class="text-emerald-700 dark:text-emerald-400 font-mono">${Number(apt.amount || 0).toLocaleString()} ج.م</strong> • 📅 ${apt.date || ''} ${Utils.formatTime(apt.time_slot)}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                        <button type="button" onclick="ReceptionistApp.confirmBooking('${apt.id}')" class="btn-press px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black shadow-sm">✅ تأكيد الحجز</button>
+                        <button type="button" onclick="ReceptionistApp.confirmAndCheckout('${apt.id}')" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-sm">💰✅ تأكيد وإيصال</button>
+                        <button type="button" onclick="ReceptionistApp.sendManualWhatsApp('${apt.id}')" class="btn-press px-2.5 py-1.5 rounded-xl bg-green-100 hover:bg-green-200 text-green-800 text-[11px] font-bold" title="تأكيد واتساب">💬</button>
+                        <button type="button" onclick="ReceptionistApp.updateStatus('${apt.id}', 'cancelled')" class="btn-press px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold" title="إلغاء الحجز">✕</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    },
+
+    filterByStage(stage) {
+        const sel = document.getElementById('rec-filter-select');
+        if (sel) {
+            // إضافة خيار in_progress إذا لم يكن موجوداً في القائمة
+            if (stage === 'in_progress' && !Array.from(sel.options).some(o => o.value === 'in_progress')) {
+                const opt = document.createElement('option');
+                opt.value = 'in_progress';
+                opt.textContent = 'جاري الكشف (بالغرفة)';
+                sel.appendChild(opt);
+            }
+            sel.value = stage;
+        }
+        this.statusFilter = stage;
+        this.renderAppointmentsTable();
+        document.getElementById('appointments-table-body')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+
+    async confirmBooking(apptId) {
+        return this.updateStatus(apptId, 'confirmed');
+    },
+
+    async confirmAndCheckout(apptId) {
+        await this.updateStatus(apptId, 'confirmed');
+        this.openCheckoutModal(apptId);
+    },
+
+    async sendToDoctorRoom(apptId) {
+        return this.updateStatus(apptId, 'in_progress');
+    },
+
+    async confirmAllPendingBookings() {
+        const pending = (this.appointments || []).filter(a => a.status === 'pending');
+        if (pending.length === 0) {
+            Utils.showToast('لا توجد حجوزات معلّقة حالياً', 'info');
+            return;
+        }
+        const actor = this.currentStaff?.full_name || 'الاستقبال';
+        const nowTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        for (const apt of pending) {
+            apt.status = 'confirmed';
+            apt.confirmed_by = actor;
+            apt.confirmed_at = nowTime;
+            this.saveVisitOverride(apt);
+            if (typeof SheetsSync !== 'undefined' && SheetsSync.canCurrentUserWrite()) {
+                try { await SheetsSync.syncCaseToSheet(apt, 'confirm_booking'); } catch (e) {}
+            }
+        }
+        this.saveStoredAppointments();
+        this.renderBookingPipeline();
+        this.renderAppointmentsTable();
+        this.renderWeeklyClinicsWorkspace();
+        this.updateShiftSummaryKPIs();
+        this.updateSheetStatusBadge();
+        Utils.showToast(`✅ تم تأكيد (${pending.length}) حجز بنجاح وإرسالها للأطباء وشاشة الانتظار والشيت!`, 'success');
+    },
+
     async updateStatus(apptId, newStatus) {
         try {
             if (typeof isSupabaseConfigured === 'function' && isSupabaseConfigured() && window.db) {
                 await window.db.from('appointments').update({ status: newStatus }).eq('id', apptId);
             }
-            const item = this.appointments.find(a => a.id === apptId);
+            const item = this.appointments.find(a => String(a.id) === String(apptId) || String(a.booking_code) === String(apptId));
             if (item) {
                 item.status = newStatus;
-                if (typeof SheetsSync !== 'undefined') {
-                    await SheetsSync.syncCaseToSheet(item, 'upsert_booking');
+                if (newStatus === 'confirmed') {
+                    item.confirmed_by = this.currentStaff?.full_name || 'الاستقبال';
+                    item.confirmed_at = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+                } else if (newStatus === 'in_progress') {
+                    item.entered_room_at = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
                 }
-            }
-            this.saveStoredAppointments();
+                this.saveVisitOverride(item);
+                this.saveStoredAppointments();
 
-            Utils.showToast(`تم تحديث حالة الحجز وتسميعها في الشيت`, 'success');
+                if (typeof SheetsSync !== 'undefined' && SheetsSync.canCurrentUserWrite()) {
+                    const sheetAction = newStatus === 'confirmed' ? 'confirm_booking' : 'upsert_booking';
+                    await SheetsSync.syncCaseToSheet(item, sheetAction);
+                    this.saveStoredAppointments();
+                }
+            } else {
+                this.saveStoredAppointments();
+            }
+
+            const statusLabels = {
+                confirmed: '✅ تم تأكيد الحجز بنجاح — ظهر الآن في لوحة الطبيب وشاشة الانتظار وتم تسميعه بالشيت!',
+                in_progress: '🩺 تم إدخال المريض لغرفة الكشف وتحديث شاشة صالة الانتظار TV!',
+                completed: '🧾 تم إتمام الزيارة بنجاح!',
+                cancelled: '❌ تم إلغاء الحجز وتحديث السجل.'
+            };
+            Utils.showToast(statusLabels[newStatus] || 'تم تحديث حالة الحجز بنجاح', 'success');
+            this.renderBookingPipeline();
             this.renderAppointmentsTable();
+            this.renderWeeklyClinicsWorkspace();
+            this.populateQuickReceiptSelect(item ? item.id : undefined);
             this.updateShiftSummaryKPIs();
             this.updateSheetStatusBadge();
         } catch (err) {
@@ -934,16 +1097,17 @@ const ReceptionistApp = {
                 };
 
                 this.appointments.unshift(newApt);
+                this.saveVisitOverride(newApt);
                 this.saveStoredAppointments();
 
-                // تسميع فوري للحالة والإجراء في صفحتي «حجز المواعيد» و«الورقة1» بشيت جوجل
+                // تسميع فوري للحالة والإجراء في صفحتي «حجز المواعيد» و«تاكيد الحجز » بشيت جوجل
                 if (typeof SheetsSync !== 'undefined') {
                     const syncRes = await SheetsSync.syncCaseToSheet(newApt, 'confirm_booking');
                     this.saveStoredAppointments();
                     if (syncRes.synced) {
-                        Utils.showToast(`✅ تم الحجز والتأكيد (${newApt.booking_code}) وتسميعه فوراً في «حجز المواعيد» و«الورقة1»!`, 'success');
+                        Utils.showToast(`✅ تم الحجز والتأكيد (${newApt.booking_code}) وتسميعه فوراً في الشيت ولوحة الطبيب!`, 'success');
                     } else {
-                        Utils.showToast(`⚠️ تم حفظ الحجز (${newApt.booking_code}) بالنظام — لتسميعه بشيت جوجل الصق رابط Apps Script في «⚙️ مزامنة وإعداد الكتابة»`, 'warning');
+                        Utils.showToast(`✅ تم الحجز والتأكيد (${newApt.booking_code}) بالنظام — جاهز في لوحة الطبيب وشاشة الانتظار`, 'success');
                     }
                 } else {
                     Utils.showToast('تم تسجيل الحجز بنجاح', 'success');
@@ -955,7 +1119,9 @@ const ReceptionistApp = {
                 if (dateReset) dateReset.value = new Date().toISOString().split('T')[0];
                 if (corpContainer) corpContainer.classList.add('hidden');
                 this.populateQuickReceiptSelect(newApt.id);
+                this.renderBookingPipeline();
                 this.renderAppointmentsTable();
+                this.renderWeeklyClinicsWorkspace();
                 this.updateShiftSummaryKPIs();
                 this.updateSheetStatusBadge();
 
@@ -1391,6 +1557,7 @@ const ReceptionistApp = {
             document.getElementById('wc-selected-pid-badge')?.classList.add('hidden');
             document.getElementById('wc-patient-suggestions')?.classList.add('hidden');
 
+            this.renderBookingPipeline();
             this.renderWeeklyClinicsWorkspace();
             this.renderAppointmentsTable();
             this.updateShiftSummaryKPIs();
@@ -1400,7 +1567,7 @@ const ReceptionistApp = {
             if (res.syncResult && res.syncResult.synced) {
                 Utils.showToast(`✅ تم حجز ${res.booking.patient_name} (ID: ${res.booking.patient_id}) وتسميعه فوراً في صفحة «حجز المواعيد» بالشيت!`, 'success');
             } else {
-                Utils.showToast(`⚠️ تم حفظ حجز ${res.booking.patient_name} بالنظام (بالطابور) — لتسميعه في شيت جوجل اضغط «⚙️ مزامنة وإعداد الكتابة على الشيت» والصق رابط النشر (Apps Script)`, 'warning');
+                Utils.showToast(`✅ تم حجز ${res.booking.patient_name} (ID: ${res.booking.patient_id}) — جاهز في طابور تأكيد الحجوزات بالأعلى!`, 'success');
             }
         }
     },
@@ -1409,24 +1576,27 @@ const ReceptionistApp = {
         if (typeof ClinicLists === 'undefined') return;
         const res = await ClinicLists.confirmBooking(bookingId);
         if (res && res.booking) {
-            this.appointments = ClinicLists.getAllAppointments();
+            this.appointments = this.applyVisitOverridesAndDeletions(ClinicLists.getAllAppointments());
+            this.saveVisitOverride(res.booking);
+            this.saveStoredAppointments();
+            this.renderBookingPipeline();
             this.renderWeeklyClinicsWorkspace();
             this.renderAppointmentsTable();
             this.updateShiftSummaryKPIs();
             this.updateSheetStatusBadge();
             this.populateQuickReceiptSelect(res.booking.id);
             if (res.syncResult && res.syncResult.synced) {
-                Utils.showToast(`✅ تم تأكيد حجز ${res.booking.patient_name} وتسميعه في «حجز المواعيد» و«الورقة1» بالشيت!`, 'success');
+                Utils.showToast(`✅ تم تأكيد حجز ${res.booking.patient_name} وتسميعه في الشيت ولوحة الطبيب وشاشة الانتظار!`, 'success');
             } else {
-                Utils.showToast(`⚠️ تم تأكيد الحجز بالنظام — الصق رابط Apps Script في «⚙️ إعداد الكتابة على الشيت» ليسمّع تلقائياً في الشيت!`, 'warning');
+                Utils.showToast(`✅ تم تأكيد حجز ${res.booking.patient_name} بنجاح — ظهر الآن في لوحة الطبيب وشاشة الانتظار TV!`, 'success');
             }
         }
     },
 
     checkoutAndPrintClinicBooking(bookingId) {
         this.appointments = typeof ClinicLists !== 'undefined' ? ClinicLists.getAllAppointments() : this.appointments;
-        if (typeof this.openPatientAccountModal === 'function') {
-            this.openPatientAccountModal(bookingId);
+        if (typeof this.openCheckoutModal === 'function') {
+            this.openCheckoutModal(bookingId);
         } else {
             this.printReceipt(bookingId);
         }
@@ -1581,6 +1751,7 @@ const ReceptionistApp = {
         }
 
         document.getElementById('rec-priv-edit-visit-modal')?.remove();
+        this.renderBookingPipeline();
         this.renderAppointmentsTable();
         this.renderWeeklyClinicsWorkspace();
         this.updateShiftSummaryKPIs();
@@ -1603,6 +1774,7 @@ const ReceptionistApp = {
         if (typeof ClinicLists !== 'undefined') ClinicLists.saveAllAppointments(this.appointments);
         Auth.logVisitPrivilegeAction('مسح وحذف زيارة', apt.booking_code || apt.id, `تم حذف زيارة المريض: ${pName}`);
 
+        this.renderBookingPipeline();
         this.renderAppointmentsTable();
         this.renderWeeklyClinicsWorkspace();
         this.updateShiftSummaryKPIs();

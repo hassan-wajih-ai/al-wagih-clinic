@@ -373,14 +373,27 @@ const ClinicLists = {
 
     async confirmBooking(bookingId) {
         const all = this.getAllAppointments();
-        const idx = all.findIndex(a => a.id === bookingId);
+        const idx = all.findIndex(a => String(a.id) === String(bookingId) || String(a.booking_code) === String(bookingId));
         if (idx === -1) return null;
+
+        const prof = (typeof Auth !== 'undefined' && Auth.getCurrentProfile) ? Auth.getCurrentProfile() : null;
         all[idx].status = 'confirmed';
+        all[idx].confirmed_by = prof ? (prof.full_name || prof.role_label) : 'الاستقبال';
+        all[idx].confirmed_at = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
         this.saveAllAppointments(all);
+
+        // حفظ التعديل في overrides حتى لا يتأثر بسحب شيت جوجل
+        try {
+            const ovKey = this._k('alwagih_visit_overrides_v1');
+            const ov = JSON.parse(localStorage.getItem(ovKey) || '{}') || {};
+            ov[String(all[idx].id)] = { ...all[idx] };
+            if (all[idx].booking_code) ov[String(all[idx].booking_code)] = { ...all[idx] };
+            localStorage.setItem(ovKey, JSON.stringify(ov));
+        } catch (e) {}
 
         let syncResult = { ok: false, queued: false };
         if (typeof SheetsSync !== 'undefined' && SheetsSync.canCurrentUserWrite()) {
-            // تأكيد الحجز يسمّع في صفحتي «حجز المواعيد» (مؤكد + تم الترحيل) و«الورقة1» (تأكيد الحجز)
+            // تأكيد الحجز يسمّع في صفحتي «حجز المواعيد» (مؤكد + تم الترحيل) و«تاكيد الحجز »
             syncResult = await SheetsSync.syncCaseToSheet(all[idx], 'confirm_booking');
             all[idx].sheet_synced = Boolean(syncResult && syncResult.synced);
             this.saveAllAppointments(all);

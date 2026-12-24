@@ -175,9 +175,13 @@ const CallCenterApp = {
         let list = [];
         try { list = JSON.parse(localStorage.getItem(apptKey) || '[]') || []; } catch (e) {}
         const code = 'CC-' + String(Date.now()).slice(-5);
+        const patientId = (typeof ClinicLists !== 'undefined' && ClinicLists.getOrCreatePatientId)
+            ? ClinicLists.getOrCreatePatientId(name, phone)
+            : ('PID-' + String(Date.now()).slice(-4));
         const newBooking = {
             id: 'apt_cc_' + Date.now(),
             booking_code: code,
+            patient_id: patientId,
             patient_name: name,
             patient_phone: phone,
             patient: { full_name: name, phone },
@@ -195,7 +199,9 @@ const CallCenterApp = {
             time_slot: '16:00',
             status: 'pending',
             booked_via: 'الكول سنتر',
-            cc_confirmed: 'تم الحجز هاتفياً'
+            cc_confirmed: 'تم الحجز هاتفياً',
+            from_google_sheet: false,
+            sheet_synced: false
         };
         list.unshift(newBooking);
         localStorage.setItem(apptKey, JSON.stringify(list));
@@ -335,17 +341,37 @@ const CallCenterApp = {
         }).join('');
     },
 
-    setApptConfirmState(apptId, label, newStatus) {
+    async setApptConfirmState(apptId, label, newStatus) {
         const apptKey = this._k('alwagih_appointments');
         let appts = [];
         try { appts = JSON.parse(localStorage.getItem(apptKey) || '[]') || []; } catch (e) {}
-        const target = appts.find(x => String(x.id) === String(apptId));
+        const target = appts.find(x => String(x.id) === String(apptId) || String(x.booking_code) === String(apptId));
         if (!target) return;
         target.cc_confirmed = label;
-        if (newStatus) target.status = newStatus;
+        if (newStatus) {
+            target.status = newStatus;
+            if (newStatus === 'confirmed') {
+                target.confirmed_by = this.profile?.full_name || 'الكول سنتر';
+                target.confirmed_at = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+            }
+        }
         localStorage.setItem(apptKey, JSON.stringify(appts));
+
+        // حفظ التعديل في overrides حتى لا يُمسح عند سحب الشيت في الريسبشن أو الطبيب
+        try {
+            const ovKey = this._k('alwagih_visit_overrides_v1');
+            const ov = JSON.parse(localStorage.getItem(ovKey) || '{}') || {};
+            ov[String(target.id)] = { ...target };
+            if (target.booking_code) ov[String(target.booking_code)] = { ...target };
+            localStorage.setItem(ovKey, JSON.stringify(ov));
+        } catch (e) {}
+
+        if (newStatus === 'confirmed' && typeof SheetsSync !== 'undefined' && SheetsSync.canCurrentUserWrite()) {
+            try { await SheetsSync.syncCaseToSheet(target, 'confirm_booking'); } catch (e) {}
+        }
+
         this.refreshAll();
-        Utils.showToast(`📞 تم تحديث حالة الاتصال إلى: ${label}`, 'success');
+        Utils.showToast(`📞 تم تحديث حالة الحجز إلى: ${label} (مسمّع في الريسبشن والطبيب)`, 'success');
     },
 
     addLead() {
