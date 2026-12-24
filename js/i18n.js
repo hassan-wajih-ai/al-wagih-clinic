@@ -1112,7 +1112,7 @@ const WhatsAppService = {
         const lang = I18n.currentLang;
         const patientName = details.patient_name || details.patientName || (lang === 'en' ? 'Valued Patient' : 'المريض الكريم');
         const doctorName = details.doctor_name || details.doctorName || (lang === 'en' ? 'Clinic Doctor' : 'طبيب العيادة');
-        const clinicName = details.clinic_name || details.clinicName || (lang === 'en' ? 'Physio Expert Center — Al Wagih Clinics' : 'مركز فيزيو إكسبيرت — عيادات الوجيه');
+        const clinicName = details.clinic_name || details.clinicName || (lang === 'en' ? 'Al Wagih Medical Center' : 'مجمع الوجيه الطبي التخصصي');
         const branchName = details.branch_name || details.branchName || (lang === 'en' ? 'Smouha Main Branch' : 'الفرع الرئيسي — سموحة');
         const date = details.date || new Date().toISOString().split('T')[0];
         const time = details.time_slot || details.time || '14:00';

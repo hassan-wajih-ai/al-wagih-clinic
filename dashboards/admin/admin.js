@@ -6401,11 +6401,11 @@ const ClinicAdminApp = {
             const res = await SheetsSync.syncCaseToSheet(newApt, 'upsert_booking');
             localStorage.setItem(apptKey, JSON.stringify(existing));
             if (res.localOnly) {
-                Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) في مساحة الفرع المنفصلة!`, 'success');
+                Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) في قاعدة البيانات بنجاح!`, 'success');
             } else if (res.synced) {
-                Utils.showToast(`✅ تم تسجيل الحالة (${newApt.booking_code}) وتسميعها مباشرة في شيت جوجل!`, 'success');
+                Utils.showToast(`✅ تم تسجيل الحالة (${newApt.booking_code}) ومزامنتها سحابياً بنجاح!`, 'success');
             } else {
-                Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) وجاهزة للمزامنة مع شيت جوجل`, 'success');
+                Utils.showToast(`✅ تم حفظ الحالة (${newApt.booking_code}) بنجاح`, 'success');
             }
         }
 
@@ -6440,7 +6440,8 @@ const ClinicAdminApp = {
     async loadLiveGoogleSheetPanel(showToast = false) {
         if (typeof SheetsSync === 'undefined') return;
         const statusEl = document.getElementById('adm-gs-sync-status');
-        if (statusEl) statusEl.textContent = '🔄 جاري القراءة الشاملة من شيت جوجل...';
+        const sheetsActive = typeof SheetsSync.isIntegrationEnabled === 'function' && SheetsSync.isIntegrationEnabled();
+        if (statusEl) statusEl.textContent = sheetsActive ? '🔄 جاري تحديث البيانات ومزامنة Google Sheets...' : '🔄 جاري تحميل بيانات العيادة الحية...';
 
         try {
             const bundle = await SheetsSync.fetchAllClinicData();
@@ -6464,7 +6465,8 @@ const ClinicAdminApp = {
                     const raw = localStorage.getItem(apptKey);
                     if (raw) local = JSON.parse(raw);
                 } catch (e) {}
-                const localUnsynced = local.filter(a => !a.from_google_sheet && !a.sheet_synced && !String(a.id).startsWith('10'));
+                const sheetIds = new Set((bundle.cases || []).flatMap(c => [String(c.id || ''), String(c.booking_code || '')]).filter(Boolean));
+                const localUnsynced = local.filter(a => !a.from_google_sheet && !sheetIds.has(String(a.id || '')) && !sheetIds.has(String(a.booking_code || '')));
                 const rawMerged = bundle.isolatedLocalBranch ? (bundle.cases || []) : [...localUnsynced, ...bundle.cases];
                 const delKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_deleted_visits_v1') : 'alwagih_deleted_visits_v1';
                 const ovKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_visit_overrides_v1') : 'alwagih_visit_overrides_v1';
@@ -6480,8 +6482,8 @@ const ClinicAdminApp = {
 
                 if (statusEl) {
                     statusEl.textContent = bundle.isolatedLocalBranch
-                        ? `🏢 فرع مستقل معزول 100% (${bundle.branchName}) — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم`
-                        : `✅ متصل حي — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم`;
+                        ? `✅ قاعدة البيانات المستقلة نشطة (${bundle.branchName}) — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم`
+                        : `✅ متصل حي (Cloud + Sheets) — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم`;
                 }
 
                 this.renderAdminSheetCasesTable();
@@ -6491,14 +6493,14 @@ const ClinicAdminApp = {
 
                 if (showToast && typeof Utils !== 'undefined') {
                     Utils.showToast(bundle.isolatedLocalBranch
-                        ? `✅ تم تحديث بيانات الفرع المنفصل (${bundle.branchName}): ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف`
-                        : `✅ تم تحديث ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف والإيرادات اليومية مباشرة من شيت جوجل!`, 'success');
+                        ? `✅ تم تحديث بيانات العيادة (${bundle.branchName}): ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف`
+                        : `✅ تم تحديث ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف والإيرادات اليومية بنجاح!`, 'success');
                 }
             } else {
-                if (statusEl) statusEl.textContent = '⚠️ تعذر القراءة حالياً — جرب التحديث';
+                if (statusEl) statusEl.textContent = '⚠️ تعذر تحديث البيانات حالياً — جرب مرة أخرى';
             }
         } catch (err) {
-            if (statusEl) statusEl.textContent = '⚠️ خطأ في الاتصال بالشيت';
+            if (statusEl) statusEl.textContent = '⚠️ تعذر تحديث البيانات حالياً';
         }
     },
 
@@ -6552,7 +6554,7 @@ const ClinicAdminApp = {
                 <td class="py-2.5 px-4 font-mono text-[11px] text-slate-500">${e.date || '—'}</td>
                 <td class="py-2.5 px-4 font-bold text-slate-900 dark:text-white">${e.description}</td>
                 <td class="py-2.5 px-4 font-mono font-black text-rose-600 dark:text-rose-400">${Number(e.amount || 0).toLocaleString()} ج.م</td>
-                <td class="py-2.5 px-4 text-[11px] text-slate-500">${e.notes || (e.from_google_sheet ? 'من شيت جوجل ✓' : 'جديد محلي')}</td>
+                <td class="py-2.5 px-4 text-[11px] text-slate-500">${e.notes || (e.from_google_sheet ? 'مزامنة خارجية ✓' : 'معتمد بالنظام ✓')}</td>
             </tr>
         `).join('');
     },
@@ -6568,7 +6570,7 @@ const ClinicAdminApp = {
                 <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
                     <div>
                         <strong class="text-slate-900 dark:text-white">${p.label}</strong>
-                        ${p.fromSheet ? '<span class="mr-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold">من الشيت</span>' : '<span class="mr-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[9px] font-bold">إجراء تخصصي</span>'}
+                        ${p.fromSheet ? '<span class="mr-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold">معتمد</span>' : '<span class="mr-1 px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[9px] font-bold">إجراء تخصصي</span>'}
                         <div class="text-[10px] text-slate-500">عدد الحالات: <strong>${p.count || 0}</strong> • الإجمالي: <strong>${(p.totalRevenue || 0).toLocaleString()} ج.م</strong></div>
                     </div>
                     <span class="font-mono font-black text-indigo-700 dark:text-indigo-300">${p.defaultPrice} ج.م</span>
@@ -6615,8 +6617,9 @@ const ClinicAdminApp = {
 
         if (typeof SheetsSync !== 'undefined') {
             const res = await SheetsSync.syncExpenseToSheet({ date, description: desc, amount, notes });
-            if (res.synced) Utils.showToast(`✅ تم تسجيل المصروف (${desc} — ${amount} ج.م) وتسميعه مباشرة في شيت جوجل!`, 'success');
-            else Utils.showToast(`✅ تم حفظ المصروف (${desc} — ${amount} ج.م) وإضافته لطابور مزامنة الشيت`, 'success');
+            if (res.localOnly) Utils.showToast(`✅ تم تسجيل المصروف (${desc} — ${amount} ج.م) في السجل المالي بنجاح!`, 'success');
+            else if (res.synced) Utils.showToast(`✅ تم تسجيل المصروف (${desc} — ${amount} ج.م) ومزامنته سحابياً بنجاح!`, 'success');
+            else Utils.showToast(`✅ تم حفظ المصروف (${desc} — ${amount} ج.م) في السجل المالي`, 'success');
         }
 
         document.getElementById('admin-add-expense-form')?.reset();
@@ -6626,7 +6629,7 @@ const ClinicAdminApp = {
 
     printDailyFinancialReport() {
         const rows = (this.adminSheetBundle && this.adminSheetBundle.dailyBreakdown) || [];
-        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مركز فيزيو إكسبيرت' };
+        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مجمع الوجيه الطبي التخصصي' };
         const totRev = rows.reduce((s, r) => s + r.revenue, 0);
         const totExp = rows.reduce((s, r) => s + r.expenses, 0);
         const win = window.open('', '_blank');
@@ -6690,7 +6693,7 @@ const ClinicAdminApp = {
         const moreRow = showing.length < filtered.length
             ? `<tr><td colspan="10" class="py-2.5 text-center bg-slate-50 dark:bg-slate-950">
                 <button type="button" onclick="ClinicAdminApp.adminSheetLimit = 0; ClinicAdminApp.renderAdminSheetCasesTable();" class="btn-press px-4 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
-                    📋 عرض جميع الحالات (${filtered.length} حالة من الشيت)
+                    📋 عرض جميع الحالات (${filtered.length} حالة)
                 </button>
               </td></tr>`
             : '';
@@ -6822,7 +6825,7 @@ const ClinicAdminApp = {
                         <img src="../../assets/logo-mark.svg" style="width:52px;height:52px;border-radius:12px;">
                         <div>
                             <h2 style="margin:0;color:#0369a1;">السجل التنفيذي الشامل للحجوزات والإجراءات والأسعار</h2>
-                            <div style="font-size:11px;color:#64748b;">مركز الوجيه / فيزيو إكسبيرت الطبي • مربوط بشيت جوجل (phyiso vist)</div>
+                            <div style="font-size:11px;color:#64748b;">${(typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) ? CenterBranding.getIdentity().centerFullName : 'مجمع الوجيه الطبي التخصصي'} • Al Wagih Medical Cloud ERP</div>
                         </div>
                     </div>
                     <div style="text-align:left;font-size:11px;">التاريخ: ${new Date().toLocaleDateString('ar-EG')}</div>
@@ -7002,12 +7005,12 @@ const ClinicAdminApp = {
     },
 
     openExecutiveOnePagerModal() {
-        const clinic = (typeof SheetsSync !== 'undefined') ? SheetsSync.getCachedClinicInfo() : { name: 'مركز فيزيو إكسبيرت' };
+        const clinic = (typeof SheetsSync !== 'undefined') ? SheetsSync.getCachedClinicInfo() : { name: 'مجمع الوجيه الطبي التخصصي' };
         const body = `
             <div class="p-4 rounded-2xl bg-gradient-to-l from-indigo-900 to-slate-900 text-white space-y-1">
                 <div class="text-xs font-black text-sky-300">خطة العمل الربع سنوية (90-Day Executive One-Pager)</div>
                 <div class="text-sm font-black">${clinic.name}</div>
-                <div class="text-[11px] text-slate-300">ربط الاستقبال، التشغيل، المالية، وشيت جوجل في منظومة 360° موحدة</div>
+                <div class="text-[11px] text-slate-300">ربط الاستقبال، التشغيل، العيادات، والمالية في منظومة سحابية 360° موحدة</div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-1">

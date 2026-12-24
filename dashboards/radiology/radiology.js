@@ -46,7 +46,7 @@ const RadiologyApp = {
     _center() {
         return (typeof CenterBranding !== 'undefined')
             ? CenterBranding.getIdentity()
-            : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+            : { centerName: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
     },
 
     _getCatalog() {

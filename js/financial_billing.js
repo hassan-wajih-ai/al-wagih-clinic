@@ -139,7 +139,7 @@ const FinancialBilling = {
         if (typeof CenterBranding !== 'undefined' && typeof CenterBranding.getIdentity === 'function') {
             const cb = CenterBranding.getIdentity();
             return {
-                name: cb.centerName || 'مركز فيزيو إكسبيرت',
+                name: cb.centerName || 'مجمع الوجيه الطبي التخصصي',
                 address: cb.address || 'الإسكندرية، سموحة',
                 phone: cb.phone || '01000402463 - 034299727',
                 branchName: cb.branchName || ''
@@ -148,7 +148,7 @@ const FinancialBilling = {
         const branch = (typeof BranchManager !== 'undefined' && BranchManager.getActiveBranch) ? BranchManager.getActiveBranch() : null;
         if (branch && !branch.isMain) {
             return {
-                name: branch.clinicName || `مركز فيزيو إكسبيرت — ${branch.name}`,
+                name: branch.clinicName || `مجمع الوجيه الطبي — ${branch.name}`,
                 address: branch.address || 'الإسكندرية',
                 phone: branch.phone || '01000402463',
                 branchName: branch.name
@@ -156,7 +156,7 @@ const FinancialBilling = {
         }
         return (typeof SheetsSync !== 'undefined' && SheetsSync.getCachedClinicInfo)
             ? SheetsSync.getCachedClinicInfo()
-            : { name: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+            : { name: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
     },
 
     _getActorName() {
@@ -587,7 +587,7 @@ const FinancialBilling = {
                 </div>
                 <div class="stamp">
                     <span>خاتم الحسابات</span>
-                    <span>PHYSIO EXPERT</span>
+                    <span>CERTIFIED ERP</span>
                     <span>AL WAGIH ERP</span>
                 </div>
             </div>

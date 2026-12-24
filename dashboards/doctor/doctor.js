@@ -1607,8 +1607,8 @@ const DoctorApp = {
 
         const items = this.currentPrescriptionItems || [];
 
-        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', centerNameEn: 'Physio Expert Center', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
-        const centerPrintName = centerInfo.centerName || 'مركز فيزيو إكسبيرت';
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مجمع الوجيه الطبي التخصصي', centerNameEn: 'Al Wagih Medical Center', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+        const centerPrintName = centerInfo.centerName || 'مجمع الوجيه الطبي التخصصي';
 
         if (format === 'thermal') {
             // نمط إيصال حراري فوري 80mm
@@ -1668,7 +1668,7 @@ const DoctorApp = {
                 </div>
                 <div class="text-center">
                     <img src="../../assets/logo-mark.svg" alt="شعار المركز" class="w-14 h-14 rounded-2xl object-contain mx-auto shadow-sm">
-                    <span class="text-[9px] text-purple-700 font-black block mt-1">${centerInfo.centerNameEn || 'PHYSIO EXPERT'}</span>
+                    <span class="text-[9px] text-purple-700 font-black block mt-1">${centerInfo.centerNameEn || 'AL WAGIH MEDICAL'}</span>
                 </div>
                 <div class="text-left space-y-1 font-mono text-xs">
                     <div class="font-bold text-slate-800">التاريخ: ${dateStr}</div>
@@ -1731,7 +1731,7 @@ const DoctorApp = {
             <!-- تذييل الروشتة والتوقيع وخاتم العيادة -->
             <div class="pt-6 border-t border-slate-200 flex items-end justify-between text-xs">
                 <div class="space-y-1 text-[10px] text-slate-500 font-mono">
-                    <div>${(typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) ? CenterBranding.getIdentity().centerFullName : 'مركز فيزيو إكسبيرت — نظام الوجيه الطبي'}</div>
+                    <div>${(typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) ? CenterBranding.getIdentity().centerFullName : 'مجمع الوجيه الطبي التخصصي — نظام الوجيه الطبي'}</div>
                     <div>العنوان: ${(typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) ? CenterBranding.getIdentity().address : 'الإسكندرية، سموحة'} • هاتف: ${(typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) ? CenterBranding.getIdentity().phone : '01000402463 - 034299727'}</div>
                     <div class="text-[9px] text-slate-400">رمز التحقق الإلكتروني: ${rxNumber} — صالحة لمدة 7 أيام</div>
                 </div>
@@ -2010,7 +2010,7 @@ const DoctorApp = {
     printLabRequisitionSlip() {
         const stored = localStorage.getItem(this._k('alwagih_lab_orders'));
         const list = stored ? JSON.parse(stored) : [];
-        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const patientName = this.activeAppointment ? (this.activeAppointment.patient ? this.activeAppointment.patient.full_name : this.activeAppointment.patient_name) : 'المريض';
         const patientOrders = list.filter(o => !patientName || o.patient_name === patientName || o.patient_name.includes(patientName.split(' ')[0]));
         const ordersToPrint = patientOrders.length > 0 ? patientOrders : list.slice(0, 5);
@@ -2133,7 +2133,7 @@ const DoctorApp = {
      */
     printLabOrderDirect(order) {
         if (!order) return;
-        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
         const html = `
         <div dir="rtl" style="max-width: 720px; margin: 0 auto; padding: 24px; background: white; color: #0f172a; border: 2px solid #0891b2; border-radius: 16px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif;">
@@ -2194,7 +2194,7 @@ const DoctorApp = {
      */
     printRadOrderDirect(order) {
         if (!order) return;
-        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
         const html = `
         <div dir="rtl" style="max-width: 720px; margin: 0 auto; padding: 24px; background: white; color: #0f172a; border: 2px solid #4f46e5; border-radius: 16px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif;">
@@ -2345,7 +2345,7 @@ const DoctorApp = {
             diagnosis: (document.getElementById('med-report-diagnosis')?.value || '').trim() || (document.getElementById('diagnosis-input')?.value || '').trim(),
             recommendations: (document.getElementById('med-report-recommendations')?.value || '').trim(),
             doctor_name: this.currentDoctor ? (this.currentDoctor.full_name || 'د. طبيب العيادة المعالج') : 'د. طبيب العيادة المعالج',
-            clinic_name: (typeof CenterBranding !== 'undefined') ? CenterBranding.getPrintCenterName() : 'مركز فيزيو إكسبيرت'
+            clinic_name: (typeof CenterBranding !== 'undefined') ? CenterBranding.getPrintCenterName() : 'مجمع الوجيه الطبي التخصصي'
         };
 
         const list = this.getSavedMedicalReports();
@@ -2367,7 +2367,7 @@ const DoctorApp = {
 
     printMedicalReport(report) {
         if (!report) return;
-        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+        const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const html = `
         <div dir="rtl" style="max-width: 750px; margin: 0 auto; padding: 30px; background: white; color: #0f172a; border: 2px solid #0369a1; border-radius: 18px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; line-height: 1.8;">
             <!-- Header -->

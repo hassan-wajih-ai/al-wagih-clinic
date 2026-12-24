@@ -49,7 +49,7 @@ const Auth = {
                 'اعتماد ومنح صلاحيات المستخدمين الجدد المنشأين من مديري الأقسام',
                 'اعتماد التعاقدات الجديدة وتحديث قوائم أسعار الكشوفات والفحوصات',
                 'مراجعة نسب إشغال العيادات وتقارير الكول سنتر ومعدلات الحضور',
-                'التحقق من النسخ الاحتياطي المشفّر وسلامة مزامنة شيت جوجل'
+                'التحقق من النسخ الاحتياطي المشفّر وسلامة قاعدة البيانات السحابية'
             ]
         },
         reception_manager: {
@@ -68,7 +68,7 @@ const Auth = {
                 'استقبال المرضى وتسجيل الحجوزات في قوائم الكشف والمتابعة والجلسات برقم ID المريض',
                 'تأكيد حضور المرضى وتفعيل شاشة صالة الانتظار والنداء الصوتي',
                 'تحصيل قيمة الكشف أو حصة التعاقد وطباعة الإيصال الرسمي للمريض',
-                'إرسال تأكيد الحجز عبر واتساب وتسميع الحالات في شيت جوجل',
+                'إرسال تأكيد الحجز عبر واتساب وتحديث سجل العيادة اللحظي',
                 'تسليم تقرير تقفيل الوردية اليومي لمدير الريسبشن والمحاسب'
             ]
         },
@@ -279,7 +279,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت' },
+            clinics: { name: 'مجمع الوجيه الطبي التخصصي' },
             branches: { name: 'الإدارة العليا' },
             permissions: {
                 fullAccess: true,
@@ -317,7 +317,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت' },
+            clinics: { name: 'مجمع الوجيه الطبي التخصصي' },
             branches: { name: 'إدارة الاستقبال والحجوزات' },
             permissions: {
                 fullAccess: false,
@@ -355,7 +355,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت' },
+            clinics: { name: 'مجمع الوجيه الطبي التخصصي' },
             branches: { name: 'مكتب الاستقبال والحجوزات' },
             permissions: {
                 fullAccess: false,
@@ -392,7 +392,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت' },
+            clinics: { name: 'مجمع الوجيه الطبي التخصصي' },
             branches: { name: 'الإدارة المالية والتعاقدات' },
             permissions: {
                 fullAccess: false,
@@ -425,7 +425,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت' },
+            clinics: { name: 'مجمع الوجيه الطبي التخصصي' },
             branches: { name: 'عيادة الكشف الطبي' },
             permissions: {
                 fullAccess: false,
@@ -454,7 +454,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — الأسنان' },
+            clinics: { name: 'مجمع الوجيه الطبي — الأسنان' },
             branches: { name: 'بوابة طب الأسنان' },
             permissions: {
                 fullAccess: false,
@@ -481,7 +481,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — المعمل' },
+            clinics: { name: 'مجمع الوجيه الطبي — المعمل' },
             branches: { name: 'بوابة المعمل LIS Pro' },
             permissions: {
                 fullAccess: false,
@@ -505,7 +505,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — الأشعة' },
+            clinics: { name: 'مجمع الوجيه الطبي — الأشعة' },
             branches: { name: 'بوابة الأشعة RIS' },
             permissions: {
                 fullAccess: false,
@@ -529,7 +529,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — الصيدلية' },
+            clinics: { name: 'مجمع الوجيه الطبي — الصيدلية' },
             branches: { name: 'الصيدلية الداخلية POS' },
             permissions: {
                 fullAccess: false,
@@ -553,7 +553,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — الكول سنتر' },
+            clinics: { name: 'مجمع الوجيه الطبي — الكول سنتر' },
             branches: { name: 'إدارة الكول سنتر وCRM' },
             permissions: {
                 fullAccess: false,
@@ -581,7 +581,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — الكول سنتر' },
+            clinics: { name: 'مجمع الوجيه الطبي — الكول سنتر' },
             branches: { name: 'وحدة الاتصال والحجز الهاتفي' },
             permissions: {
                 fullAccess: false,
@@ -608,7 +608,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — الموارد البشرية' },
+            clinics: { name: 'مجمع الوجيه الطبي — الموارد البشرية' },
             branches: { name: 'إدارة الموارد البشرية والرواتب' },
             permissions: {
                 fullAccess: false,
@@ -631,7 +631,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — المشتريات' },
+            clinics: { name: 'مجمع الوجيه الطبي — المشتريات' },
             branches: { name: 'إدارة المشتريات والموردين' },
             permissions: {
                 fullAccess: false,
@@ -655,7 +655,7 @@ const Auth = {
             active: true,
             permissionsGranted: true,
             isSystemCore: true,
-            clinics: { name: 'مركز فيزيو إكسبيرت — المخازن' },
+            clinics: { name: 'مجمع الوجيه الطبي — المخازن' },
             branches: { name: 'إدارة المخازن الفرعية الأربعة' },
             permissions: {
                 fullAccess: false,

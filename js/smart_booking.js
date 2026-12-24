@@ -192,7 +192,7 @@ const SmartBooking = {
         const phone = String(apt.patient_phone || '').replace(/[^\d]/g, '');
         if (phone.length < 10) return '';
         const intl = phone.startsWith('0') ? '2' + phone : phone;
-        const center = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مركز فيزيو إكسبيرت', address: 'الإسكندرية، سموحة' };
+        const center = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة' };
         const leadText = timing === '2h' ? 'تذكير عاجل قبل موعدكم بساعتين ⏰' : 'تذكير ودي بموعدكم القادم (قبل 48 ساعة) 📅';
         const msg = `مرحباً أ/ ${apt.patient_name}\n${leadText}\n🏥 ${center.centerName}\n📅 التاريخ: ${apt.date} — الساعة: ${apt.time_slot || '12:00'}\n🩺 الطبيب: ${apt.exam_doctor || apt.doctor_name || ''}\n📍 العنوان: ${center.address}\nنرجو تأكيد الحضور بالرد بـ (تأكيد). نتمنى لكم دوام الصحة!`;
         return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`;

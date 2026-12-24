@@ -61,6 +61,7 @@ const RoleCommandMenu = {
         const trialRuns = (typeof Auth !== 'undefined' && Auth.getTrialState) ? Auth.getTrialState().allowedRuns : 0;
         const fMode = (typeof Auth !== 'undefined' && Auth.getFacilityMode) ? Auth.getFacilityMode() : { key: 'poly', icon: '🏥', shortLabel: 'المجمع الشامل', specialistRoles: ['doctor', 'dentist', 'lab', 'radiology', 'pharmacist'] };
 
+        const sheetsOn = (typeof SheetsSync !== 'undefined' && SheetsSync.isIntegrationEnabled) ? SheetsSync.isIntegrationEnabled() : false;
         const sections = [];
 
         // =====================================================================
@@ -69,17 +70,17 @@ const RoleCommandMenu = {
         if (page === 'admin' || role === 'admin' || role === 'superadmin' || (isTrial && page === 'admin')) {
             if (page === 'admin') {
                 sections.push({
-                    title: '⚡ العمليات اليومية والحجوزات والشيت',
+                    title: '⚡ العمليات اليومية والحجوزات والتشغيل',
                     color: 'teal',
                     items: [
-                        { icon: '➕', label: 'حجز حالة / إجراء للشيت', desc: 'تسجيل حالة جديدة وتسميعها في شيت جوجل', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.openAdminSheetBookingModal() },
-                        { icon: '💸', label: 'تسجيل مصروف يومي', desc: 'إضافة مصروف مباشر في سجل المصروفات R:U', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.openAddExpenseModal() },
+                        { icon: '➕', label: 'حجز حالة / إجراء جديد', desc: 'تسجيل حالة جديدة في سجل العيادة المباشر', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.openAdminSheetBookingModal() },
+                        { icon: '💸', label: 'تسجيل مصروف يومي', desc: 'إضافة مصروف مباشر في سجل المصروفات التشغيلية', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.openAddExpenseModal() },
                         { icon: '🧑‍⚕️', label: 'إدارة المرضى 360° والباقات', desc: 'السجل الموحد والباقات والأرشيف', action: () => typeof PatientEMR360 !== 'undefined' && PatientEMR360.openModal() },
-                        { icon: '📅', label: 'الغرف والباقات المتكررة', desc: 'توزيع الـ 18 غرفة وقوائم الانتظار', action: () => typeof SmartBooking !== 'undefined' && SmartBooking.openBookingStudioModal('rooms') },
-                        { icon: '📊', label: 'ربط ومزامنة شيت جوجل', desc: 'إعداد وتحديث المزامنة الحية مع phyiso vist', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openSyncModal() },
-                        { icon: '🔄', label: 'تحديث البيانات من الشيت', desc: 'سحب أحدث الحالات والإيرادات والمصروفات', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.loadLiveGoogleSheetPanel(true) },
+                        { icon: '📅', label: 'الغرف والباقات المتكررة', desc: 'توزيع الغرف وقوائم الانتظار والباقات', action: () => typeof SmartBooking !== 'undefined' && SmartBooking.openBookingStudioModal('rooms') },
+                        { icon: '🔄', label: 'تحديث البيانات الحية', desc: 'تحديث كافة الإيرادات والحالات والمصروفات', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.loadLiveGoogleSheetPanel(true) },
                         { icon: '📅', label: 'الإيراد والمصروف يومياً', desc: 'عرض تفصيل الإيرادات والمصروفات اليومية', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchSheetSubTab('daily'); document.getElementById('admin-live-gsheet-panel')?.scrollIntoView({ behavior: 'smooth' }); } } },
-                        { icon: '🩺', label: 'الأطباء والإجراءات من الشيت', desc: 'إحصائيات الجلسات حسب الطبيب والإجراء', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchSheetSubTab('doctors_procs'); document.getElementById('admin-live-gsheet-panel')?.scrollIntoView({ behavior: 'smooth' }); } } }
+                        { icon: '🩺', label: 'إحصائيات الأطباء والإجراءات', desc: 'توزيع الجلسات والكشوفات حسب الطبيب والإجراء', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchSheetSubTab('doctors_procs'); document.getElementById('admin-live-gsheet-panel')?.scrollIntoView({ behavior: 'smooth' }); } } },
+                        { icon: '🔌', label: 'تكامل Google Sheets (اختياري)', desc: 'إضافة اختيارية للربط الخارجي مع شيت جوجل عند الطلب', badge: sheetsOn ? 'مفعّل ✓' : 'اختياري', badgeColor: sheetsOn ? 'emerald' : 'amber', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openSyncModal() }
                     ]
                 });
 
@@ -136,7 +137,7 @@ const RoleCommandMenu = {
                 items: [
                     { icon: '🧾', label: 'فاتورة تحصيل (مريض / كاش)', desc: 'إصدار وطباعة فاتورة تحصيل رسمية A4', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCollectionInvoiceModal({ mode: 'cash_patient' }) },
                     { icon: '🏢', label: 'مطالبة وفاتورة شركات', desc: 'تجميع مطالبات شركات التأمين والنقابات', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCollectionInvoiceModal({ mode: 'corporate_claim' }) },
-                    { icon: '💸', label: 'تسجيل مصروف يومي', desc: 'قيد مصروف جديد وتسميعه بشيت جوجل', action: () => typeof AccountantApp !== 'undefined' && AccountantApp.openAddExpenseModal() },
+                    { icon: '💸', label: 'تسجيل مصروف يومي', desc: 'قيد مصروف تشغيلي جديد في الدفتر المالي', action: () => typeof AccountantApp !== 'undefined' && AccountantApp.openAddExpenseModal() },
                     { icon: '📊', label: 'تقرير يومي / شهري مخصص', desc: 'اختيار الفترة والبنود وطباعة التقرير', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openCustomReportModal('monthly') },
                     { icon: '📅', label: 'تفصيل أشهر السنة (12 شهر)', desc: 'مقارنة الإيراد والمصروف وصافي الربح شهرياً', action: () => typeof FinancialBilling !== 'undefined' && FinancialBilling.openAnnualMonthsBreakdownModal() },
                     { icon: '🖨️', label: 'طباعة التقرير المالي الكامل', desc: 'تقرير مالي شامل معتمد للطباعة', action: () => typeof AccountantApp !== 'undefined' && AccountantApp.printFullFinancialReport() },
@@ -155,8 +156,8 @@ const RoleCommandMenu = {
                     { icon: '📦', label: 'المخازن والمشتريات', desc: 'مراجعة أرصدة وتكاليف المخازن الأربعة', action: () => typeof WarehouseEngine !== 'undefined' && WarehouseEngine.openWarehouseModal('stock') },
                     { icon: '🏢', label: 'إدارة الفروع المعزولة', desc: 'إضافة وتفعيل الفروع وحساباتها المستقلة', action: () => typeof BranchManager !== 'undefined' && BranchManager.openBranchesModal() },
                     { icon: '📋', label: 'شاشة الزيارات (تعديل/مسح/فتح)', desc: 'صلاحية مراجعة وتعديل وفتح الزيارات المغلقة', action: () => this._go('dashboards/receptionist/index.html') },
-                    { icon: '🔄', label: 'تحديث البيانات من الشيت', desc: 'سحب أحدث أرقام الشيت فوراً', action: () => typeof AccountantApp !== 'undefined' && AccountantApp.loadFinancialData(true) },
-                    { icon: '📊', label: 'إعداد ومزامنة شيت جوجل', desc: 'التحكم في رابط الربط والمزامنة', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openSyncModal() },
+                    { icon: '🔄', label: 'تحديث البيانات المالية', desc: 'تحديث أرصدة الخزنة والدفتر والمصروفات', action: () => typeof AccountantApp !== 'undefined' && AccountantApp.loadFinancialData(true) },
+                    { icon: '🔌', label: 'تكامل Google Sheets (اختياري)', desc: 'تفعيل أو إيقاف المزامنة الخارجية الاختيارية', badge: sheetsOn ? 'مفعّل ✓' : 'اختياري', badgeColor: sheetsOn ? 'emerald' : 'amber', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openSyncModal() },
                     { icon: '🔐', label: 'نسخ احتياطي آمن (AES-256)', desc: 'حفظ واستعادة نسخة مشفّرة مجانية', action: () => typeof LocalBackup !== 'undefined' && LocalBackup.openBackupVaultModal() }
                 ]
             });
@@ -171,7 +172,7 @@ const RoleCommandMenu = {
                 color: 'teal',
                 items: [
                     { icon: '✅', label: 'مركز تأكيد الحجوزات (5 مراحل)', desc: 'تأكيد الحجوزات المعلّقة وإدخال المرضى للطبيب', action: () => document.getElementById('rec-booking-pipeline-section')?.scrollIntoView({ behavior: 'smooth' }) },
-                    { icon: '➕', label: 'حجز حالة وإجراء جديد', desc: 'تسجيل مريض جديد أو حجز وتسميعه بالشيت', action: () => document.getElementById('btn-open-booking-modal')?.click() },
+                    { icon: '➕', label: 'حجز حالة وإجراء جديد', desc: 'تسجيل مريض جديد وتأكيد الحجز في النظام', action: () => document.getElementById('btn-open-booking-modal')?.click() },
                     { icon: '🗓️', label: 'قوائم العيادات (سبت - خميس)', desc: 'الانتقال المباشر لقوائم الكشف والجلسات', action: () => typeof ReceptionistApp !== 'undefined' && ReceptionistApp.scrollToWeeklyClinics() },
                     { icon: '🧑‍⚕️', label: 'ملفات المرضى 360° والباقات', desc: 'فتح الأرشيف الطبي الموحد وباقات الجلسات', action: () => typeof PatientEMR360 !== 'undefined' && PatientEMR360.openModal() },
                     { icon: '📅', label: 'الغرف والباقات المتكررة والانتظار', desc: 'تسكين الغرف الـ 18 وحجز باقات الجلسات', action: () => typeof SmartBooking !== 'undefined' && SmartBooking.openBookingStudioModal('rooms') },
@@ -181,15 +182,14 @@ const RoleCommandMenu = {
             });
 
             sections.push({
-                title: '🧾 الإيصالات والوردية وشيت جوجل',
+                title: '🧾 الإيصالات والوردية والتكاملات',
                 color: 'emerald',
                 items: [
                     { icon: '🧾', label: 'طباعة إيصال فوري بعد المحاسبة', desc: 'الانتقال لمحطة الإيصالات الحرارية وA4', action: () => typeof ReceptionistApp !== 'undefined' && ReceptionistApp.scrollToReceiptBox() },
                     { icon: '🖨️', label: 'طباعة كشف حجوزات اليوم', desc: 'نسخة رسمية لجدول الحالات اليومي', action: () => typeof ReceptionistApp !== 'undefined' && ReceptionistApp.printDailySchedule() },
                     { icon: '📗', label: 'تقفيل الوردية والخزينة', desc: 'حصر التحصيل النقدي والتعاقدات لنهاية الشيفت', action: () => typeof ReceptionistApp !== 'undefined' && ReceptionistApp.openShiftCloseoutModal() },
-                    { icon: '🔄', label: 'سحب وتحديث الحالات من الشيت', desc: 'قراءة أحدث الحالات من phyiso vist', action: () => typeof ReceptionistApp !== 'undefined' && ReceptionistApp.pullFromGoogleSheet() },
-                    { icon: '⚙️', label: 'مزامنة وإعداد الكتابة على الشيت', desc: 'ربط التطبيق للكتابة المباشرة', action: () => typeof ReceptionistApp !== 'undefined' && ReceptionistApp.openGoogleSheetSettings() },
-                    { icon: '🔗', label: 'فتح شيت جوجل مباشرة ↗', desc: 'فتح ملف الحجوزات في تبويب جديد', action: () => window.open((typeof SheetsSync !== 'undefined' && SheetsSync.getActiveSpreadsheetUrl && SheetsSync.getActiveSpreadsheetUrl()) || 'https://docs.google.com/spreadsheets/d/1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0/edit?usp=sharing', '_blank') }
+                    { icon: '🔄', label: 'تحديث قائمة الحالات', desc: 'إعادة قراءة أحدث الحجوزات والتعديلات', action: () => typeof ReceptionistApp !== 'undefined' && ReceptionistApp.pullFromGoogleSheet() },
+                    { icon: '🔌', label: 'تكامل Google Sheets (اختياري)', desc: 'إضافة اختيارية للربط مع شيت جوجل عند الطلب', badge: sheetsOn ? 'مفعّل ✓' : 'اختياري', badgeColor: sheetsOn ? 'emerald' : 'amber', action: () => typeof ReceptionistApp !== 'undefined' && ReceptionistApp.openGoogleSheetSettings() }
                 ]
             });
         }

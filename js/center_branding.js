@@ -11,9 +11,9 @@ const CenterBranding = {
     SYSTEM_NAME_EN: 'Al Wagih Medical System',
 
     DEFAULT_IDENTITY: {
-        centerName: 'مركز فيزيو إكسبيرت',
-        centerFullName: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي',
-        centerNameEn: 'Physio Expert Center',
+        centerName: 'مجمع الوجيه الطبي التخصصي',
+        centerFullName: 'مجمع الوجيه الطبي التخصصي — عيادات ومعمل وأشعة وأسنان وصيدلية',
+        centerNameEn: 'Al Wagih Medical Center',
         address: 'الإسكندرية، سموحة',
         phone: '01000402463 - 034299727',
         subtitle: 'العيادات التخصصية • العلاج الطبيعي والتأهيل • الأسنان • المعمل والأشعة'
@@ -94,8 +94,8 @@ const CenterBranding = {
         });
 
         // 2. اسم المركز القابل للتعديل (الافتراضي: مركز فيزيو إكسبيرت)
-        const displayCenter = isEn ? (data.centerNameEn || 'Physio Expert Center') : data.centerName;
-        const displayFull = isEn ? (data.centerNameEn || 'Physio Expert Center') : (data.centerFullName || data.centerName);
+        const displayCenter = isEn ? (data.centerNameEn || 'Al Wagih Medical Center') : data.centerName;
+        const displayFull = isEn ? (data.centerNameEn || 'Al Wagih Medical Center') : (data.centerFullName || data.centerName);
 
         document.querySelectorAll('.live-center-name').forEach(el => {
             el.textContent = displayCenter;
@@ -204,7 +204,7 @@ const CenterBranding = {
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-                        <button type="button" onclick="CenterBranding._resetDefault()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-[11px]">↺ استعادة (مركز فيزيو إكسبيرت)</button>
+                        <button type="button" onclick="CenterBranding._resetDefault()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-[11px]">↺ استعادة الاسم الافتراضي</button>
                         <div class="flex items-center gap-2">
                             <button type="button" onclick="document.getElementById('cb-center-settings-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold">إلغاء</button>
                             <button type="submit" class="btn-press px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-md">💾 حفظ وتعميم الاسم</button>
@@ -236,7 +236,7 @@ const CenterBranding = {
         this.saveIdentity({ ...this.DEFAULT_IDENTITY });
         this.openCenterSettingsModal();
         if (typeof Utils !== 'undefined') {
-            Utils.showToast('↺ تمت استعادة الاسم الافتراضي: مركز فيزيو إكسبيرت', 'info');
+            Utils.showToast(`↺ تمت استعادة الاسم الافتراضي: ${this.DEFAULT_IDENTITY.centerName}`, 'info');
         }
     },
 

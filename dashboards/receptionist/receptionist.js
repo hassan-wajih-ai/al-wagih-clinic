@@ -52,15 +52,21 @@ const ReceptionistApp = {
 
     updateSheetStatusBadge() {
         const badge = document.getElementById('rec-sheet-status-badge');
-        if (!badge || typeof SheetsSync === 'undefined') return;
+        if (!badge) return;
+        const sheetsOn = typeof SheetsSync !== 'undefined' && typeof SheetsSync.isIntegrationEnabled === 'function' && SheetsSync.isIntegrationEnabled();
+        if (!sheetsOn) {
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
+            badge.textContent = '✅ قاعدة البيانات المستقلة نشطة ومؤمّنة';
+            return;
+        }
         const isWriteReady = SheetsSync.isWriteEndpointConfigured();
         const pendingCount = SheetsSync.getPendingQueue().length;
         if (isWriteReady) {
             badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/40';
-            badge.textContent = `✅ ربط حي كامل (قراءة + كتابة فورية)${pendingCount > 0 ? ' • معلق: ' + pendingCount : ''}`;
+            badge.textContent = `✅ تكامل Google Sheets نشط${pendingCount > 0 ? ' • معلق: ' + pendingCount : ''}`;
         } else {
             badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/30 text-amber-200 border border-amber-400/40';
-            badge.textContent = `⚡ قراءة حية مفعّلة • اضغط «إعداد الكتابة» لتفعيل التسميع التلقائي${pendingCount > 0 ? ' (' + pendingCount + ' بالطابور)' : ''}`;
+            badge.textContent = `🔌 تكامل Sheets مفعّل (أكمل الإعداد من القائمة العلوية)`;
         }
     },
 
@@ -287,7 +293,7 @@ const ReceptionistApp = {
     async loadTodayAppointments() {
         const tbody = document.getElementById('appointments-table-body');
         if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">🔄 جاري قراءة الحالات الحية من شيت جوجل (phyiso vist)...</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">🔄 جاري تحميل سجل الحجوزات اليومي...</td></tr>`;
         }
 
         // عرض المخزون المحلي فوراً ريثما تصل البيانات الحية من الشيت
@@ -364,11 +370,10 @@ const ReceptionistApp = {
 
     async pullFromGoogleSheet() {
         if (typeof SheetsSync === 'undefined') return;
-        Utils.showToast('🔄 جاري سحب كافة الحالات والإجراءات والإيرادات اليومية من شيت جوجل...', 'info');
         const bundle = await SheetsSync.fetchAllClinicData();
         this.sheetBundle = bundle;
         this.applyLiveBundleToUI(bundle);
-        if (bundle && bundle.cases && bundle.cases.length > 0) {
+        if (bundle && bundle.cases) {
             this.appointments = this._mergeWithSheetCases(bundle.cases, Boolean(bundle.isolatedLocalBranch));
             this.saveStoredAppointments();
             this.renderBookingPipeline();
@@ -377,9 +382,7 @@ const ReceptionistApp = {
             this.updateShiftSummaryKPIs();
             this.updateSheetStatusBadge();
             this.populateQuickReceiptSelect();
-            Utils.showToast(`✅ تم سحب ${bundle.cases.length} حالة و ${bundle.expenses.length} مصروف مباشرة من شيت جوجل!`, 'success');
-        } else {
-            Utils.showToast('تعذر سحب الحالات حالياً — تأكد من الاتصال بالإنترنت', 'warning');
+            Utils.showToast(`✅ تم تحديث سجل الحالات (${this.appointments.length} حالة) بنجاح!`, 'success');
         }
     },
 
@@ -466,7 +469,7 @@ const ReceptionistApp = {
         this.updateShiftSummaryKPIs();
         this.updateSheetStatusBadge();
 
-        Utils.showToast(`✅ تمت المحاسبة وتسميع الحساب في الشيت — جاري طباعة الإيصال الآن 🧾`, 'success');
+        Utils.showToast(`✅ تمت المحاسبة بنجاح (${paidVal} ج.م) — جاري طباعة الإيصال الآن 🧾`, 'success');
         const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
         this.printReceipt(apt.id, fmt);
     },
@@ -547,9 +550,12 @@ const ReceptionistApp = {
                 ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">🏢 ${apt.contract_name || 'تعاقد'}</span>`
                 : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">💵 ${apt.payment_method_label || 'كاش'}</span>`;
 
-            const syncBadge = apt.sheet_synced
-                ? `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✅ مسمّع بالشيت</span>`
-                : `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">⏳ بانتظار المزامنة</span>`;
+            const sheetsOn = typeof SheetsSync !== 'undefined' && typeof SheetsSync.isIntegrationEnabled === 'function' && SheetsSync.isIntegrationEnabled();
+            const syncBadge = sheetsOn
+                ? (apt.sheet_synced
+                    ? `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✅ متزامن Sheets</span>`
+                    : `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">⏳ بانتظار المزامنة</span>`)
+                : `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ محفوظ بالنظام</span>`;
 
             return `
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition border-b border-slate-100 dark:border-slate-800 text-xs">
@@ -595,7 +601,7 @@ const ReceptionistApp = {
                             ${apt.status === 'in_progress' ? `
                                 <button onclick="ReceptionistApp.updateStatus('${apt.id}', 'completed')" class="btn-press px-2 py-1 text-[10px] font-black rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">✓ إنهاء الكشف</button>
                             ` : ''}
-                            <button onclick="ReceptionistApp.syncSingleRow('${apt.id}')" title="تسميع الحالة في شيت جوجل" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">📤 شيت</button>
+                            ${sheetsOn ? `<button onclick="ReceptionistApp.syncSingleRow('${apt.id}')" title="مزامنة مع Google Sheets" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">📤 Sheets</button>` : ''}
                             <button onclick="ReceptionistApp.printReceipt('${apt.id}')" title="طباعة إيصال وحساب المريض" class="btn-press px-2 py-1 text-[10px] font-bold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition">🖨️ إيصال</button>
 
                             ${Auth.canModifyVisits() ? (
@@ -641,7 +647,7 @@ const ReceptionistApp = {
             this.updateSheetStatusBadge();
         }
 
-        Utils.showToast(`✅ تم سداد المتبقي (${Utils.formatCurrency(rem)}) وتحديث حساب المريض وشيت جوجل!`, 'success');
+        Utils.showToast(`✅ تم سداد المتبقي (${Utils.formatCurrency(rem)}) وتحديث حساب المريض بنجاح!`, 'success');
         this.renderAppointmentsTable();
         this.updateShiftSummaryKPIs();
     },
@@ -668,7 +674,7 @@ const ReceptionistApp = {
         const rem = Number(apt.remaining_balance || 0);
         const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
         const timeNow = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const maxW = format === 'a4' ? '680px' : '380px';
 
         const html = `
@@ -884,7 +890,7 @@ const ReceptionistApp = {
         this.renderWeeklyClinicsWorkspace();
         this.updateShiftSummaryKPIs();
         this.updateSheetStatusBadge();
-        Utils.showToast(`✅ تم تأكيد (${pending.length}) حجز بنجاح وإرسالها للأطباء وشاشة الانتظار والشيت!`, 'success');
+        Utils.showToast(`✅ تم تأكيد (${pending.length}) حجز بنجاح وإرسالها للأطباء وشاشة الانتظار TV!`, 'success');
     },
 
     async updateStatus(apptId, newStatus) {
@@ -914,7 +920,7 @@ const ReceptionistApp = {
             }
 
             const statusLabels = {
-                confirmed: '✅ تم تأكيد الحجز بنجاح — ظهر الآن في لوحة الطبيب وشاشة الانتظار وتم تسميعه بالشيت!',
+                confirmed: '✅ تم تأكيد الحجز بنجاح — ظهر الآن في لوحة الطبيب وشاشة الانتظار TV!',
                 in_progress: '🩺 تم إدخال المريض لغرفة الكشف وتحديث شاشة صالة الانتظار TV!',
                 completed: '🧾 تم إتمام الزيارة بنجاح!',
                 cancelled: '❌ تم إلغاء الحجز وتحديث السجل.'
@@ -985,7 +991,7 @@ const ReceptionistApp = {
     exportShiftExcel() {
         if (!window.Reports) return;
         const shiftInfo = {
-            clinicName: 'مركز الوجيه / فيزيو إكسبيرت التخصصي',
+            clinicName: (typeof CenterBranding !== 'undefined' && CenterBranding.getPrintCenterName) ? CenterBranding.getPrintCenterName() : 'مجمع الوجيه الطبي التخصصي',
             staffName: this.currentStaff ? this.currentStaff.full_name : 'مسؤول الاستقبال'
         };
         Reports.exportShiftToExcel(shiftInfo, this.appointments);
@@ -1172,7 +1178,7 @@ const ReceptionistApp = {
             return;
         }
         const intl = rawPhone.startsWith('20') ? rawPhone : (rawPhone.startsWith('0') ? '2' + rawPhone : '20' + rawPhone);
-        const centerName = (typeof CenterBranding !== 'undefined' && CenterBranding.getPrintCenterName) ? CenterBranding.getPrintCenterName() : 'مركز فيزيو إكسبيرت';
+        const centerName = (typeof CenterBranding !== 'undefined' && CenterBranding.getPrintCenterName) ? CenterBranding.getPrintCenterName() : 'مجمع الوجيه الطبي التخصصي';
         const msg = encodeURIComponent(`مرحباً أ/ ${rec.patient_name || 'الكريم'}،\nتأكيد موعدكم في ${centerName}\nالطبيب: ${rec.exam_doctor || rec.doctor_name || ''}\nالتاريخ: ${rec.date || ''}\nنتمنى لكم دوام الصحة والعافية.`);
         window.open(`https://wa.me/${intl}?text=${msg}`, '_blank');
     },
@@ -1386,7 +1392,7 @@ const ReceptionistApp = {
                         </td>
                         <td class="py-2.5 px-2.5">
                             ${Utils.renderStatusBadge(b.status)}
-                            <div class="text-[9px] mt-0.5 ${b.sheet_synced ? 'text-emerald-600 font-bold' : 'text-amber-600'}">${b.sheet_synced ? '✓ مسمّع بالشيت' : '⏳ جاهز للمزامنة'}</div>
+                            <div class="text-[9px] mt-0.5 text-emerald-600 font-bold">✓ مسجّل بالنظام</div>
                         </td>
                         <td class="py-2.5 px-2.5 text-center">
                             <div class="flex items-center justify-center gap-1 flex-wrap">
@@ -1783,8 +1789,17 @@ const ReceptionistApp = {
 
     async syncActiveClinicToSheet() {
         if (typeof ClinicLists === 'undefined' || !this.wcSelectedClinicId) return;
+        const sheetsOn = typeof SheetsSync !== 'undefined' && typeof SheetsSync.isIntegrationEnabled === 'function' && SheetsSync.isIntegrationEnabled();
+        if (!sheetsOn) {
+            this.appointments = this.applyVisitOverridesAndDeletions(ClinicLists.getAllAppointments());
+            this.renderBookingPipeline();
+            this.renderWeeklyClinicsWorkspace();
+            this.renderAppointmentsTable();
+            Utils.showToast('✅ تم تحديث قائمة العيادة بنجاح!', 'success');
+            return;
+        }
         if (typeof SheetsSync !== 'undefined' && !SheetsSync.isWriteEndpointConfigured()) {
-            Utils.showToast('⚠️ لتسميع الحجوزات في شيت جوجل مباشرة، يرجى أولاً لصق رابط Google Apps Script في نافذة الإعدادات', 'warning');
+            Utils.showToast('⚠️ لتفعيل المزامنة مع Google Sheets، أكمل رابط Web App من نافذة التكامل', 'warning');
             SheetsSync.openSyncModal();
             return;
         }
@@ -1793,7 +1808,7 @@ const ReceptionistApp = {
         this.appointments = ClinicLists.getAllAppointments();
         this.renderWeeklyClinicsWorkspace();
         this.updateSheetStatusBadge();
-        Utils.showToast(`📊 تمت مزامنة ${res.synced} من ${res.count} حالة إلى صفحتي «حجز المواعيد» و«الورقة1» بالشيت!`, 'success');
+        Utils.showToast(`📊 تمت مزامنة ${res.synced} من ${res.count} حالة مع Google Sheets!`, 'success');
     }
 };
 

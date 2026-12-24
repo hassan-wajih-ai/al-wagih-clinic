@@ -10,24 +10,71 @@
  */
 
 const SheetsSync = {
-    SPREADSHEET_ID: '1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0',
-    SPREADSHEET_URL: 'https://docs.google.com/spreadsheets/d/1F3s_nbFmXNb6MrfXmXXcFAgkkKrQ6YfSRhKmXJpJHX0/edit?usp=sharing',
+    ENABLED_STORAGE_KEY: 'alwagih_gsheet_integration_enabled_v1',
+    CUSTOM_SHEET_ID_KEY: 'alwagih_gsheet_custom_spreadsheet_id_v1',
+    SPREADSHEET_ID: '',
+    SPREADSHEET_URL: '',
     SHEET_NAME: 'تاكيد الحجز ',
     SHEET_NAME_FALLBACKS: ['تاكيد الحجز ', 'تاكيد الحجز', 'تأكيد الحجز ', 'تأكيد الحجز', 'الورقة1'],
     BOOKINGS_SHEET_NAME: 'حجز المواعيد',
     KPI_SHEET_NAME: 'بيانات_الحسابات',
-    DEFAULT_WEBAPP_URL: 'https://script.google.com/macros/s/AKfycbz1vYS0DjoYZur_0b_cXWCR1W7GEnc66mykskoQos8w_ix1kohPHBkRc9oyGzpfVG8Q/exec',
+    DEFAULT_WEBAPP_URL: '',
     WEBAPP_STORAGE_KEY: 'alwagih_gsheet_webapp_url',
     SYNC_LOG_STORAGE_KEY: 'alwagih_gsheet_sync_log',
     PENDING_QUEUE_KEY: 'alwagih_gsheet_pending_queue',
     BUNDLE_CACHE_KEY: 'alwagih_gsheet_full_bundle_v3',
 
     DEFAULT_CLINIC_INFO: {
-        name: 'مركز فيزيو إكسبيرت للعلاج الطبيعي والتأهيل الطبي والرياضي',
-        name_en: 'Physio Expert Center',
+        name: 'مجمع الوجيه الطبي التخصصي',
+        name_en: 'Al Wagih Medical Center',
         address: 'الإسكندرية، سموحة',
         phone: '01000402463 - 034299727',
-        capacity: '18 سرير (18 غرفة منفردة) + صالة جيم وتأهيل رياضي متكاملة'
+        capacity: '18 غرفة كشف وجلسات + المعمل والأشعة والصيدلية'
+    },
+
+    isIntegrationEnabled() {
+        try {
+            return localStorage.getItem(this.ENABLED_STORAGE_KEY) === 'true';
+        } catch (e) {
+            return false;
+        }
+    },
+
+    setIntegrationEnabled(enabled) {
+        try {
+            localStorage.setItem(this.ENABLED_STORAGE_KEY, enabled ? 'true' : 'false');
+        } catch (e) {}
+        if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('alwagih_sheets_toggle_changed', { detail: { enabled: Boolean(enabled) } }));
+        }
+        if (typeof RoleCommandMenu !== 'undefined' && typeof RoleCommandMenu.mount === 'function') {
+            RoleCommandMenu.mount();
+        }
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast(
+                enabled
+                    ? '✅ تم تفعيل إضافة التكامل الاختياري مع Google Sheets'
+                    : '🔒 تم إيقاف ربط Google Sheets — النظام يعمل الآن بقاعدة البيانات المستقلة 100%',
+                enabled ? 'success' : 'info'
+            );
+        }
+        return Boolean(enabled);
+    },
+
+    setCustomSpreadsheetId(sheetIdOrUrl) {
+        let clean = String(sheetIdOrUrl || '').trim();
+        const m = clean.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+        if (m && m[1]) clean = m[1];
+        try {
+            const key = this._k(this.CUSTOM_SHEET_ID_KEY);
+            if (clean) localStorage.setItem(key, clean);
+            else localStorage.removeItem(key);
+        } catch (e) {}
+        const b = this.getActiveBranch();
+        if (b && typeof BranchManager !== 'undefined' && BranchManager.updateBranch) {
+            BranchManager.updateBranch(b.id, { spreadsheetId: clean });
+        }
+        return clean;
     },
 
     CLINIC_EXAM_DOCTORS: [
@@ -121,11 +168,13 @@ const SheetsSync = {
     },
 
     getActiveSpreadsheetId() {
+        if (!this.isIntegrationEnabled()) return '';
+        try {
+            const custom = (localStorage.getItem(this._k(this.CUSTOM_SHEET_ID_KEY)) || '').trim();
+            if (custom) return custom;
+        } catch (e) {}
         const b = this.getActiveBranch();
-        if (b) {
-            if (b.isMain) return (b.spreadsheetId || this.SPREADSHEET_ID).trim();
-            return String(b.spreadsheetId || '').trim();
-        }
+        if (b && b.spreadsheetId) return String(b.spreadsheetId).trim();
         return this.SPREADSHEET_ID;
     },
 
@@ -135,7 +184,7 @@ const SheetsSync = {
     },
 
     isSheetLinkedForActiveBranch() {
-        return Boolean(this.getActiveSpreadsheetId());
+        return this.isIntegrationEnabled() && Boolean(this.getActiveSpreadsheetId());
     },
 
     getWebAppUrl() {
@@ -165,6 +214,7 @@ const SheetsSync = {
     },
 
     isWriteEndpointConfigured() {
+        if (!this.isIntegrationEnabled()) return false;
         const url = this.getWebAppUrl();
         return Boolean(url && url.startsWith('https://script.google.com/macros/s/'));
     },
@@ -264,6 +314,7 @@ const SheetsSync = {
      * 2. قراءة كافة الحالات والحجوزات من الورقة1 (B12:O2000)
      */
     async fetchCasesFromSheet(limit = 1000) {
+        if (!this.isIntegrationEnabled()) return [];
         const webAppUrl = this.getWebAppUrl();
         if (this.isWriteEndpointConfigured()) {
             try {
@@ -554,12 +605,13 @@ const SheetsSync = {
             capacity: this.DEFAULT_CLINIC_INFO.capacity
         };
 
+        const cb = (typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) ? CenterBranding.getIdentity() : null;
         const clinicInfo = {
-            name: b.clinicName || `مركز فيزيو إكسبيرت — ${b.name}`,
-            name_en: b.clinicNameEn || `Physio Expert Center — ${b.name}`,
-            address: b.address || 'الإسكندرية',
-            phone: b.phone || '01000402463',
-            capacity: b.capacity || 'فرع مستقل كامل البيانات',
+            name: (cb && cb.centerName) || b.clinicName || this.DEFAULT_CLINIC_INFO.name,
+            name_en: (cb && cb.centerNameEn) || b.clinicNameEn || this.DEFAULT_CLINIC_INFO.name_en,
+            address: (cb && cb.address) || b.address || this.DEFAULT_CLINIC_INFO.address,
+            phone: (cb && cb.phone) || b.phone || this.DEFAULT_CLINIC_INFO.phone,
+            capacity: b.capacity || this.DEFAULT_CLINIC_INFO.capacity,
             branchId: b.id,
             branchName: b.name
         };
@@ -570,11 +622,35 @@ const SheetsSync = {
             if (rawC) cases = JSON.parse(rawC) || [];
         } catch (e) {}
 
+        // تهيئة بيانات تشغيل احترافية نظيفة للفرع الرئيسي إذا كانت فارغة تماماً (لعرض ERP متكامل فورياً)
+        if (cases.length === 0 && (b.isMain || b.id === 'br_main')) {
+            const today = new Date().toISOString().split('T')[0];
+            const yest = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+            cases = [
+                { id: 'erp_101', booking_code: 'AWG-2026-101', patient_id: 'PID-1001', date: today, time_slot: '10:30', patient_name: 'أحمد سعيد عبد الله', patient_phone: '01012345678', doctor_name: 'د. مؤمن البحيري', exam_doctor: 'د. مؤمن البحيري', supervising_doctor: 'د. مريم علاء', procedure_name: 'كشف وجلسة', procedure_notes: 'كشف استشاري وجلسة تأهيل', amount: 600, payment_type: 'cash', payment_method_label: 'كاش', patient_paid_amount: 600, remaining_balance: 0, company_claim_amount: 0, status: 'completed', from_google_sheet: false },
+                { id: 'erp_102', booking_code: 'AWG-2026-102', patient_id: 'PID-1002', date: today, time_slot: '11:30', patient_name: 'مريم عادل خليل', patient_phone: '01122334455', doctor_name: 'د. محمد جمال', exam_doctor: 'د. محمد جمال', supervising_doctor: 'د. أحمد محمد', procedure_name: 'جلسة ليزر بارد (Laser)', procedure_notes: 'جلسة ليزر بارد للركبة', amount: 450, payment_type: 'cash', payment_method_label: 'فيزا', patient_paid_amount: 450, remaining_balance: 0, company_claim_amount: 0, status: 'confirmed', from_google_sheet: false },
+                { id: 'erp_103', booking_code: 'AWG-2026-103', patient_id: 'PID-1003', date: today, time_slot: '12:30', patient_name: 'كريم عادل مبروك', patient_phone: '01277835838', doctor_name: 'د. مي فريد', exam_doctor: 'د. مي فريد', supervising_doctor: 'د. معتز علاء', procedure_name: 'جلسة موجات تصادمية (Shockwave)', procedure_notes: 'جلسة موجات تصادمية — تعاقد أكسا', amount: 500, payment_type: 'corporate', contract_name: 'أكسا للتأمين الطبي (AXA)', payment_method_label: 'تعاقد - أكسا', patient_paid_amount: 100, remaining_balance: 0, company_claim_amount: 325, discount_amount: 75, status: 'pending', from_google_sheet: false },
+                { id: 'erp_104', booking_code: 'AWG-2026-104', patient_id: 'PID-1004', date: yest, time_slot: '14:00', patient_name: 'سامية إبراهيم سلامة', patient_phone: '01099198491', doctor_name: 'د. مؤمن البحيري', exam_doctor: 'د. مؤمن البحيري', supervising_doctor: 'د. منصور السعيد', procedure_name: 'جلسة', procedure_notes: 'جلسة تأهيل حركي متكاملة', amount: 400, payment_type: 'cash', payment_method_label: 'كاش', patient_paid_amount: 300, remaining_balance: 100, company_claim_amount: 0, status: 'completed', from_google_sheet: false },
+                { id: 'erp_105', booking_code: 'AWG-2026-105', patient_id: 'PID-1005', date: yest, time_slot: '16:30', patient_name: 'طارق حسام مصطفى', patient_phone: '01555667788', doctor_name: 'د. بسمة عبد المطلب', exam_doctor: 'د. بسمة عبد المطلب', supervising_doctor: 'د. سلمى الشعراوي', procedure_name: 'كشف', procedure_notes: 'كشف استشاري أول مرة', amount: 300, payment_type: 'corporate', contract_name: 'نقابة المهندسين', payment_method_label: 'تعاقد - نقابة المهندسين', patient_paid_amount: 75, remaining_balance: 0, company_claim_amount: 150, discount_amount: 75, status: 'completed', from_google_sheet: false }
+            ];
+            try { localStorage.setItem(this._k('alwagih_appointments'), JSON.stringify(cases)); } catch (e) {}
+        }
+
         let expenses = [];
         try {
             const rawE = localStorage.getItem(this._k('alwagih_local_expenses'));
             if (rawE) expenses = JSON.parse(rawE) || [];
         } catch (e) {}
+
+        if (expenses.length === 0 && (b.isMain || b.id === 'br_main')) {
+            const today = new Date().toISOString().split('T')[0];
+            const yest = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+            expenses = [
+                { id: 'exp_init_1', date: today, description: 'مستلزمات تعقيم وجل سونار وملايات طبية', amount: 450, notes: 'صرف مخزن المستلزمات اليومي', from_google_sheet: false },
+                { id: 'exp_init_2', date: yest, description: 'صيانة ومعايرة أجهزة العيادات', amount: 650, notes: 'صيانة دورية معتمدة', from_google_sheet: false }
+            ];
+            try { localStorage.setItem(this._k('alwagih_local_expenses'), JSON.stringify(expenses)); } catch (e) {}
+        }
 
         const activeCases = cases.filter(c => c.status !== 'cancelled' && c.status !== 'voided');
         const totalRevenue = activeCases.reduce((s, c) => s + Number(c.amount || c.gross_amount || 0), 0);
@@ -667,8 +743,17 @@ const SheetsSync = {
      */
     async fetchAllClinicData() {
         const activeBranch = this.getActiveBranch();
-        if (activeBranch && !activeBranch.isMain && !this.isSheetLinkedForActiveBranch()) {
-            return this._buildIsolatedLocalBranchBundle(activeBranch);
+        // افتراضياً النظام يعمل بقاعدة البيانات المستقلة 100%؛ ولا يتصل بشيت جوجل إلا عند تفعيل الإضافة الاختيارية صراحةً
+        if (!this.isIntegrationEnabled() || !this.isSheetLinkedForActiveBranch()) {
+            return this._buildIsolatedLocalBranchBundle(activeBranch || {
+                id: 'br_main',
+                name: 'الفرع الرئيسي',
+                isMain: true,
+                clinicName: this.DEFAULT_CLINIC_INFO.name,
+                clinicNameEn: this.DEFAULT_CLINIC_INFO.name_en,
+                address: this.DEFAULT_CLINIC_INFO.address,
+                phone: this.DEFAULT_CLINIC_INFO.phone
+            });
         }
 
         const [clinicInfo, cases, scheduledBookings, expenses, analytics] = await Promise.all([
@@ -757,9 +842,9 @@ const SheetsSync = {
         if (typeof CenterBranding !== 'undefined' && typeof CenterBranding.getIdentity === 'function') {
             const cb = CenterBranding.getIdentity();
             return {
-                name: cb.centerName || 'مركز فيزيو إكسبيرت',
-                full_name: cb.centerFullName || cb.centerName || 'مركز فيزيو إكسبيرت',
-                name_en: cb.centerNameEn || 'Physio Expert Center',
+                name: cb.centerName || 'مجمع الوجيه الطبي التخصصي',
+                full_name: cb.centerFullName || cb.centerName || 'مجمع الوجيه الطبي التخصصي',
+                name_en: cb.centerNameEn || 'Al Wagih Medical Center',
                 address: cb.address || 'الإسكندرية، سموحة',
                 phone: cb.phone || '01000402463 - 034299727',
                 capacity: this.DEFAULT_CLINIC_INFO.capacity,
@@ -769,8 +854,8 @@ const SheetsSync = {
         const b = this.getActiveBranch();
         if (b && !b.isMain) {
             return {
-                name: b.clinicName || `مركز فيزيو إكسبيرت — ${b.name}`,
-                name_en: b.clinicNameEn || `Physio Expert Center — ${b.name}`,
+                name: b.clinicName || `مجمع الوجيه الطبي — ${b.name}`,
+                name_en: b.clinicNameEn || `Al Wagih Medical Center — ${b.name}`,
                 address: b.address || 'الإسكندرية',
                 phone: b.phone || '01000402463',
                 capacity: b.capacity || 'فرع مستقل',
@@ -797,7 +882,7 @@ const SheetsSync = {
         const data = info || this.getCachedClinicInfo();
         if (!data) return;
         const isEn = typeof I18n !== 'undefined' && I18n.currentLang === 'en';
-        const displayName = isEn ? (data.name_en || 'Physio Expert Center — Physical Therapy & Rehab') : data.name;
+        const displayName = isEn ? (data.name_en || 'Al Wagih Medical Center') : data.name;
         const displayAddress = isEn
             ? (data.address && data.address.includes('سموحة') ? 'Alexandria, Smouha' : (data.address || 'Alexandria, Smouha'))
             : (data.address || 'الإسكندرية، سموحة');
@@ -906,18 +991,22 @@ const SheetsSync = {
     },
 
     async syncCaseToSheet(apt, action = 'upsert_booking') {
+        const record = this.buildSheetRecord(apt);
+        apt.booking_code = record.booking_code;
+
+        // إذا كان ربط Google Sheets الاختياري مغلقاً (الوضع الافتراضي المستقل) يتم الحفظ محلياً بصمت ونجاح 100%
+        if (!this.isIntegrationEnabled()) {
+            return { ok: true, localOnly: true, synced: false, booking_code: record.booking_code };
+        }
+
         if (!this.canCurrentUserWrite()) {
-            if (typeof Utils !== 'undefined') Utils.showToast('⛔ الكتابة على شيت الحجز مسموحة فقط لمدير العيادة والريسبشن', 'error');
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ الكتابة على شيت جوجل مسموحة فقط للمستخدمين المصرح لهم', 'error');
             return { ok: false, forbidden: true };
         }
 
         const profile = typeof Auth !== 'undefined' ? Auth.getCurrentProfile() : null;
-        const record = this.buildSheetRecord(apt);
-        apt.booking_code = record.booking_code;
-
         const sid = this.getActiveSpreadsheetId();
         if (!sid && !this.isWriteEndpointConfigured()) {
-            // فرع مستقل يعمل بالتخزين المحلي المعزول بدون شيت خارجي
             return { ok: true, localOnly: true, booking_code: record.booking_code };
         }
 
@@ -960,6 +1049,11 @@ const SheetsSync = {
             list.unshift({ id: 'exp_loc_' + Date.now(), ...rec, from_google_sheet: false });
             localStorage.setItem(expKey, JSON.stringify(list));
         } catch (e) {}
+
+        // إذا كان ربط Google Sheets الاختياري مغلقاً (الوضع الافتراضي المستقل) يكفي الحفظ المحلي/السحابي
+        if (!this.isIntegrationEnabled()) {
+            return { ok: true, localOnly: true, booking_code: 'EXP' };
+        }
 
         const sid = this.getActiveSpreadsheetId();
         if (!sid && !this.isWriteEndpointConfigured()) {
@@ -1311,7 +1405,7 @@ function doPost(e) {
 
     openSyncModal(onAfterSyncCallback) {
         if (!this.canCurrentUserWrite()) {
-            if (typeof Utils !== 'undefined') Utils.showToast('⛔ إدارة وربط الكتابة على شيت الحجز متاحة فقط لمدير العيادة والريسبشن', 'error');
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ إدارة التكاملات الخارجية متاحة للمدير والمحاسب والريسبشن فقط', 'error');
             return;
         }
 
@@ -1324,6 +1418,8 @@ function doPost(e) {
             document.body.appendChild(modal);
         }
 
+        const isEnabled = this.isIntegrationEnabled();
+        const currentSheetId = this.getActiveSpreadsheetId();
         const currentUrl = this.getWebAppUrl();
         const isConfigured = this.isWriteEndpointConfigured();
         const pending = this.getPendingQueue();
@@ -1331,58 +1427,59 @@ function doPost(e) {
         const clinic = this.getCachedClinicInfo();
 
         modal.innerHTML = `
-            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto text-slate-800 dark:text-slate-100">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto text-slate-800 dark:text-slate-100 max-h-[92vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                     <div class="flex items-center gap-2.5">
-                        <span class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-lg font-black shadow-md">📊</span>
+                        <span class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white flex items-center justify-center text-lg font-black shadow-md">🔌</span>
                         <div>
-                            <h3 class="font-black text-slate-900 dark:text-white text-sm sm:text-base">ربط ومزامنة شيت جوجل المزدوج v4.0 (${clinic.name})</h3>
-                            <p class="text-[11px] text-slate-500">صفحة «حجز المواعيد» (B12:M) + صفحة «الورقة1» تأكيد الحجز (B13:P) + المصروفات (R:U)</p>
+                            <h3 class="font-black text-slate-900 dark:text-white text-sm sm:text-base">التكامل الاختياري مع Google Sheets — (${clinic.name})</h3>
+                            <p class="text-[11px] text-slate-500">إضافة اختيارية (Add-on): النظام يعمل مستقلاً 100% بقاعدة بياناته، ويمكن للعملاء الراغبين تفعيل المزامنة مع شيت جوجل</p>
                         </div>
                     </div>
                     <button type="button" onclick="document.getElementById('alwagih-gsheet-sync-modal').classList.add('hidden')" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-500 flex items-center justify-center">✕</button>
                 </div>
 
-                <div class="p-3.5 rounded-2xl ${isConfigured ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800' : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800'} border flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="space-y-0.5">
-                        <div class="font-black ${isConfigured ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}">
-                            ${isConfigured ? '✅ الربط المباشر مفعّل — يسمّع في «حجز المواعيد» و«الورقة1» تلقائياً!' : '⚠️ مطلوب خطوة تفعيل واحدة (30 ثانية) ليبدأ النظام بالكتابة المباشرة في «حجز المواعيد» و«الورقة1»'}
+                <!-- Master ON/OFF Toggle Card -->
+                <div class="p-4 rounded-2xl ${isEnabled ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800' : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'} border-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div class="space-y-1">
+                        <div class="font-black text-sm ${isEnabled ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-900 dark:text-white'}">
+                            ${isEnabled ? '🟢 التكامل مع Google Sheets: مفعّل حالياً' : '🔒 الوضع المستقل (Standalone Cloud ERP) — ربط Google Sheets مغلق افتراضياً'}
                         </div>
-                        <div class="text-[11px] text-slate-600 dark:text-slate-400">
-                            • حجز موعد (كشف/استشارة/جلسة) ← يكتب في <strong>«حجز المواعيد»</strong> • تأكيد الحجز/المحاسبة ← يحدّث <strong>«حجز المواعيد»</strong> ويرحّل إلى <strong>«الورقة1»</strong> • بالطابور: <strong class="font-mono">${pending.length}</strong>
-                        </div>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                            ${isEnabled ? 'يقرأ النظام ويكتب في شيت العميل المحدد أدناه بالإضافة لقاعدة البيانات المحلية.' : 'الوضع الموصى به للعيادات والمراكز: سرعة فورية، خصوصية كاملة، ونسخ احتياطي مشفّر AES-256 بدون الحاجة لـ Google Sheets.'}
+                        </p>
                     </div>
-                    ${this.getActiveSpreadsheetUrl() ? `<a href="${this.getActiveSpreadsheetUrl()}" target="_blank" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
-                        🔗 فتح شيت جوجل ↗
-                    </a>` : '<span class="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs">💾 فرع محلي مستقل (بدون شيت خارجي)</span>'}
+                    <button type="button" onclick="SheetsSync.setIntegrationEnabled(${!isEnabled}); SheetsSync.openSyncModal(SheetsSync._modalCallback);"
+                        class="btn-press px-4 py-2.5 rounded-xl font-black text-xs shadow-md transition ${isEnabled ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+                        ${isEnabled ? '🔒 فصل وإيقاف ربط Google Sheets' : '⚡ تفعيل إضافة Google Sheets'}
+                    </button>
                 </div>
 
-                ${!isConfigured ? `
-                <div class="p-3.5 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-[11px] space-y-1 text-slate-700 dark:text-slate-300">
-                    <div class="font-black text-sky-900 dark:text-sky-200">⚡ خطوات تفعيل الكتابة على الشيت في 30 ثانية (مرة واحدة فقط):</div>
-                    <div>1. اضغط زر <strong>«📋 نسخ كود Apps Script v4.0»</strong> بالأسفل.</div>
-                    <div>2. افتح شيت جوجل ← من الأعلى اختر <strong>الإضافات (Extensions) ← Apps Script</strong> ← امسح الكود القديم والصق الكود الجديد ثم اضغط حفظ (Ctrl+S).</div>
-                    <div>3. اضغط <strong>نشر (Deploy) ← نشر جديد (New deployment) ← تطبيق ويب (Web app)</strong> ← اختر <strong>Execute as: Me</strong> و <strong>Who has access: Anyone</strong> ← انسخ الرابط (ينتهي بـ <code>/exec</code>).</div>
-                    <div>4. الصق الرابط بالأسفل واضغط <strong>«💾 حفظ وتفعيل»</strong> ليسمّع كل الحجوزات فوراً!</div>
-                </div>` : ''}
-
-                <div class="space-y-2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                    <label class="block text-xs font-black text-slate-800 dark:text-slate-200">رابط النشر للكتابة المباشرة على الشيت (Google Apps Script Web App URL):</label>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="gsheet-webapp-url-input" value="${currentUrl}" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white" dir="ltr">
-                        <button type="button" onclick="SheetsSync._saveUrlFromModal()" class="btn-press px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">💾 حفظ وتفعيل</button>
+                ${isEnabled ? `
+                <div class="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+                    <div>
+                        <label class="block font-black text-slate-800 dark:text-slate-200 mb-1">1. رابط أو معرّف شيت العميل (Google Spreadsheet ID أو URL):</label>
+                        <input type="text" id="gsheet-custom-id-input" value="${currentSheetId}" placeholder="الصق رابط شيت جوجل أو الـ Spreadsheet ID الخاص بالعميل..." class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white" dir="ltr">
+                    </div>
+                    <div>
+                        <label class="block font-black text-slate-800 dark:text-slate-200 mb-1">2. رابط النشر للكتابة المباشرة (Google Apps Script Web App URL — اختياري):</label>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="url" id="gsheet-webapp-url-input" value="${currentUrl}" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white" dir="ltr">
+                            <button type="button" onclick="SheetsSync._saveUrlFromModal()" class="btn-press px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm">💾 حفظ الإعدادات</button>
+                        </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 pt-1">
-                        <button type="button" onclick="SheetsSync._copyAppsScript()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold transition">📋 نسخ كود Apps Script v4.0 (المزدوج)</button>
-                        <button type="button" onclick="SheetsSync._testConnectionFromModal()" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold transition">🔌 اختبار الاتصال المباشر</button>
-                        <button type="button" onclick="SheetsSync._flushFromModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">📤 مزامنة الطابور الآن (${pending.length})</button>
-                        <button type="button" onclick="SheetsSync._pullFromModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">🔄 تحديث شامل من الشيت</button>
+                        <button type="button" onclick="SheetsSync._copyAppsScript()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold transition">📋 نسخ كود Apps Script</button>
+                        <button type="button" onclick="SheetsSync._testConnectionFromModal()" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold transition">🔌 اختبار الاتصال</button>
+                        <button type="button" onclick="SheetsSync._flushFromModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">📤 مزامنة الطابور (${pending.length})</button>
+                        <button type="button" onclick="SheetsSync._pullFromModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">🔄 سحب البيانات الآن</button>
+                        ${this.getActiveSpreadsheetUrl() ? `<a href="${this.getActiveSpreadsheetUrl()}" target="_blank" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition">🔗 فتح الشيت ↗</a>` : ''}
                     </div>
                 </div>
 
                 <div class="space-y-2">
-                    <h4 class="text-xs font-black text-slate-800 dark:text-slate-200">سجل عمليات التسميع مع الشيت:</h4>
-                    <div class="max-h-40 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
+                    <h4 class="text-xs font-black text-slate-800 dark:text-slate-200">سجل عمليات المزامنة:</h4>
+                    <div class="max-h-36 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 text-[11px]">
                         ${logs.length > 0 ? logs.map(l => `
                             <div class="p-2.5 flex items-center justify-between gap-2 bg-white dark:bg-slate-900">
                                 <div>
@@ -1397,7 +1494,7 @@ function doPost(e) {
                             </div>
                         `).join('') : '<div class="p-4 text-center text-slate-400">لا توجد عمليات مسجلة بعد</div>'}
                     </div>
-                </div>
+                </div>` : ''}
             </div>
         `;
         this._modalCallback = onAfterSyncCallback || null;
@@ -1405,6 +1502,8 @@ function doPost(e) {
     },
 
     async _saveUrlFromModal() {
+        const sidInput = document.getElementById('gsheet-custom-id-input');
+        if (sidInput) this.setCustomSpreadsheetId(sidInput.value);
         const input = document.getElementById('gsheet-webapp-url-input');
         if (!input) return;
         const val = input.value.trim();
@@ -1413,7 +1512,7 @@ function doPost(e) {
             return;
         }
         this.setWebAppUrl(val);
-        if (typeof Utils !== 'undefined') Utils.showToast('✅ تم حفظ رابط الكتابة المباشرة! جاري دفع الحجوزات المعلقة للشيت...', 'success');
+        if (typeof Utils !== 'undefined') Utils.showToast('✅ تم حفظ إعدادات التكامل مع Google Sheets بنجاح!', 'success');
         if (val && this.getPendingQueue().length > 0) {
             await this.flushPendingQueue();
         }

@@ -39,10 +39,10 @@
                 <div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="px-2 py-0.5 rounded-lg bg-sky-600 text-white text-[10px] font-black system-brand-name">نظام الوجيه الطبي</span>
-                        <h1 class="text-base font-bold text-white live-center-name">مركز فيزيو إكسبيرت</h1>
+                        <h1 class="text-base font-bold text-white live-center-name">مجمع الوجيه الطبي التخصصي</h1>
                         <span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500 text-slate-950 uppercase">المدير المالي والمحاسبة</span>
                     </div>
-                    <p class="text-xs text-slate-400 live-clinic-meta">📍 الإسكندرية، سموحة • شاملة كافة الإيرادات والمصروفات اليومية والتفصيلية من شيت جوجل</p>
+                    <p class="text-xs text-slate-400 live-clinic-meta">إدارة الإيرادات والمصروفات والتعاقدات والرقابة المالية الشاملة</p>
                 </div>
             </div>
             <div class="flex items-center gap-2 sm:gap-3">
@@ -79,13 +79,13 @@
                 <div class="flex items-center gap-2">
                     <span class="text-lg">💼</span>
                     <div>
-                        <h2 class="text-sm font-black text-slate-900 dark:text-white">مركز القيادة للمدير المالي — مربوط لحظياً بشيت جوجل (<span class="live-clinic-name">مركز فيزيو إكسبيرت</span>)</h2>
-                        <span id="acc-sheet-sync-status" class="text-[11px] font-bold text-emerald-600">🔄 جاري قراءة كافة الإيرادات والمصروفات من الشيت...</span>
+                        <h2 class="text-sm font-black text-slate-900 dark:text-white">مركز القيادة للمدير المالي والرقابة المحاسبية (<span class="live-clinic-name">مجمع الوجيه الطبي التخصصي</span>)</h2>
+                        <span id="acc-sheet-sync-status" class="text-[11px] font-bold text-emerald-600">✅ قاعدة البيانات المالية نشطة ومحدّثة لحظياً</span>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="AccountantApp.openAddExpenseModal()" class="btn-press px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm">💸 مصروف يومي</button>
-                    <button type="button" onclick="AccountantApp.loadFinancialData(true)" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">🔄 تحديث الشيت</button>
+                    <button type="button" onclick="AccountantApp.loadFinancialData(true)" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">🔄 تحديث البيانات</button>
                     <button type="button" onclick="RoleCommandMenu.open()" class="btn-press px-4 py-2 rounded-xl bg-gradient-to-l from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-black shadow-md">🧭 كافة صلاحيات وأدوات المحاسب</button>
                 </div>
             </div>
@@ -128,7 +128,7 @@
             <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
                 <div class="flex items-center justify-between border-b pb-3">
                     <div>
-                        <h3 class="text-sm font-black text-slate-900 dark:text-white">📅 إجمالي الإيرادات والمصروفات يومياً (من الشيت)</h3>
+                        <h3 class="text-sm font-black text-slate-900 dark:text-white">📅 إجمالي الإيرادات والمصروفات اليومية</h3>
                         <p class="text-[11px] text-slate-500">متابعة يومية دقيقة للإيراد والمصروف وصافي الربح لكل يوم عمل</p>
                     </div>
                 </div>
@@ -153,8 +153,8 @@
             <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
                 <div class="flex items-center justify-between border-b pb-3">
                     <div>
-                        <h3 class="text-sm font-black text-slate-900 dark:text-white">💸 سجل المصروفات التفصيلية (من الورقة1 R:U)</h3>
-                        <p class="text-[11px] text-slate-500">شامل المرتبات، السبونسر، المستلزمات، الصيانة، وكافة المصروفات المسجلة</p>
+                        <h3 class="text-sm font-black text-slate-900 dark:text-white">💸 سجل المصروفات التشغيلية التفصيلية</h3>
+                        <p class="text-[11px] text-slate-500">شامل المرتبات، التسويق، المستلزمات، الصيانة، وكافة المصروفات المعتمدة</p>
                     </div>
                     <button type="button" onclick="AccountantApp.openAddExpenseModal()" class="btn-press px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">+ مصروف</button>
                 </div>
@@ -169,7 +169,7 @@
                             </tr>
                         </thead>
                         <tbody id="acc-expenses-tbody" class="divide-y divide-slate-100">
-                            <tr><td colspan="4" class="py-6 text-center text-slate-400">جاري تحميل المصروفات من الشيت...</td></tr>
+                            <tr><td colspan="4" class="py-6 text-center text-slate-400">جاري تحميل المصروفات...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -347,7 +347,7 @@
     <div id="acc-add-expense-modal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div class="flex items-center justify-between border-b pb-3">
-                <h4 class="font-black text-slate-900 text-sm">💸 تسجيل مصروف يومي جديد (يسمّع في شيت جوجل)</h4>
+                <h4 class="font-black text-slate-900 text-sm">💸 تسجيل مصروف يومي جديد</h4>
                 <button type="button" onclick="document.getElementById('acc-add-expense-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
             </div>
             <form id="acc-add-expense-form" onsubmit="AccountantApp.submitExpense(event)" class="space-y-3">
@@ -369,7 +369,7 @@
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t">
                     <button type="button" onclick="document.getElementById('acc-add-expense-modal').classList.add('hidden')" class="px-4 py-2 text-xs font-bold rounded-xl text-slate-600 hover:bg-slate-100">إلغاء</button>
-                    <button type="submit" class="btn-press px-5 py-2 text-xs font-black rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md">💾 حفظ وتسميع في الشيت</button>
+                    <button type="submit" class="btn-press px-5 py-2 text-xs font-black rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-md">💾 حفظ المصروف</button>
                 </div>
             </form>
         </div>

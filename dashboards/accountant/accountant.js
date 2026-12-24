@@ -97,8 +97,8 @@ const AccountantApp = {
 
                     if (statusEl) {
                         statusEl.textContent = bundle.isolatedLocalBranch
-                            ? `🏢 فرع مستقل معزول 100% (${bundle.branchName}) — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم مالي`
-                            : `✅ متصل حي بشيت جوجل — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم مالي`;
+                            ? `✅ قاعدة البيانات المالية نشطة (${bundle.branchName}) — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم مالي`
+                            : `✅ تكامل Google Sheets نشط — ${bundle.cases.length} حالة • ${bundle.expenses.length} مصروف • ${bundle.dailyBreakdown.length} يوم مالي`;
                     }
                     this.renderDailyBreakdownTable();
                     this.renderExpensesTable();
@@ -217,7 +217,7 @@ const AccountantApp = {
                 <td class="py-2 px-3 font-mono text-[11px] text-slate-500">${e.date || '—'}</td>
                 <td class="py-2 px-3 font-bold text-slate-900">${e.description}</td>
                 <td class="py-2 px-3 font-mono font-black text-rose-600">${Number(e.amount || 0).toLocaleString()} ج.م</td>
-                <td class="py-2 px-3 text-[11px] text-slate-500">${e.notes || 'شيت جوجل ✓'}</td>
+                <td class="py-2 px-3 text-[11px] text-slate-500">${e.notes || (e.from_google_sheet ? 'مزامنة خارجية ✓' : 'معتمد بالنظام ✓')}</td>
             </tr>
         `).join('');
     },
@@ -239,7 +239,7 @@ const AccountantApp = {
 
         if (typeof SheetsSync !== 'undefined') {
             const res = await SheetsSync.syncExpenseToSheet({ date, description: desc, amount, notes });
-            Utils.showToast(res.synced ? `✅ تم تسميع المصروف (${desc}) مباشرة في شيت جوجل!` : `✅ تم حفظ المصروف (${desc}) في قائمة المزامنة`, 'success');
+            Utils.showToast(res.localOnly ? `✅ تم تسجيل المصروف (${desc}) في الدفتر المالي بنجاح!` : (res.synced ? `✅ تم تسجيل المصروف (${desc}) ومزامنته سحابياً!` : `✅ تم حفظ المصروف (${desc}) في الدفتر المالي`), 'success');
         }
         document.getElementById('acc-add-expense-form')?.reset();
         document.getElementById('acc-add-expense-modal')?.classList.add('hidden');
@@ -250,7 +250,7 @@ const AccountantApp = {
         const kpis = (this.sheetBundle && this.sheetBundle.kpis) || { totalRevenue: 0, totalExpenses: 0, netProfit: 0, treasuryBalance: 0 };
         const daily = (this.sheetBundle && this.sheetBundle.dailyBreakdown) || [];
         const expenses = (this.sheetBundle && this.sheetBundle.expenses) || [];
-        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مركز فيزيو إكسبيرت' };
+        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مجمع الوجيه الطبي التخصصي' };
         const win = window.open('', '_blank');
         if (!win) return;
         win.document.write(`

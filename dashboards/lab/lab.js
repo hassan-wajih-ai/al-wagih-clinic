@@ -21,7 +21,7 @@ const LabApp = {
     _center() {
         return (typeof CenterBranding !== 'undefined')
             ? CenterBranding.getIdentity()
-            : { centerName: 'مركز فيزيو إكسبيرت', centerNameEn: 'Physio Expert Center', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+            : { centerName: 'مجمع الوجيه الطبي التخصصي', centerNameEn: 'Al Wagih Medical Center', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
     },
 
     _getCatalog() {

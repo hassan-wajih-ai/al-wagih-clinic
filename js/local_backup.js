@@ -24,9 +24,9 @@ const LocalBackup = {
                 }
             }
         }
-        const clinic = (typeof SheetsSync !== 'undefined' && SheetsSync.getCachedClinicInfo)
-            ? SheetsSync.getCachedClinicInfo()
-            : { name: 'مركز فيزيو إكسبيرت' };
+        const clinic = (typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity)
+            ? { name: CenterBranding.getIdentity().centerName }
+            : { name: 'مجمع الوجيه الطبي التخصصي' };
 
         let apptsCount = 0;
         try { apptsCount = JSON.parse(keys.alwagih_appointments || '[]').length; } catch (e) {}
@@ -295,8 +295,8 @@ const LocalBackup = {
                 <!-- Active Free Storage Layers -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                     <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-                        <div class="font-black text-emerald-800 dark:text-emerald-300">1. سحابة شيت جوجل (15GB مجاناً)</div>
-                        <p class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">مربوط حالياً بـ «حجز المواعيد» و«تاكيد الحجز » — آمن ومشفّر على حسابك الشخصي.</p>
+                        <div class="font-black text-emerald-800 dark:text-emerald-300">1. قاعدة البيانات السحابية المستقلة</div>
+                        <p class="text-[10px] text-slate-600 dark:text-slate-400 mt-1">حفظ فوري ومستقل لكل فرع مع دعم التكامل الاختياري مع السحابة أو Google Sheets.</p>
                     </div>
                     <div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800">
                         <div class="font-black text-sky-800 dark:text-sky-300">2. خزنة جهاز العيادة (IndexedDB)</div>
