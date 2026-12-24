@@ -6538,10 +6538,12 @@ const ClinicAdminApp = {
 
     renderAdminExpensesTable() {
         const tbody = document.getElementById('adm-gs-expenses-tbody');
-        if (!tbody || !this.adminSheetBundle) return;
-        const list = this.adminSheetBundle.expenses || [];
+        if (!tbody) return;
+        const list = (typeof SheetsSync !== 'undefined' && SheetsSync.getAllExpenses)
+            ? SheetsSync.getAllExpenses()
+            : ((this.adminSheetBundle && this.adminSheetBundle.expenses) || []);
         if (list.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">لا توجد مصروفات مسجلة بعد</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">لا توجد مصروفات مسجلة بعد</td></tr>`;
             return;
         }
         const total = list.reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -6551,15 +6553,26 @@ const ClinicAdminApp = {
                 <td class="py-2.5 px-4">مجموع المصروفات المسجلة بالجدول</td>
                 <td class="py-2.5 px-4 font-mono text-rose-700 dark:text-rose-300">${total.toLocaleString()} ج.م</td>
                 <td class="py-2.5 px-4">—</td>
+                <td class="py-2.5 px-4 text-center">
+                    <button type="button" onclick="SheetsSync.clearAllExpenses()" class="btn-press px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black">🗑️ مسح الكل</button>
+                </td>
             </tr>
-        ` + list.map(e => `
+        ` + list.map(e => {
+            const eid = String(e.id || '').replace(/'/g, "\\'");
+            return `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                 <td class="py-2.5 px-4 font-mono text-[11px] text-slate-500">${e.date || '—'}</td>
                 <td class="py-2.5 px-4 font-bold text-slate-900 dark:text-white">${e.description}</td>
                 <td class="py-2.5 px-4 font-mono font-black text-rose-600 dark:text-rose-400">${Number(e.amount || 0).toLocaleString()} ج.م</td>
                 <td class="py-2.5 px-4 text-[11px] text-slate-500">${e.notes || (e.from_google_sheet ? 'مزامنة خارجية ✓' : 'معتمد بالنظام ✓')}</td>
-            </tr>
-        `).join('');
+                <td class="py-2.5 px-4 text-center">
+                    <div class="flex items-center justify-center gap-1">
+                        <button type="button" onclick="SheetsSync.openEditExpenseModal('${eid}')" class="btn-press px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black">✏️ تعديل</button>
+                        <button type="button" onclick="SheetsSync.deleteExpense('${eid}')" class="btn-press px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black">🗑️ مسح</button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
     },
 
     renderAdminDoctorsAndProcs() {
@@ -6779,12 +6792,17 @@ const ClinicAdminApp = {
 
         document.getElementById('adm-case-edit-modal')?.remove();
         this.renderAdminSheetCasesTable();
+        if (typeof this.loadLiveGoogleSheetPanel === 'function') this.loadLiveGoogleSheetPanel(false);
         Utils.showToast(`✅ تم حفظ تعديل الزيارة (${c.patient_name}) بنجاح`, 'success');
     },
 
     adminDeleteCase(caseId) {
         const c = (this.adminSheetCases || []).find(x => String(x.id) === String(caseId) || String(x.booking_code) === String(caseId));
         if (!c) return;
+        if (typeof SheetsSync !== 'undefined' && typeof SheetsSync.deleteRevenueRecord === 'function') {
+            SheetsSync.deleteRevenueRecord(c.id || c.booking_code);
+            return;
+        }
         if (typeof confirm === 'function' && !confirm(`تأكيد مسح زيارة المريض (${c.patient_name}) نهائياً؟`)) return;
         const delKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_deleted_visits_v1') : 'alwagih_deleted_visits_v1';
         const apptKey = (typeof BranchManager !== 'undefined') ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';

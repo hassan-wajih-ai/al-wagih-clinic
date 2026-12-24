@@ -198,10 +198,12 @@ const AccountantApp = {
 
     renderExpensesTable() {
         const tbody = document.getElementById('acc-expenses-tbody');
-        if (!tbody || !this.sheetBundle) return;
-        const list = this.sheetBundle.expenses || [];
+        if (!tbody) return;
+        const list = (typeof SheetsSync !== 'undefined' && SheetsSync.getAllExpenses)
+            ? SheetsSync.getAllExpenses()
+            : ((this.sheetBundle && this.sheetBundle.expenses) || []);
         if (list.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">لا توجد مصروفات</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">لا توجد مصروفات مسجلة حالياً</td></tr>`;
             return;
         }
         const total = list.reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -211,15 +213,26 @@ const AccountantApp = {
                 <td class="py-2 px-3">مجموع بنود المصروفات</td>
                 <td class="py-2 px-3 font-mono text-rose-700">${total.toLocaleString()} ج.م</td>
                 <td class="py-2 px-3">—</td>
+                <td class="py-2 px-3 text-center">
+                    <button type="button" onclick="SheetsSync.clearAllExpenses()" class="btn-press px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black">🗑️ مسح الكل</button>
+                </td>
             </tr>
-        ` + list.map(e => `
+        ` + list.map(e => {
+            const eid = String(e.id || '').replace(/'/g, "\\'");
+            return `
             <tr class="hover:bg-slate-50">
                 <td class="py-2 px-3 font-mono text-[11px] text-slate-500">${e.date || '—'}</td>
                 <td class="py-2 px-3 font-bold text-slate-900">${e.description}</td>
                 <td class="py-2 px-3 font-mono font-black text-rose-600">${Number(e.amount || 0).toLocaleString()} ج.م</td>
                 <td class="py-2 px-3 text-[11px] text-slate-500">${e.notes || (e.from_google_sheet ? 'مزامنة خارجية ✓' : 'معتمد بالنظام ✓')}</td>
-            </tr>
-        `).join('');
+                <td class="py-2 px-3 text-center">
+                    <div class="flex items-center justify-center gap-1">
+                        <button type="button" onclick="SheetsSync.openEditExpenseModal('${eid}')" class="btn-press px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black">✏️ تعديل</button>
+                        <button type="button" onclick="SheetsSync.deleteExpense('${eid}')" class="btn-press px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black">🗑️ مسح</button>
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
     },
 
     openAddExpenseModal() {
@@ -459,17 +472,22 @@ const AccountantApp = {
     deleteFinancialRecord(recordId) {
         const rec = this.financialRecords.find(r => String(r.id) === String(recordId));
         if (!rec) return;
-        if (typeof confirm === 'function' && !confirm(`تأكيد مسح وحذف سجل الزيارة (${rec.patient_name}) نهائياً؟`)) return;
-        try {
-            const delKey = this._k('alwagih_deleted_visits_v1');
-            const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
-            delSet.add(String(rec.id));
-            localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
-        } catch (e) {}
+        if (typeof SheetsSync !== 'undefined' && typeof SheetsSync.deleteRevenueRecord === 'function') {
+            const ok = SheetsSync.deleteRevenueRecord(recordId);
+            if (!ok) return;
+        } else {
+            if (typeof confirm === 'function' && !confirm(`تأكيد مسح وحذف سجل الزيارة (${rec.patient_name}) نهائياً؟`)) return;
+            try {
+                const delKey = this._k('alwagih_deleted_visits_v1');
+                const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
+                delSet.add(String(rec.id));
+                localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
+            } catch (e) {}
+        }
         this.financialRecords = this.financialRecords.filter(r => String(r.id) !== String(recordId));
         this.auditLogs.unshift({
             timestamp: new Date().toLocaleString('ar-EG'),
-            action_type: 'مسح وحذف سجل زيارة',
+            action_type: 'مسح وحذف سجل إيراد',
             authorized_by: this.currentAccountant?.full_name || 'المحاسب',
             reason: 'مسح معتمد بصلاحية المحاسب / الإدارة',
             notes: `الحالة #${rec.id} — ${rec.patient_name}`
@@ -478,7 +496,6 @@ const AccountantApp = {
         this.renderFinancialTable();
         this.renderAuditLogsTable();
         this.updateFinancialKPIs();
-        Utils.showToast(`🗑️ تم مسح سجل الزيارة (${rec.patient_name}) نهائياً`, 'info');
     },
 
     // فتح نافذة التعديل المصرح

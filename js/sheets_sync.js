@@ -617,13 +617,13 @@ const SheetsSync = {
         };
 
         let cases = [];
+        const rawC = localStorage.getItem(this._k('alwagih_appointments'));
         try {
-            const rawC = localStorage.getItem(this._k('alwagih_appointments'));
             if (rawC) cases = JSON.parse(rawC) || [];
         } catch (e) {}
 
-        // تهيئة بيانات تشغيل احترافية نظيفة للفرع الرئيسي إذا كانت فارغة تماماً (لعرض ERP متكامل فورياً)
-        if (cases.length === 0 && (b.isMain || b.id === 'br_main')) {
+        // تهيئة بيانات تشغيل احترافية نظيفة للفرع الرئيسي إذا كانت فارغة تماماً لأول مرة فقط
+        if (rawC === null && (b.isMain || b.id === 'br_main')) {
             const today = new Date().toISOString().split('T')[0];
             const yest = new Date(Date.now() - 86400000).toISOString().split('T')[0];
             cases = [
@@ -637,12 +637,12 @@ const SheetsSync = {
         }
 
         let expenses = [];
+        const rawE = localStorage.getItem(this._k('alwagih_local_expenses'));
         try {
-            const rawE = localStorage.getItem(this._k('alwagih_local_expenses'));
             if (rawE) expenses = JSON.parse(rawE) || [];
         } catch (e) {}
 
-        if (expenses.length === 0 && (b.isMain || b.id === 'br_main')) {
+        if (rawE === null && (b.isMain || b.id === 'br_main')) {
             const today = new Date().toISOString().split('T')[0];
             const yest = new Date(Date.now() - 86400000).toISOString().split('T')[0];
             expenses = [
@@ -651,6 +651,14 @@ const SheetsSync = {
             ];
             try { localStorage.setItem(this._k('alwagih_local_expenses'), JSON.stringify(expenses)); } catch (e) {}
         }
+
+        // استبعاد أي مصروفات أو إيرادات تم مسحها معتمداً
+        try {
+            const delExp = new Set(JSON.parse(localStorage.getItem(this._k('alwagih_deleted_expenses_v1')) || '[]'));
+            if (delExp.size) expenses = expenses.filter(e => !delExp.has(String(e.id)));
+            const delVis = new Set(JSON.parse(localStorage.getItem(this._k('alwagih_deleted_visits_v1')) || '[]'));
+            if (delVis.size) cases = cases.filter(c => !delVis.has(String(c.id)) && !delVis.has(String(c.booking_code || '')));
+        } catch (e) {}
 
         const activeCases = cases.filter(c => c.status !== 'cancelled' && c.status !== 'voided');
         const totalRevenue = activeCases.reduce((s, c) => s + Number(c.amount || c.gross_amount || 0), 0);
@@ -1571,6 +1579,505 @@ function doPost(e) {
             if (typeof this._modalCallback === 'function') this._modalCallback(merged, bundle);
         }
         this.openSyncModal(this._modalCallback);
+    },
+
+    // =========================================================================
+    // الصلاحية الشاملة لمدير العيادات ومدير الحسابات: تعديل ومسح المصروفات والإيرادات في كل يوزر
+    // =========================================================================
+    canManageFinancials() {
+        if (typeof Auth === 'undefined') return false;
+        if (typeof Auth.isClinicManagerMaster === 'function' && Auth.isClinicManagerMaster()) return true;
+        const p = typeof Auth.getCurrentProfile === 'function' ? Auth.getCurrentProfile() : null;
+        return Boolean(p && ['admin', 'superadmin', 'branch_manager', 'accountant'].includes(p.role));
+    },
+
+    _notifyFinancialsChanged() {
+        try { window.dispatchEvent(new CustomEvent('alwagih_financials_updated')); } catch (e) {}
+        if (typeof AccountantApp !== 'undefined' && typeof AccountantApp.loadFinancialData === 'function') {
+            AccountantApp.loadFinancialData(false);
+        }
+        if (typeof ClinicAdminApp !== 'undefined' && typeof ClinicAdminApp.loadLiveGoogleSheetPanel === 'function') {
+            ClinicAdminApp.loadLiveGoogleSheetPanel(false);
+        }
+        if (typeof ReceptionistApp !== 'undefined' && typeof ReceptionistApp.getStoredAppointments === 'function') {
+            ReceptionistApp.appointments = ReceptionistApp.applyVisitOverridesAndDeletions(ReceptionistApp.getStoredAppointments());
+            ReceptionistApp.renderAppointmentsTable();
+            ReceptionistApp.renderWeeklyClinicsWorkspace();
+            ReceptionistApp.renderBookingPipeline();
+            ReceptionistApp.updateShiftSummaryKPIs();
+        }
+    },
+
+    getAllExpenses() {
+        const expKey = this._k('alwagih_local_expenses');
+        let list = [];
+        try { list = JSON.parse(localStorage.getItem(expKey) || '[]') || []; } catch (e) { list = []; }
+        let delSet = new Set();
+        try { delSet = new Set(JSON.parse(localStorage.getItem(this._k('alwagih_deleted_expenses_v1')) || '[]')); } catch (e) {}
+        let normalized = false;
+        list = list.map((e, i) => {
+            if (!e.id) { normalized = true; return { ...e, id: 'exp_auto_' + i + '_' + Date.now() }; }
+            return e;
+        }).filter(e => !delSet.has(String(e.id)));
+        if (normalized) {
+            try { localStorage.setItem(expKey, JSON.stringify(list)); } catch (e) {}
+        }
+        return list;
+    },
+
+    updateExpense(expenseId, { date, description, amount, notes }) {
+        if (!this.canManageFinancials()) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ تعديل المصروفات متاح فقط لمدير العيادات ومدير الحسابات', 'error');
+            return false;
+        }
+        const expKey = this._k('alwagih_local_expenses');
+        const list = this.getAllExpenses();
+        const idx = list.findIndex(e => String(e.id) === String(expenseId));
+        if (idx === -1) return false;
+        const prev = { ...list[idx] };
+        list[idx] = {
+            ...list[idx],
+            date: date || list[idx].date || new Date().toISOString().split('T')[0],
+            description: String(description || list[idx].description || '').trim(),
+            amount: Math.max(0, Number(amount ?? list[idx].amount ?? 0)),
+            notes: notes !== undefined ? String(notes).trim() : (list[idx].notes || '')
+        };
+        try { localStorage.setItem(expKey, JSON.stringify(list)); } catch (e) {}
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'expense_edit',
+                entity: 'expense',
+                entityId: String(expenseId),
+                summary: `تعديل مصروف: ${prev.description} (${prev.amount} ج.م) ← ${list[idx].description} (${list[idx].amount} ج.م)`
+            });
+        }
+        this._notifyFinancialsChanged();
+        if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم تعديل المصروف (${list[idx].description}) بنجاح!`, 'success');
+        return true;
+    },
+
+    deleteExpense(expenseId, skipConfirm = false) {
+        if (!this.canManageFinancials()) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ مسح المصروفات متاح فقط لمدير العيادات ومدير الحسابات', 'error');
+            return false;
+        }
+        const expKey = this._k('alwagih_local_expenses');
+        const list = this.getAllExpenses();
+        const target = list.find(e => String(e.id) === String(expenseId));
+        if (!target) return false;
+        if (!skipConfirm && typeof confirm === 'function' && !confirm(`تأكيد مسح المصروف «${target.description}» (${target.amount} ج.م) نهائياً؟`)) return false;
+
+        const next = list.filter(e => String(e.id) !== String(expenseId));
+        try {
+            localStorage.setItem(expKey, JSON.stringify(next));
+            const delKey = this._k('alwagih_deleted_expenses_v1');
+            const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
+            delSet.add(String(expenseId));
+            localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
+        } catch (e) {}
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'expense_delete',
+                entity: 'expense',
+                entityId: String(expenseId),
+                summary: `مسح مصروف نهائياً: ${target.description} (${target.amount} ج.م)`
+            });
+        }
+        this._notifyFinancialsChanged();
+        if (typeof Utils !== 'undefined') Utils.showToast(`🗑️ تم مسح المصروف (${target.description}) نهائياً`, 'info');
+        return true;
+    },
+
+    clearAllExpenses(skipConfirm = false) {
+        if (!this.canManageFinancials()) return false;
+        const list = this.getAllExpenses();
+        if (!skipConfirm && typeof confirm === 'function' && !confirm(`⚠️ تأكيد مسح جميع المصروفات (${list.length} بند) في هذا الفرع نهائياً؟`)) return false;
+        try {
+            const delKey = this._k('alwagih_deleted_expenses_v1');
+            const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
+            list.forEach(e => delSet.add(String(e.id)));
+            localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
+            localStorage.setItem(this._k('alwagih_local_expenses'), '[]');
+        } catch (e) {}
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({ action: 'expense_clear_all', entity: 'expense', entityId: 'all', summary: `مسح جميع مصروفات الفرع (${list.length} بند)` });
+        }
+        this._notifyFinancialsChanged();
+        if (typeof Utils !== 'undefined') Utils.showToast('🗑️ تم مسح جميع المصروفات بنجاح', 'info');
+        return true;
+    },
+
+    getAllRevenues() {
+        const apptKey = this._k('alwagih_appointments');
+        let list = [];
+        try { list = JSON.parse(localStorage.getItem(apptKey) || '[]') || []; } catch (e) { list = []; }
+        let delSet = new Set();
+        try { delSet = new Set(JSON.parse(localStorage.getItem(this._k('alwagih_deleted_visits_v1')) || '[]')); } catch (e) {}
+        return list.filter(a => !delSet.has(String(a.id)) && !delSet.has(String(a.booking_code || '')));
+    },
+
+    updateRevenueRecord(recordId, updates = {}) {
+        if (!this.canManageFinancials()) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ تعديل الإيرادات متاح فقط لمدير العيادات ومدير الحسابات', 'error');
+            return false;
+        }
+        const apptKey = this._k('alwagih_appointments');
+        const list = this.getAllRevenues();
+        const idx = list.findIndex(a => String(a.id) === String(recordId) || String(a.booking_code) === String(recordId));
+        if (idx === -1) return false;
+        const prev = { ...list[idx] };
+        const amt = updates.amount !== undefined ? Math.max(0, Number(updates.amount)) : Number(prev.amount || 0);
+        const paid = updates.patient_paid_amount !== undefined ? Math.max(0, Number(updates.patient_paid_amount)) : Number(prev.patient_paid_amount ?? amt);
+        const payMethod = updates.payment_method_label || prev.payment_method_label || 'كاش';
+        const isCorp = payMethod.includes('تعاقد');
+
+        list[idx] = {
+            ...prev,
+            patient_name: updates.patient_name !== undefined ? String(updates.patient_name).trim() : prev.patient_name,
+            doctor_name: updates.doctor_name !== undefined ? String(updates.doctor_name).trim() : (prev.doctor_name || prev.exam_doctor),
+            exam_doctor: updates.doctor_name !== undefined ? String(updates.doctor_name).trim() : (prev.exam_doctor || prev.doctor_name),
+            procedure_name: updates.procedure_name !== undefined ? String(updates.procedure_name).trim() : prev.procedure_name,
+            date: updates.date !== undefined ? String(updates.date).trim() : prev.date,
+            amount: amt,
+            patient_paid_amount: paid,
+            payment_method_label: payMethod,
+            payment_type: isCorp ? 'corporate' : 'cash',
+            remaining_balance: isCorp ? 0 : Math.max(0, amt - paid),
+            company_claim_amount: isCorp ? Math.max(0, amt - paid) : 0,
+            status: updates.status || prev.status
+        };
+        try {
+            localStorage.setItem(apptKey, JSON.stringify(list));
+            const ovKey = this._k('alwagih_visit_overrides_v1');
+            const ov = JSON.parse(localStorage.getItem(ovKey) || '{}') || {};
+            ov[String(list[idx].id)] = { ...list[idx] };
+            if (list[idx].booking_code) ov[String(list[idx].booking_code)] = { ...list[idx] };
+            localStorage.setItem(ovKey, JSON.stringify(ov));
+        } catch (e) {}
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'revenue_edit',
+                entity: 'revenue',
+                entityId: String(list[idx].booking_code || list[idx].id),
+                summary: `تعديل إيراد (${list[idx].patient_name}): ${prev.procedure_name || ''} (${prev.amount || 0} ج.م) ← ${list[idx].procedure_name || ''} (${amt} ج.م • مدفوع: ${paid} ج.م)`
+            });
+        }
+        this._notifyFinancialsChanged();
+        if (typeof Utils !== 'undefined') Utils.showToast(`✅ تم تعديل الإيراد (${list[idx].patient_name}) بنجاح!`, 'success');
+        return true;
+    },
+
+    deleteRevenueRecord(recordId, skipConfirm = false) {
+        if (!this.canManageFinancials()) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ مسح الإيرادات متاح فقط لمدير العيادات ومدير الحسابات', 'error');
+            return false;
+        }
+        const apptKey = this._k('alwagih_appointments');
+        const list = this.getAllRevenues();
+        const target = list.find(a => String(a.id) === String(recordId) || String(a.booking_code) === String(recordId));
+        if (!target) return false;
+        if (!skipConfirm && typeof confirm === 'function' && !confirm(`تأكيد مسح الإيراد / الزيارة «${target.patient_name}» (${target.amount || 0} ج.م) نهائياً؟`)) return false;
+
+        const next = list.filter(a => a !== target);
+        try {
+            localStorage.setItem(apptKey, JSON.stringify(next));
+            const delKey = this._k('alwagih_deleted_visits_v1');
+            const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
+            if (target.id) delSet.add(String(target.id));
+            if (target.booking_code) delSet.add(String(target.booking_code));
+            localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
+        } catch (e) {}
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'revenue_delete',
+                entity: 'revenue',
+                entityId: String(target.booking_code || target.id),
+                summary: `مسح إيراد نهائياً: ${target.patient_name} — ${target.procedure_name || ''} (${target.amount || 0} ج.م)`
+            });
+        }
+        this._notifyFinancialsChanged();
+        if (typeof Utils !== 'undefined') Utils.showToast(`🗑️ تم مسح الإيراد (${target.patient_name}) نهائياً`, 'info');
+        return true;
+    },
+
+    clearAllRevenues(skipConfirm = false) {
+        if (!this.canManageFinancials()) return false;
+        const list = this.getAllRevenues();
+        if (!skipConfirm && typeof confirm === 'function' && !confirm(`⚠️ تأكيد مسح جميع الإيرادات والحجوزات (${list.length} سجل) في هذا الفرع نهائياً؟`)) return false;
+        try {
+            const delKey = this._k('alwagih_deleted_visits_v1');
+            const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
+            list.forEach(a => { if (a.id) delSet.add(String(a.id)); if (a.booking_code) delSet.add(String(a.booking_code)); });
+            localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
+            localStorage.setItem(this._k('alwagih_appointments'), '[]');
+        } catch (e) {}
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({ action: 'revenue_clear_all', entity: 'revenue', entityId: 'all', summary: `مسح جميع إيرادات وحجوزات الفرع (${list.length} سجل)` });
+        }
+        this._notifyFinancialsChanged();
+        if (typeof Utils !== 'undefined') Utils.showToast('🗑️ تم مسح جميع الإيرادات بنجاح', 'info');
+        return true;
+    },
+
+    openEditExpenseModal(expenseId, onSaved) {
+        if (!this.canManageFinancials()) return;
+        const exp = this.getAllExpenses().find(e => String(e.id) === String(expenseId));
+        if (!exp) return;
+        this._onFinSavedCb = onSaved || null;
+        document.getElementById('alwagih-edit-expense-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-edit-expense-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-[60] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-5 border border-rose-300 dark:border-rose-800 shadow-2xl space-y-3 text-xs text-slate-800 dark:text-slate-100">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                    <h3 class="text-sm font-black text-rose-700 dark:text-rose-300">✏️ تعديل بند المصروف</h3>
+                    <button type="button" onclick="document.getElementById('alwagih-edit-expense-modal')?.remove()" class="text-slate-400 font-bold">✕</button>
+                </div>
+                <div class="space-y-2.5">
+                    <div><label class="block font-bold mb-1">التاريخ</label><input type="date" id="ss-ee-date" value="${exp.date || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"></div>
+                    <div><label class="block font-bold mb-1">بيان المصروف *</label><input type="text" id="ss-ee-desc" value="${String(exp.description || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></div>
+                    <div><label class="block font-bold mb-1">المبلغ (ج.م) *</label><input type="number" id="ss-ee-amt" min="0" value="${Number(exp.amount || 0)}" class="w-full px-3 py-2 rounded-xl border border-rose-300 bg-white dark:bg-slate-950 font-mono font-black text-rose-700"></div>
+                    <div><label class="block font-bold mb-1">ملاحظات / القسم</label><input type="text" id="ss-ee-notes" value="${String(exp.notes || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="SheetsSync._submitEditExpense('${String(exp.id).replace(/'/g, "\\'")}')" class="btn-press px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow">💾 حفظ التعديل</button>
+                    <button type="button" onclick="document.getElementById('alwagih-edit-expense-modal')?.remove()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إلغاء</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    _submitEditExpense(expenseId) {
+        const ok = this.updateExpense(expenseId, {
+            date: document.getElementById('ss-ee-date')?.value || '',
+            description: document.getElementById('ss-ee-desc')?.value || '',
+            amount: Number(document.getElementById('ss-ee-amt')?.value || 0),
+            notes: document.getElementById('ss-ee-notes')?.value || ''
+        });
+        if (ok) {
+            document.getElementById('alwagih-edit-expense-modal')?.remove();
+            if (typeof this._onFinSavedCb === 'function') this._onFinSavedCb();
+            if (document.getElementById('alwagih-fin-ctrl-modal')) this._renderFinControlBody();
+        }
+    },
+
+    openEditRevenueModal(recordId, onSaved) {
+        if (!this.canManageFinancials()) return;
+        const rec = this.getAllRevenues().find(a => String(a.id) === String(recordId) || String(a.booking_code) === String(recordId));
+        if (!rec) return;
+        this._onFinSavedCb = onSaved || null;
+        document.getElementById('alwagih-edit-revenue-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-edit-revenue-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-[60] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-5 border border-emerald-300 dark:border-emerald-800 shadow-2xl space-y-3 text-xs text-slate-800 dark:text-slate-100">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                    <h3 class="text-sm font-black text-emerald-700 dark:text-emerald-300">✏️ تعديل سجل الإيراد (${rec.booking_code || rec.id})</h3>
+                    <button type="button" onclick="document.getElementById('alwagih-edit-revenue-modal')?.remove()" class="text-slate-400 font-bold">✕</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div><label class="block font-bold mb-1">اسم المريض</label><input type="text" id="ss-er-name" value="${String(rec.patient_name || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></div>
+                    <div><label class="block font-bold mb-1">الطبيب</label><input type="text" id="ss-er-doc" value="${String(rec.exam_doctor || rec.doctor_name || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"></div>
+                    <div><label class="block font-bold mb-1">الإجراء / الخدمة</label><input type="text" id="ss-er-proc" value="${String(rec.procedure_name || '').replace(/"/g, '&quot;')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold"></div>
+                    <div><label class="block font-bold mb-1">التاريخ</label><input type="date" id="ss-er-date" value="${rec.date || ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"></div>
+                    <div><label class="block font-bold mb-1">إجمالي القيمة (ج.م)</label><input type="number" id="ss-er-amt" min="0" value="${Number(rec.amount || 0)}" class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-white dark:bg-slate-950 font-mono font-black"></div>
+                    <div><label class="block font-bold mb-1">المدفوع فعلياً (ج.م)</label><input type="number" id="ss-er-paid" min="0" value="${Number(rec.patient_paid_amount ?? rec.amount ?? 0)}" class="w-full px-3 py-2 rounded-xl border border-emerald-400 bg-white dark:bg-slate-950 font-mono font-black text-emerald-700"></div>
+                    <div>
+                        <label class="block font-bold mb-1">طريقة الدفع</label>
+                        <select id="ss-er-pay" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="كاش" ${(rec.payment_method_label || 'كاش') === 'كاش' ? 'selected' : ''}>💵 كاش</option>
+                            <option value="فيزا" ${(rec.payment_method_label || '').includes('فيزا') ? 'selected' : ''}>💳 فيزا</option>
+                            <option value="فودافون كاش / إنستاباي" ${(rec.payment_method_label || '').includes('فودافون') || (rec.payment_method_label || '').includes('إنستا') ? 'selected' : ''}>📱 فودافون كاش / إنستاباي</option>
+                            <option value="تعاقد" ${rec.payment_type === 'corporate' ? 'selected' : ''}>🏢 تعاقد شركة / تأمين</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">الحالة</label>
+                        <select id="ss-er-st" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                            <option value="pending" ${rec.status === 'pending' ? 'selected' : ''}>قيد الانتظار</option>
+                            <option value="confirmed" ${rec.status === 'confirmed' ? 'selected' : ''}>مؤكد</option>
+                            <option value="completed" ${rec.status === 'completed' ? 'selected' : ''}>مكتمل</option>
+                            <option value="cancelled" ${rec.status === 'cancelled' ? 'selected' : ''}>ملغى</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="SheetsSync._submitEditRevenue('${String(rec.id).replace(/'/g, "\\'")}')" class="btn-press px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow">💾 حفظ التعديل</button>
+                    <button type="button" onclick="document.getElementById('alwagih-edit-revenue-modal')?.remove()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إلغاء</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    _submitEditRevenue(recordId) {
+        const ok = this.updateRevenueRecord(recordId, {
+            patient_name: document.getElementById('ss-er-name')?.value || '',
+            doctor_name: document.getElementById('ss-er-doc')?.value || '',
+            procedure_name: document.getElementById('ss-er-proc')?.value || '',
+            date: document.getElementById('ss-er-date')?.value || '',
+            amount: Number(document.getElementById('ss-er-amt')?.value || 0),
+            patient_paid_amount: Number(document.getElementById('ss-er-paid')?.value || 0),
+            payment_method_label: document.getElementById('ss-er-pay')?.value || 'كاش',
+            status: document.getElementById('ss-er-st')?.value || 'confirmed'
+        });
+        if (ok) {
+            document.getElementById('alwagih-edit-revenue-modal')?.remove();
+            if (typeof this._onFinSavedCb === 'function') this._onFinSavedCb();
+            if (document.getElementById('alwagih-fin-ctrl-modal')) this._renderFinControlBody();
+        }
+    },
+
+    _finCtrlTab: 'revenues',
+
+    openFinancialControlModal(initialTab = 'revenues') {
+        if (!this.canManageFinancials()) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⛔ مركز تعديل ومسح الإيرادات والمصروفات متاح حصرياً لمدير العيادات ومدير الحسابات', 'error');
+            return;
+        }
+        this._finCtrlTab = initialTab === 'expenses' ? 'expenses' : 'revenues';
+        document.getElementById('alwagih-fin-ctrl-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-fin-ctrl-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-6xl w-full p-5 sm:p-6 border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col max-h-[92vh] text-xs text-slate-800 dark:text-slate-100 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 shrink-0">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-600 to-rose-600 text-white flex items-center justify-center text-xl shadow-md">💼</span>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">مركز إدارة وتعديل ومسح الإيرادات والمصروفات (في كل اليوزرات)</h3>
+                            <p class="text-[11px] text-slate-500">صلاحية حصرية لمدير العيادات ومدير الحسابات — أي تعديل أو مسح يسمّع لحظياً في جميع الشاشات ويُوثّق في سجل التدقيق</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('alwagih-fin-ctrl-modal')?.remove()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold">✕</button>
+                </div>
+
+                <div id="fin-ctrl-kpis" class="grid grid-cols-3 gap-2.5 shrink-0"></div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="fin-ctrl-tab-revenues" onclick="SheetsSync._finCtrlTab='revenues'; SheetsSync._renderFinControlBody();" class="btn-press px-4 py-2 rounded-xl font-black">💰 جميع الإيرادات (كل اليوزرات)</button>
+                        <button type="button" id="fin-ctrl-tab-expenses" onclick="SheetsSync._finCtrlTab='expenses'; SheetsSync._renderFinControlBody();" class="btn-press px-4 py-2 rounded-xl font-black">💸 جميع المصروفات (كل اليوزرات)</button>
+                    </div>
+                    <input type="text" id="fin-ctrl-search" oninput="SheetsSync._renderFinControlBody()" placeholder="🔍 ابحث بالاسم أو الإجراء أو البيان أو التاريخ..." class="w-full sm:w-72 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                </div>
+
+                <div id="fin-ctrl-body" class="flex-1 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800"></div>
+            </div>
+        `;
+        document.body.appendChild(m);
+        this._renderFinControlBody();
+    },
+
+    _renderFinControlBody() {
+        const revs = this.getAllRevenues();
+        const exps = this.getAllExpenses();
+        const totRev = revs.filter(r => r.status !== 'cancelled' && r.status !== 'voided').reduce((s, r) => s + Number(r.amount || 0), 0);
+        const totExp = exps.reduce((s, e) => s + Number(e.amount || 0), 0);
+
+        const kpiBox = document.getElementById('fin-ctrl-kpis');
+        if (kpiBox) {
+            kpiBox.innerHTML = `
+                <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+                    <div class="text-[11px] font-bold text-emerald-700">💰 إجمالي الإيرادات (${revs.length} سجل)</div>
+                    <div class="text-lg font-black font-mono text-emerald-800 dark:text-emerald-300">${totRev.toLocaleString()} ج.م</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800">
+                    <div class="text-[11px] font-bold text-rose-700">💸 إجمالي المصروفات (${exps.length} بند)</div>
+                    <div class="text-lg font-black font-mono text-rose-700 dark:text-rose-300">${totExp.toLocaleString()} ج.م</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800">
+                    <div class="text-[11px] font-bold text-sky-700">📊 صافي الإيراد بعد المصروفات</div>
+                    <div class="text-lg font-black font-mono text-sky-800 dark:text-sky-300">${(totRev - totExp).toLocaleString()} ج.م</div>
+                </div>
+            `;
+        }
+
+        const btnR = document.getElementById('fin-ctrl-tab-revenues');
+        const btnE = document.getElementById('fin-ctrl-tab-expenses');
+        if (btnR && btnE) {
+            btnR.className = this._finCtrlTab === 'revenues' ? 'btn-press px-4 py-2 rounded-xl font-black bg-emerald-600 text-white shadow' : 'btn-press px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800';
+            btnE.className = this._finCtrlTab === 'expenses' ? 'btn-press px-4 py-2 rounded-xl font-black bg-rose-600 text-white shadow' : 'btn-press px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800';
+        }
+
+        const q = (document.getElementById('fin-ctrl-search')?.value || '').trim().toLowerCase();
+        const body = document.getElementById('fin-ctrl-body');
+        if (!body) return;
+
+        if (this._finCtrlTab === 'revenues') {
+            const list = revs.filter(r => !q || `${r.booking_code} ${r.patient_name} ${r.doctor_name} ${r.procedure_name} ${r.date}`.toLowerCase().includes(q));
+            body.innerHTML = `
+                <div class="p-2.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <span class="font-bold text-slate-600">عرض ${list.length} سجل إيراد</span>
+                    ${list.length > 0 ? `<button type="button" onclick="if(SheetsSync.clearAllRevenues()) SheetsSync._renderFinControlBody();" class="btn-press px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px]">🗑️ مسح جميع الإيرادات</button>` : ''}
+                </div>
+                <table class="w-full text-right text-xs">
+                    <thead class="bg-slate-100 dark:bg-slate-800 sticky top-0">
+                        <tr><th class="p-2.5">الكود / التاريخ</th><th class="p-2.5">المريض والطبيب</th><th class="p-2.5">الإجراء</th><th class="p-2.5">القيمة / المدفوع</th><th class="p-2.5">الدفع</th><th class="p-2.5 text-center">تعديل / مسح</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        ${list.slice(0, 120).map(r => {
+                            const rid = String(r.id || r.booking_code).replace(/'/g, "\\'");
+                            return `
+                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                <td class="p-2.5 font-mono text-[11px]"><div class="font-bold text-sky-700">${r.booking_code || r.id}</div><div class="text-slate-400">${r.date || 'مفتوح'}</div></td>
+                                <td class="p-2.5"><div class="font-black">${r.patient_name || '—'}</div><div class="text-[10px] text-slate-500">${r.exam_doctor || r.doctor_name || ''}</div></td>
+                                <td class="p-2.5 font-bold">${r.procedure_name || '—'}</td>
+                                <td class="p-2.5 font-mono"><div class="font-black text-emerald-700">${Number(r.amount || 0).toLocaleString()} ج.م</div><div class="text-[10px] text-slate-500">مدفوع: ${Number(r.patient_paid_amount ?? r.amount ?? 0).toLocaleString()}</div></td>
+                                <td class="p-2.5">${r.payment_method_label || (r.payment_type === 'corporate' ? 'تعاقد' : 'كاش')}</td>
+                                <td class="p-2.5 text-center">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button type="button" onclick="SheetsSync.openEditRevenueModal('${rid}')" class="btn-press px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-black text-[10px]">✏️ تعديل</button>
+                                        <button type="button" onclick="if(SheetsSync.deleteRevenueRecord('${rid}')) SheetsSync._renderFinControlBody();" class="btn-press px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-[10px]">🗑️ مسح</button>
+                                    </div>
+                                </td>
+                            </tr>`;
+                        }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">لا توجد إيرادات مسجلة حالياً</td></tr>`}
+                    </tbody>
+                </table>
+            `;
+        } else {
+            const list = exps.filter(e => !q || `${e.description} ${e.notes} ${e.date}`.toLowerCase().includes(q));
+            body.innerHTML = `
+                <div class="p-2.5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <span class="font-bold text-slate-600">عرض ${list.length} بند مصروف</span>
+                    ${list.length > 0 ? `<button type="button" onclick="if(SheetsSync.clearAllExpenses()) SheetsSync._renderFinControlBody();" class="btn-press px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px]">🗑️ مسح جميع المصروفات</button>` : ''}
+                </div>
+                <table class="w-full text-right text-xs">
+                    <thead class="bg-rose-50 dark:bg-slate-800 sticky top-0">
+                        <tr><th class="p-2.5">التاريخ</th><th class="p-2.5">بيان المصروف</th><th class="p-2.5">المبلغ</th><th class="p-2.5">ملاحظات / المصدر</th><th class="p-2.5 text-center">تعديل / مسح</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        ${list.map(e => {
+                            const eid = String(e.id).replace(/'/g, "\\'");
+                            return `
+                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                <td class="p-2.5 font-mono text-[11px] text-slate-500">${e.date || '—'}</td>
+                                <td class="p-2.5 font-black">${e.description}</td>
+                                <td class="p-2.5 font-mono font-black text-rose-600">${Number(e.amount || 0).toLocaleString()} ج.م</td>
+                                <td class="p-2.5 text-[11px] text-slate-500">${e.notes || '—'}</td>
+                                <td class="p-2.5 text-center">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button type="button" onclick="SheetsSync.openEditExpenseModal('${eid}')" class="btn-press px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-black text-[10px]">✏️ تعديل</button>
+                                        <button type="button" onclick="if(SheetsSync.deleteExpense('${eid}')) SheetsSync._renderFinControlBody();" class="btn-press px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-[10px]">🗑️ مسح</button>
+                                    </div>
+                                </td>
+                            </tr>`;
+                        }).join('') || `<tr><td colspan="5" class="py-8 text-center text-slate-400">لا توجد مصروفات مسجلة حالياً</td></tr>`}
+                    </tbody>
+                </table>
+            `;
+        }
     }
 };
 

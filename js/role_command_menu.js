@@ -497,6 +497,17 @@ const RoleCommandMenu = {
                 });
             }
 
+            if (isMgrMaster || isAcc) {
+                govItems.push({
+                    icon: '💼',
+                    label: 'تعديل ومسح الإيرادات والمصروفات (في كل اليوزرات)',
+                    desc: 'صلاحية مدير العيادات ومدير الحسابات لتعديل أو مسح أي إيراد أو مصروف في أي قسم/يوزر',
+                    badge: 'مالي شامل',
+                    badgeColor: 'rose',
+                    action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openFinancialControlModal('revenues')
+                });
+            }
+
             govItems.push({
                 icon: '🖨️',
                 label: 'ربط وإعداد الطابعات (حراري + ورقي / شبكة)',
@@ -506,7 +517,7 @@ const RoleCommandMenu = {
                     else if (!document.getElementById('alwagih-pm-auto-script')) {
                         const sc = document.createElement('script');
                         sc.id = 'alwagih-pm-auto-script';
-                        sc.src = this._rel('js/printer_manager.js?v=20261224v8');
+                        sc.src = this._rel('js/printer_manager.js?v=20261224v9');
                         sc.onload = () => { if (typeof PrinterManager !== 'undefined') PrinterManager.openSettingsModal('thermal'); };
                         document.body.appendChild(sc);
                     }
@@ -522,7 +533,7 @@ const RoleCommandMenu = {
                     else if (!document.getElementById('alwagih-sec-auto-script')) {
                         const sc = document.createElement('script');
                         sc.id = 'alwagih-sec-auto-script';
-                        sc.src = this._rel('js/security_shield.js?v=20261224v8');
+                        sc.src = this._rel('js/security_shield.js?v=20261224v9');
                         sc.onload = () => { if (typeof SecurityShield !== 'undefined') SecurityShield.openModal(); };
                         document.body.appendChild(sc);
                     }
@@ -539,7 +550,7 @@ const RoleCommandMenu = {
                     } else if (!document.getElementById('alwagih-sop-auto-script')) {
                         const sc = document.createElement('script');
                         sc.id = 'alwagih-sop-auto-script';
-                        sc.src = this._rel('js/floating_chatbot.js?v=20261224v8');
+                        sc.src = this._rel('js/floating_chatbot.js?v=20261224v9');
                         sc.onload = () => { if (typeof AlWagihSOP !== 'undefined') AlWagihSOP.openForCurrentRole(); };
                         document.body.appendChild(sc);
                     }
@@ -640,7 +651,7 @@ const RoleCommandMenu = {
         if (typeof PatientRegistry === 'undefined' && !document.getElementById('alwagih-pr-auto-script')) {
             const sc = document.createElement('script');
             sc.id = 'alwagih-pr-auto-script';
-            sc.src = this._rel('js/patient_registry.js?v=20261224v8');
+            sc.src = this._rel('js/patient_registry.js?v=20261224v9');
             document.body.appendChild(sc);
         }
 
@@ -648,7 +659,7 @@ const RoleCommandMenu = {
         if (page !== 'queue' && typeof AlWagihSOP === 'undefined' && !document.getElementById('alwagih-sop-auto-script')) {
             const sc2 = document.createElement('script');
             sc2.id = 'alwagih-sop-auto-script';
-            sc2.src = this._rel('js/floating_chatbot.js?v=20261224v8');
+            sc2.src = this._rel('js/floating_chatbot.js?v=20261224v9');
             document.body.appendChild(sc2);
         }
 
@@ -656,13 +667,13 @@ const RoleCommandMenu = {
         if (page !== 'queue' && typeof PrinterManager === 'undefined' && !document.getElementById('alwagih-pm-auto-script')) {
             const sc3 = document.createElement('script');
             sc3.id = 'alwagih-pm-auto-script';
-            sc3.src = this._rel('js/printer_manager.js?v=20261224v8');
+            sc3.src = this._rel('js/printer_manager.js?v=20261224v9');
             document.body.appendChild(sc3);
         }
         if (page !== 'queue' && typeof SecurityShield === 'undefined' && !document.getElementById('alwagih-sec-auto-script')) {
             const sc4 = document.createElement('script');
             sc4.id = 'alwagih-sec-auto-script';
-            sc4.src = this._rel('js/security_shield.js?v=20261224v8');
+            sc4.src = this._rel('js/security_shield.js?v=20261224v9');
             document.body.appendChild(sc4);
         }
 
