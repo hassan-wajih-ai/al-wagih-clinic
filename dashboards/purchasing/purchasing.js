@@ -152,14 +152,65 @@ const PurchasingApp = {
         if (typeof Utils !== 'undefined') Utils.showToast(`📦 تم استلام توريد (${po.id}) وإضافته لرصيد المخزن وترحيل التكلفة للدفتر المالي!`, 'success');
     },
 
+    _removeLinkedPOExpenses(poIds = []) {
+        const ids = new Set((poIds || []).map(x => String(x || '').trim()).filter(Boolean));
+        if (ids.size === 0) return;
+        const expKey = this._k('alwagih_local_expenses');
+        try {
+            const raw = localStorage.getItem(expKey);
+            if (!raw) return;
+            const list = JSON.parse(raw) || [];
+            const delKey = this._k('alwagih_deleted_expenses_v1');
+            const delSet = new Set(JSON.parse(localStorage.getItem(delKey) || '[]'));
+            const kept = list.filter(e => {
+                const hay = `${e.notes || ''} ${e.description || ''}`;
+                const matched = Array.from(ids).some(pid => hay.includes(pid));
+                if (matched && e.id) delSet.add(String(e.id));
+                return !matched;
+            });
+            localStorage.setItem(expKey, JSON.stringify(kept));
+            localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
+            if (typeof SheetsSync !== 'undefined' && typeof SheetsSync._notifyFinancialsChanged === 'function') {
+                SheetsSync._notifyFinancialsChanged();
+            }
+        } catch (e) {}
+    },
+
     deletePO(poId) {
         const list = this.getOrders();
         const po = list.find(x => x.id === poId);
         if (!po) return;
-        if (typeof confirm === 'function' && !confirm(`تأكيد حذف أمر الشراء (${po.id}) — ${po.item}؟`)) return;
+        if (typeof confirm === 'function' && !confirm(`تأكيد حذف أمر الشراء (${po.id}) — ${po.item} ومسح أي مصروف توريد مرتبط به؟`)) return;
         this.saveOrders(list.filter(x => x.id !== poId));
+        this._removeLinkedPOExpenses([po.id]);
         this.refreshAll();
-        if (typeof Utils !== 'undefined') Utils.showToast(`🗑️ تم حذف أمر الشراء (${po.id})`, 'info');
+        if (typeof Utils !== 'undefined') Utils.showToast(`🗑️ تم حذف أمر الشراء (${po.id}) وتصفية أي مبالغ مرتبطة به`, 'info');
+    },
+
+    clearAllOrders(skipConfirm = false) {
+        const list = this.getOrders();
+        if (list.length === 0) {
+            if (typeof Utils !== 'undefined') Utils.showToast('✅ لا توجد أوامر شراء أو توريدات حالياً (الرصيد 0 ج.م)', 'info');
+            return;
+        }
+        if (!skipConfirm && typeof confirm === 'function' && !confirm(`⚠️ تأكيد مسح جميع أوامر الشراء والتوريدات (${list.length} أمر) وتصفير إجمالي المشتريات والمصروفات المرتبطة بها؟`)) return;
+        const ids = list.map(o => o.id);
+        this.saveOrders([]);
+        this._removeLinkedPOExpenses(ids);
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({ action: 'po_clear_all', entity: 'purchasing', entityId: 'all', summary: `مسح وتصفير جميع أوامر الشراء والتوريدات (${list.length} أمر)` });
+        }
+        this.refreshAll();
+        if (typeof Utils !== 'undefined') Utils.showToast(`🗑️ تم مسح جميع أوامر الشراء والتوريدات (${list.length}) — الإجمالي الآن 0 ج.م`, 'info');
+    },
+
+    clearAllSuppliers(skipConfirm = false) {
+        const list = this.getSuppliers();
+        if (list.length === 0) return;
+        if (!skipConfirm && typeof confirm === 'function' && !confirm(`⚠️ تأكيد مسح جميع الموردين (${list.length} مورد)؟`)) return;
+        this.saveSuppliers([]);
+        this.refreshAll();
+        if (typeof Utils !== 'undefined') Utils.showToast('🗑️ تم مسح قائمة الموردين بالكامل', 'info');
     },
 
     printPO(poId) {

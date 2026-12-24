@@ -190,6 +190,25 @@ const WarehouseEngine = {
         this._renderBody();
     },
 
+    clearAllItems(skipConfirm = false) {
+        const items = this.getItems();
+        if (items.length === 0) {
+            if (typeof Utils !== 'undefined') Utils.showToast('✅ المخزن فارغ بالفعل (القيمة 0 ج.م)', 'info');
+            return;
+        }
+        if (!skipConfirm && typeof confirm === 'function' && !confirm(`⚠️ تأكيد مسح وتصفير جميع أصناف المخزن (${items.length} صنف)؟`)) return;
+        this.saveItems([]);
+        if (typeof Utils !== 'undefined') Utils.showToast('🗑️ تم مسح وتصفير جميع أصناف المخزن — القيمة الآن 0 ج.م', 'info');
+        this._renderBody();
+    },
+
+    clearLedger(skipConfirm = false) {
+        if (!skipConfirm && typeof confirm === 'function' && !confirm('⚠️ تأكيد مسح سجل حركات التوريد والصرف بالكامل؟')) return;
+        localStorage.setItem(this._k(this.LEDGER_KEY), '[]');
+        if (typeof Utils !== 'undefined') Utils.showToast('🗑️ تم مسح سجل الحركات المخزنية بالكامل', 'info');
+        this._renderBody();
+    },
+
     /**
      * تسوية جرد فعلي (Physical Stocktaking)
      */
@@ -333,6 +352,7 @@ const WarehouseEngine = {
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="px-3 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-mono font-black">قيمة المخزون: ${totalVal.toLocaleString()} ج.م</span>
                         <button type="button" onclick="WarehouseEngine.openWarehouseModal('in')" class="btn-press px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black">➕ إضافة / توريد صنف</button>
+                        ${items.length > 0 ? `<button type="button" onclick="WarehouseEngine.clearAllItems()" class="btn-press px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black">🗑️ مسح الكل</button>` : ''}
                     </div>
                 </div>
                 <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">

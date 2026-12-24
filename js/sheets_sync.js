@@ -1791,6 +1791,7 @@ function doPost(e) {
             list.forEach(a => { if (a.id) delSet.add(String(a.id)); if (a.booking_code) delSet.add(String(a.booking_code)); });
             localStorage.setItem(delKey, JSON.stringify(Array.from(delSet)));
             localStorage.setItem(this._k('alwagih_appointments'), '[]');
+            localStorage.setItem(this._k('alwagih_monthly_claims_v1'), '[]');
         } catch (e) {}
         if (typeof AuditLog !== 'undefined') {
             AuditLog.log({ action: 'revenue_clear_all', entity: 'revenue', entityId: 'all', summary: `مسح جميع إيرادات وحجوزات الفرع (${list.length} سجل)` });

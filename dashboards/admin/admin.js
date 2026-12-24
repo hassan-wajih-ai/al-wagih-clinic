@@ -101,13 +101,59 @@ const ClinicAdminApp = {
         this.attendanceLogs = this.getMockAttendanceLogs();
         this.penalties = this.getMockPenalties();
         this.roster = this.getMockRoster();
-        this.suppliers = this.getMockSuppliers();
-        this.inventory = this.getMockInventory();
-        this.contracts = this.getMockContracts();
+        const _bk = (k) => (typeof BranchManager !== 'undefined' && BranchManager.storageKey) ? BranchManager.storageKey(k) : k;
+        const loadRealSuppliers = () => {
+            try {
+                const raw = localStorage.getItem(_bk('alwagih_pur_suppliers_v1'));
+                if (raw !== null) {
+                    const arr = JSON.parse(raw) || [];
+                    const orders = JSON.parse(localStorage.getItem(_bk('alwagih_pur_orders_v1')) || '[]') || [];
+                    return arr.map(s => {
+                        const supOrders = orders.filter(o => o.supplier === s.name && o.status !== 'cancelled');
+                        const due = supOrders.filter(o => o.status !== 'received').reduce((sum, o) => sum + Number(o.total || 0), 0);
+                        const lastDt = supOrders[0]?.date || '—';
+                        return { id: s.id, name: s.name, contact_name: s.category || 'مورد طبي', phone: s.phone || '—', last_order_date: lastDt, balance_due: due };
+                    });
+                }
+            } catch (e) {}
+            return [];
+        };
+        const loadRealOrders = () => {
+            try {
+                const raw = localStorage.getItem(_bk('alwagih_pur_orders_v1'));
+                if (raw !== null) {
+                    const arr = JSON.parse(raw) || [];
+                    return arr.map(o => {
+                        const tot = Number(o.total || (Number(o.qty || 0) * Number(o.unitCost || 0)));
+                        const isRec = o.status === 'received';
+                        return {
+                            id: o.id,
+                            po_number: o.id,
+                            supplier_name: o.supplier || 'مورد',
+                            supplier_phone: '—',
+                            order_date: o.date || '',
+                            items_count: Number(o.qty || 1),
+                            item_name: o.item || '',
+                            total_amount: tot,
+                            paid_amount: isRec ? tot : 0,
+                            remaining_amount: isRec ? 0 : tot,
+                            payment_status: isRec ? 'paid' : 'pending',
+                            tax_invoice_no: o.id
+                        };
+                    });
+                }
+            } catch (e) {}
+            return [];
+        };
+        this._loadRealSuppliers = loadRealSuppliers;
+        this._loadRealOrders = loadRealOrders;
+        this.suppliers = loadRealSuppliers();
+        this.inventory = (typeof WarehouseEngine !== 'undefined') ? WarehouseEngine.getItems() : ((typeof CatalogManager !== 'undefined') ? CatalogManager.getInventory() : []);
+        this.contracts = (typeof CatalogManager !== 'undefined') ? CatalogManager.getContracts() : this.getMockContracts();
         this.employees = this.getMockEmployees();
-        this.patientVisits = this.getMockPatientVisits();
-        this.financialReportData = this.getMockFinancialReportData();
-        this.procurementOrders = this.getMockProcurementOrders();
+        this.patientVisits = (typeof SheetsSync !== 'undefined' && SheetsSync.getAllRevenues) ? SheetsSync.getAllRevenues() : [];
+        this.financialReportData = {};
+        this.procurementOrders = loadRealOrders();
         this.analyticsStatsData = this.getMockAnalyticsStatsData();
         this.labCatalog = (typeof CatalogManager !== 'undefined') ? CatalogManager.getLabTests() : this.getMockLabCatalog();
         this.labOrders = this.getMockLabOrders();
@@ -634,44 +680,53 @@ const ClinicAdminApp = {
         `).join('');
     },
 
-    // 6. نظام المشتريات والموردين
+    // 6. نظام المشتريات والموردين (مربوط لحظياً بسجل المشتريات والتوريدات الحقيقي)
     renderSuppliers() {
         const tbody = document.getElementById('suppliers-table-body');
         if (!tbody) return;
-
+        if (typeof this._loadRealSuppliers === 'function') this.suppliers = this._loadRealSuppliers();
+        if (!this.suppliers || this.suppliers.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد أرصدة موردين أو توريدات مسجلة حالياً (الرصيد 0 ج.م)</td></tr>`;
+            return;
+        }
         tbody.innerHTML = this.suppliers.map(s => `
             <tr class="hover:bg-slate-50 border-b border-slate-100 text-xs">
                 <td class="py-3 px-4 font-bold text-slate-900">${s.name}</td>
                 <td class="py-3 px-4 text-slate-600">${s.contact_name}</td>
                 <td class="py-3 px-4 font-mono text-slate-600">${s.phone}</td>
                 <td class="py-3 px-4 font-mono text-slate-700">${s.last_order_date || '—'}</td>
-                <td class="py-3 px-4 font-mono font-bold text-rose-700">${Utils.formatCurrency(s.balance_due)}</td>
+                <td class="py-3 px-4 font-mono font-bold ${Number(s.balance_due || 0) > 0 ? 'text-rose-700' : 'text-emerald-700'}">${Utils.formatCurrency(s.balance_due || 0)}</td>
                 <td class="py-3 px-4 text-center">
-                    <button onclick="Utils.showToast('تم فتح أمر شراء جديد للمورد', 'info')" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">
-                        + أمر شراء
-                    </button>
+                    <a href="../purchasing/index.html" class="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">
+                        🛒 إدارة التوريد
+                    </a>
                 </td>
             </tr>
         `).join('');
     },
 
-    // 7. جرد المخزن المتقدم مع رقم التشغيلة
+    // 7. جرد المخزن المتقدم (مربوط لحظياً بمحرك المخازن الحقيقي)
     renderInventory() {
         const tbody = document.getElementById('inventory-table-body');
         if (!tbody) return;
-
+        if (typeof WarehouseEngine !== 'undefined') this.inventory = WarehouseEngine.getItems();
+        if (!this.inventory || this.inventory.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">المخزن فارغ حالياً (قيمة المخزون 0 ج.م)</td></tr>`;
+            return;
+        }
         tbody.innerHTML = this.inventory.map(item => {
-            const isLow = item.quantity <= item.min_threshold;
+            const minT = Number(item.min_qty ?? item.min_threshold ?? 5);
+            const isLow = Number(item.quantity || 0) <= minT;
             return `
                 <tr class="hover:bg-slate-50 border-b border-slate-100 text-xs">
                     <td class="py-3 px-4 font-bold text-slate-900">${item.name}</td>
-                    <td class="py-3 px-4 text-slate-600">${item.category}</td>
-                    <td class="py-3 px-4 font-mono text-slate-500">${item.batch_number || 'BATCH-2026-A'}</td>
-                    <td class="py-3 px-4 font-mono font-bold text-slate-800">${item.quantity} ${item.unit}</td>
+                    <td class="py-3 px-4 text-slate-600">${item.category || 'مستلزمات طبية'}</td>
+                    <td class="py-3 px-4 font-mono text-slate-500">${item.batch || item.batch_number || '—'}</td>
+                    <td class="py-3 px-4 font-mono font-bold text-slate-800">${Number(item.quantity || 0)} ${item.unit || 'وحدة'}</td>
                     <td class="py-3 px-4">
                         ${isLow ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 animate-pulse">⚠️ رصيد حرج</span>' : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">متوفر</span>'}
                     </td>
-                    <td class="py-3 px-4 font-mono text-slate-600">${item.expiry_date}</td>
+                    <td class="py-3 px-4 font-mono text-slate-600">${item.expiry_date || '—'}</td>
                     <td class="py-3 px-4 text-center">
                         <button onclick="ClinicAdminApp.adjustStock('${item.id}', 10)" class="px-2 py-1 text-[10px] font-bold rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200">
                             + توريد 10
@@ -718,7 +773,9 @@ const ClinicAdminApp = {
 
         if (kpiCrm) kpiCrm.textContent = `${this.crmPatients.length} مرضى`;
         if (kpiAtt) kpiAtt.textContent = `${this.attendanceLogs.length} حاضرين بالبصمة`;
-        if (kpiSup) kpiSup.textContent = Utils.formatCurrency(48500);
+        if (typeof this._loadRealOrders === 'function') this.procurementOrders = this._loadRealOrders();
+        const liveSuppliersBalance = (this.procurementOrders || []).reduce((s, o) => s + Number(o.remaining_amount || 0), 0);
+        if (kpiSup) kpiSup.textContent = Utils.formatCurrency(liveSuppliersBalance);
         if (kpiCon) kpiCon.textContent = `${this.contracts.length} شركات`;
 
         // Mini CRM KPIs
@@ -1741,42 +1798,84 @@ const ClinicAdminApp = {
     },
 
     renderFinancialReport() {
-        const fin = this.financialReportData || {};
+        const exact = (typeof SheetsSync !== 'undefined' && SheetsSync.computeExactFinancialSummary)
+            ? SheetsSync.computeExactFinancialSummary()
+            : null;
+        const k = exact ? exact.kpis : { totalCollected: 0, corporateClaims: 0, totalExpenses: 0, netProfit: 0 };
         const elCash = document.getElementById('fin-kpi-cash');
         const elCorp = document.getElementById('fin-kpi-corp');
         const elExp = document.getElementById('fin-kpi-exp');
         const elProfit = document.getElementById('fin-kpi-profit');
 
-        if (elCash) elCash.textContent = Utils.formatCurrency(fin.totalCash || 0);
-        if (elCorp) elCorp.textContent = Utils.formatCurrency(fin.totalCorporate || 0);
-        if (elExp) elExp.textContent = Utils.formatCurrency(fin.totalExpenses || 0);
-        if (elProfit) elProfit.textContent = Utils.formatCurrency(fin.netProfit || 0);
+        if (elCash) elCash.textContent = Utils.formatCurrency(k.totalCollected || 0);
+        if (elCorp) elCorp.textContent = Utils.formatCurrency(k.corporateClaims || 0);
+        if (elExp) elExp.textContent = Utils.formatCurrency(k.totalExpenses || 0);
+        if (elProfit) elProfit.textContent = Utils.formatCurrency(k.netProfit || 0);
+
+        const revs = (typeof SheetsSync !== 'undefined' && SheetsSync.getAllRevenues) ? SheetsSync.getAllRevenues().filter(r => r.status !== 'cancelled' && r.status !== 'voided') : [];
+        const exps = (typeof SheetsSync !== 'undefined' && SheetsSync.getAllExpenses) ? SheetsSync.getAllExpenses() : [];
+        const txs = [];
+        revs.forEach(r => {
+            const isCorp = r.payment_type === 'corporate';
+            txs.push({
+                ref_no: r.booking_code || r.id,
+                date: r.date || '',
+                type: isCorp ? 'corporate_claim' : 'income',
+                description: `${r.patient_name || 'مريض'} — ${r.procedure_name || 'كشف / جلسة'}`,
+                account: isCorp ? (r.contract_name || 'مطالبات شركات') : (r.payment_method_label || 'الخزينة النقدية'),
+                credit: Number(r.patient_paid_amount !== undefined ? r.patient_paid_amount : (r.amount || 0)),
+                debit: 0
+            });
+        });
+        exps.forEach(e => {
+            txs.push({
+                ref_no: String(e.id || 'EXP').slice(-6),
+                date: e.date || '',
+                type: 'expense',
+                description: e.description || 'مصروف تشغيلي',
+                account: e.payment_method || 'مصروفات الخزنة',
+                credit: 0,
+                debit: Number(e.amount || 0)
+            });
+        });
+        txs.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        let running = (typeof SheetsSync !== 'undefined' && SheetsSync.getOpeningTreasuryBalance) ? SheetsSync.getOpeningTreasuryBalance() : 0;
+        for (let i = txs.length - 1; i >= 0; i--) {
+            running = Math.round((running + Number(txs[i].credit || 0) - Number(txs[i].debit || 0)) * 100) / 100;
+            txs[i].balance = running;
+        }
+        this.financialReportData = { totalCash: k.totalCollected || 0, totalCorporate: k.corporateClaims || 0, totalExpenses: k.totalExpenses || 0, netProfit: k.netProfit || 0, transactions: txs };
 
         const tbody = document.getElementById('financial-report-table-body');
-        if (tbody && fin.transactions) {
-            tbody.innerHTML = fin.transactions.map((tx, idx) => {
-                const isCredit = Number(tx.credit || 0) > 0;
-                return `
-                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition border-b border-slate-100 dark:border-slate-800 text-xs">
-                        <td class="py-3 px-3 font-mono font-bold text-slate-500">#${tx.ref_no}</td>
-                        <td class="py-3 px-3 text-slate-600 dark:text-slate-300">${tx.date}</td>
-                        <td class="py-3 px-3">
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isCredit ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'}">
-                                ${tx.type === 'income' ? 'إيراد كشوفات' : (tx.type === 'corporate_claim' ? 'مطالبة تأمين' : 'مصروف تشغيلي')}
-                            </span>
-                        </td>
-                        <td class="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">${tx.description}</td>
-                        <td class="py-3 px-3 text-slate-500 dark:text-slate-400">${tx.account}</td>
-                        <td class="py-3 px-3 font-mono font-bold text-emerald-600 dark:text-emerald-400">${tx.credit ? Utils.formatCurrency(tx.credit) : '—'}</td>
-                        <td class="py-3 px-3 font-mono font-bold text-rose-600 dark:text-rose-400">${tx.debit ? Utils.formatCurrency(tx.debit) : '—'}</td>
-                        <td class="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white">${Utils.formatCurrency(tx.balance)}</td>
-                    </tr>
-                `;
-            }).join('');
+        if (tbody) {
+            if (txs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">لا توجد حركات مالية مسجلة حالياً (الإجمالي 0 ج.م)</td></tr>`;
+            } else {
+                tbody.innerHTML = txs.slice(0, 120).map(tx => {
+                    const isCredit = Number(tx.credit || 0) > 0;
+                    return `
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition border-b border-slate-100 dark:border-slate-800 text-xs">
+                            <td class="py-3 px-3 font-mono font-bold text-slate-500">#${tx.ref_no}</td>
+                            <td class="py-3 px-3 text-slate-600 dark:text-slate-300">${tx.date || '—'}</td>
+                            <td class="py-3 px-3">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isCredit ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'}">
+                                    ${tx.type === 'income' ? 'إيراد كشوفات' : (tx.type === 'corporate_claim' ? 'مطالبة تأمين' : 'مصروف تشغيلي')}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">${tx.description}</td>
+                            <td class="py-3 px-3 text-slate-500 dark:text-slate-400">${tx.account}</td>
+                            <td class="py-3 px-3 font-mono font-bold text-emerald-600 dark:text-emerald-400">${tx.credit ? Utils.formatCurrency(tx.credit) : '—'}</td>
+                            <td class="py-3 px-3 font-mono font-bold text-rose-600 dark:text-rose-400">${tx.debit ? Utils.formatCurrency(tx.debit) : '—'}</td>
+                            <td class="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white">${Utils.formatCurrency(tx.balance)}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
         }
     },
 
     renderProcurementReport() {
+        if (typeof this._loadRealOrders === 'function') this.procurementOrders = this._loadRealOrders();
         const orders = this.procurementOrders || [];
         const totalAmount = orders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
         const paidAmount = orders.reduce((sum, o) => sum + Number(o.paid_amount || 0), 0);
@@ -1792,21 +1891,25 @@ const ClinicAdminApp = {
 
         const tbody = document.getElementById('procurement-report-table-body');
         if (tbody) {
-            tbody.innerHTML = orders.map((ord, idx) => `
+            if (orders.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">لا توجد أوامر شراء أو توريدات حالياً (الإجمالي 0 ج.م)</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = orders.map(ord => `
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition border-b border-slate-100 dark:border-slate-800 text-xs">
                     <td class="py-3 px-3 font-mono font-bold text-sky-600 dark:text-sky-400">${ord.po_number}</td>
                     <td class="py-3 px-3">
                         <div class="font-bold text-slate-900 dark:text-white">${ord.supplier_name}</div>
-                        <div class="text-[11px] text-slate-400">${ord.supplier_phone}</div>
+                        <div class="text-[11px] text-slate-400">${ord.item_name || ord.supplier_phone}</div>
                     </td>
                     <td class="py-3 px-3 text-slate-600 dark:text-slate-300">${ord.order_date}</td>
-                    <td class="py-3 px-3 font-bold">${ord.items_count} أصناف</td>
+                    <td class="py-3 px-3 font-bold">${ord.items_count}</td>
                     <td class="py-3 px-3 font-mono font-bold text-slate-900 dark:text-white">${Utils.formatCurrency(ord.total_amount)}</td>
                     <td class="py-3 px-3 font-mono text-emerald-600 dark:text-emerald-400 font-bold">${Utils.formatCurrency(ord.paid_amount)}</td>
                     <td class="py-3 px-3 font-mono text-rose-600 dark:text-rose-400 font-bold">${Utils.formatCurrency(ord.remaining_amount)}</td>
                     <td class="py-3 px-3">
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold ${ord.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'}">
-                            ${ord.payment_status === 'paid' ? 'مسدد بالكامل' : 'آجل معلق'}
+                            ${ord.payment_status === 'paid' ? 'تم التوريد والسداد' : 'قيد التوريد'}
                         </span>
                     </td>
                     <td class="py-3 px-3 font-mono text-slate-400">${ord.tax_invoice_no}</td>
@@ -5398,58 +5501,40 @@ const ClinicAdminApp = {
     // 2. مركز القيادة المالية ودورة الإيرادات (Financial Command Center & RCM)
     // ==========================================
     renderFinCommand() {
-        if (typeof EnterpriseSystems === 'undefined' || !EnterpriseSystems.financialCommand) return;
-        const fc = EnterpriseSystems.financialCommand;
+        const fc = (typeof EnterpriseSystems !== 'undefined' && EnterpriseSystems.financialCommand) ? EnterpriseSystems.financialCommand : {};
+        const exact = (typeof SheetsSync !== 'undefined' && SheetsSync.computeExactFinancialSummary) ? SheetsSync.computeExactFinancialSummary().kpis : null;
+        const grossRev = exact ? exact.totalRevenue : 0;
+        const opex = exact ? exact.totalExpenses : 0;
+        const netProf = exact ? exact.netProfit : 0;
+        const treasuryBal = exact ? exact.treasuryBalance : 0;
+        const corpClaims = exact ? exact.corporateClaims : 0;
+        const netPct = grossRev > 0 ? Math.round((netProf / grossRev) * 100) : 0;
 
-        // 1. Render P&L
+        // 1. Render Live P&L (مربوط 100% بالأرقام الفعلية للفرع — يصبح 0 عند مسح البيانات)
         const pAndLContainer = document.getElementById('fincommand-pandl-container');
-        if (pAndLContainer && fc.monthlyPAndL) {
-            const pl = fc.monthlyPAndL;
+        if (pAndLContainer) {
             pAndLContainer.innerHTML = `
                 <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
                     <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-center">
-                        <span class="text-[10px] text-slate-400 font-bold block">إجمالي الإيرادات</span>
-                        <span class="text-base font-black text-slate-900 dark:text-white font-mono">${pl.grossRevenue.toLocaleString()} ج.م</span>
+                        <span class="text-[10px] text-slate-400 font-bold block">إجمالي الإيرادات الفعلية</span>
+                        <span class="text-base font-black text-slate-900 dark:text-white font-mono">${grossRev.toLocaleString()} ج.م</span>
                     </div>
                     <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-center">
-                        <span class="text-[10px] text-slate-400 font-bold block">التكاليف المباشرة (COGS)</span>
-                        <span class="text-base font-black text-rose-600 font-mono">${pl.directCosts.toLocaleString()} ج.م</span>
+                        <span class="text-[10px] text-slate-400 font-bold block">المحصّل الفعلي بالخزنة</span>
+                        <span class="text-base font-black text-emerald-600 font-mono">${(exact ? exact.totalCollected : 0).toLocaleString()} ج.م</span>
                     </div>
                     <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-center">
-                        <span class="text-[10px] text-slate-400 font-bold block">مجمل الربح (Gross Margin)</span>
-                        <span class="text-base font-black text-emerald-600 font-mono">${pl.grossMargin.toLocaleString()} ج.م (${pl.grossMarginPct}%)</span>
+                        <span class="text-[10px] text-slate-400 font-bold block">المصروفات التشغيلية</span>
+                        <span class="text-base font-black text-rose-600 font-mono">${opex.toLocaleString()} ج.م</span>
                     </div>
-                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 text-center">
-                        <span class="text-[10px] text-slate-400 font-bold block">المصروفات التشغيلية (OpEx)</span>
-                        <span class="text-base font-black text-amber-600 font-mono">${pl.opex.toLocaleString()} ج.م</span>
+                    <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-center">
+                        <span class="text-[10px] text-amber-700 dark:text-amber-300 font-bold block">🏦 رصيد الخزنة الفعلي</span>
+                        <span class="text-base font-black text-amber-800 dark:text-amber-200 font-mono">${treasuryBal.toLocaleString()} ج.م</span>
                     </div>
                     <div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-center col-span-2 sm:col-span-1">
-                        <span class="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold block">صافي الربح الشهري</span>
-                        <span class="text-base font-black text-emerald-600 font-mono">${pl.netProfit.toLocaleString()} ج.م (${pl.netMarginPct}%)</span>
+                        <span class="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold block">صافي الربح الفعلي</span>
+                        <span class="text-base font-black text-emerald-600 font-mono">${netProf.toLocaleString()} ج.م (${netPct}%)</span>
                     </div>
-                </div>
-
-                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 mt-4">
-                    <table class="w-full text-right text-xs">
-                        <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
-                            <tr>
-                                <th class="p-2.5">البند المالي</th>
-                                <th class="p-2.5">التصنيف</th>
-                                <th class="p-2.5 text-left font-mono">القيمة الشهرية (ج.م)</th>
-                                <th class="p-2.5 text-left font-mono">النسبة من الإيراد</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                            ${pl.breakdown.map(b => `
-                                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                    <td class="p-2.5 font-bold text-slate-800 dark:text-slate-200">${b.item}</td>
-                                    <td class="p-2.5 text-[11px] text-slate-500">${b.category}</td>
-                                    <td class="p-2.5 text-left font-mono font-bold text-slate-900 dark:text-white">${b.amount.toLocaleString()} ج.م</td>
-                                    <td class="p-2.5 text-left font-mono text-slate-500">${b.pctOfRevenue}%</td>
-                                </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
                 </div>
             `;
         }
@@ -5497,26 +5582,30 @@ const ClinicAdminApp = {
             `).join('');
         }
 
-        // 4. Render AR Aging
+        // 4. Render Live AR Aging (مطالبات الشركات الحقيقية فقط — 0 عند المسح)
         const arContainer = document.getElementById('fincommand-araging-container');
-        if (arContainer && fc.arAging) {
-            arContainer.innerHTML = fc.arAging.buckets.map(b => {
-                const isLate = b.days === '61 - 90 يوم' || b.days === 'أكثر من 90 يوم';
-                return `
-                <div class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-black text-slate-900 dark:text-white">${b.days}</span>
-                        <span class="text-xs font-black font-mono ${isLate ? 'text-rose-600' : 'text-slate-800 dark:text-slate-200'}">${b.amount.toLocaleString()} ج.م (${b.percentage}%)</span>
-                    </div>
-                    <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                        <div class="${isLate ? 'bg-rose-500' : 'bg-emerald-500'} h-2 rounded-full" style="width: ${b.percentage}%"></div>
-                    </div>
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
-                        <span>الشركات المتأخرة: ${b.companies}</span>
-                        <span class="font-bold ${isLate ? 'text-rose-500' : 'text-slate-500'}">${b.riskLevel}</span>
-                    </div>
-                </div>`;
-            }).join('');
+        if (arContainer) {
+            const liveClaims = (typeof InsuranceClaims !== 'undefined' && InsuranceClaims.getClaims) ? InsuranceClaims.getClaims() : [];
+            const liveInv = (typeof InsuranceClaims !== 'undefined' && InsuranceClaims.collectCorporateInvoices) ? InsuranceClaims.collectCorporateInvoices('') : [];
+            const totIssued = liveClaims.reduce((s, c) => s + Number(c.totalClaimed || 0), 0);
+            const totPendingInv = liveInv.reduce((s, i) => s + Number(i.claimAmount || 0), 0);
+            const totUncollected = Math.max(0, totIssued - liveClaims.reduce((s, c) => s + Number(c.collectedAmount || 0), 0));
+            const totalAr = Math.max(corpClaims, totPendingInv, totUncollected);
+            if (totalAr <= 0 && liveClaims.length === 0) {
+                arContainer.innerHTML = `<div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 text-center text-xs font-black text-emerald-700">✅ لا توجد مطالبات شركات أو مديونيات معلّقة حالياً (إجمالي المطالبات: 0 ج.م)</div>`;
+            } else {
+                arContainer.innerHTML = `
+                    <div class="p-3.5 rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-slate-900 shadow-sm space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-black text-purple-900 dark:text-purple-200">🏢 إجمالي مطالبات التعاقدات والشركات الفعلية</span>
+                            <span class="font-mono font-black text-purple-700">${totalAr.toLocaleString()} ج.م</span>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <span>فواتير جاهزة للمطالبة: <strong>${liveInv.length}</strong> • مطالبات صادرة: <strong>${liveClaims.length}</strong></span>
+                            <button type="button" onclick="if(typeof InsuranceClaims!=='undefined') InsuranceClaims.openModal('claims')" class="px-3 py-1 rounded-xl bg-purple-600 text-white font-black text-[10px]">📑 فتح إدارة المطالبات والمسح</button>
+                        </div>
+                    </div>`;
+            }
         }
 
         // 5. Render Cashflow Forecasts
@@ -6498,6 +6587,12 @@ const ClinicAdminApp = {
                 this.renderAdminDailyFinancialTable();
                 this.renderAdminExpensesTable();
                 this.renderAdminDoctorsAndProcs();
+                this.renderSuppliers();
+                this.renderInventory();
+                this.renderFinancialReport();
+                this.renderProcurementReport();
+                this.renderFinCommand();
+                this.updateKPIs();
 
                 if (showToast && typeof Utils !== 'undefined') {
                     Utils.showToast(bundle.isolatedLocalBranch

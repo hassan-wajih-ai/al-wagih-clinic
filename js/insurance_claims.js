@@ -80,16 +80,19 @@ const InsuranceClaims = {
     },
 
     /**
-     * جمع كافة فواتير شركات التعاقد من العيادات والمعمل والأشعة لشهر محدد
+     * جمع كافة فواتير شركات التعاقد من العيادات والمعمل والأشعة لشهر محدد (مع استبعاد أي سجل محذوف أو ملغي)
      */
     collectCorporateInvoices(ym = '') {
         const items = [];
+        let delVis = new Set();
+        try { delVis = new Set(JSON.parse(localStorage.getItem(this._k('alwagih_deleted_visits_v1')) || '[]')); } catch (e) {}
+
         try {
             const appts = JSON.parse(localStorage.getItem(this._k('alwagih_appointments')) || '[]') || [];
-            appts.filter(a => a && a.status !== 'cancelled' && (a.payment_type === 'corporate' || Number(a.company_claim_amount || 0) > 0)).forEach(a => {
+            appts.filter(a => a && !delVis.has(String(a.id)) && !delVis.has(String(a.booking_code || '')) && a.status !== 'cancelled' && a.status !== 'voided' && (a.payment_type === 'corporate' || Number(a.company_claim_amount || 0) > 0)).forEach(a => {
                 const d = String(a.date || '').slice(0, 10);
                 if (ym && d && !d.startsWith(ym)) return;
-                const claimAmt = Number(a.company_claim_amount || a.amount || 0);
+                const claimAmt = Number(a.company_claim_amount !== undefined ? a.company_claim_amount : (a.amount || 0));
                 if (claimAmt <= 0) return;
                 items.push({
                     ref: a.booking_code || a.id,
@@ -107,10 +110,11 @@ const InsuranceClaims = {
         } catch (e) {}
         try {
             const labs = JSON.parse(localStorage.getItem(this._k('alwagih_lab_orders')) || '[]') || [];
-            labs.filter(o => o && o.payment_type === 'corporate' && Number(o.net_cost || 0) > Number(o.paid || 0)).forEach(o => {
+            labs.filter(o => o && o.status !== 'cancelled' && o.payment_type === 'corporate' && Number(o.net_cost || 0) > Number(o.paid || 0)).forEach(o => {
                 const d = String(o.created_at || '').slice(0, 10);
                 if (ym && d && !d.startsWith(ym)) return;
                 const claimAmt = Math.max(0, Number(o.net_cost || 0) - Number(o.paid || 0));
+                if (claimAmt <= 0) return;
                 items.push({
                     ref: o.sample_barcode || o.id,
                     date: d,
@@ -127,10 +131,11 @@ const InsuranceClaims = {
         } catch (e) {}
         try {
             const rads = JSON.parse(localStorage.getItem(this._k('alwagih_rad_orders')) || '[]') || [];
-            rads.filter(o => o && Number(o.net_cost || 0) > Number(o.paid || 0) && String(o.payment_type || '').includes('corp')).forEach(o => {
+            rads.filter(o => o && o.status !== 'cancelled' && Number(o.net_cost || 0) > Number(o.paid || 0) && String(o.payment_type || '').includes('corp')).forEach(o => {
                 const d = String(o.date || '').slice(0, 10);
                 if (ym && d && !d.startsWith(ym)) return;
                 const claimAmt = Math.max(0, Number(o.net_cost || 0) - Number(o.paid || 0));
+                if (claimAmt <= 0) return;
                 items.push({
                     ref: o.id,
                     date: d,
@@ -146,6 +151,88 @@ const InsuranceClaims = {
             });
         } catch (e) {}
         return items;
+    },
+
+    deleteClaim(claimId, skipConfirm = false) {
+        const list = this.getClaims();
+        const target = list.find(c => String(c.id) === String(claimId));
+        if (!target) return false;
+        if (!skipConfirm && typeof confirm === 'function' && !confirm(`تأكيد مسح المطالبة (${target.id} — ${target.company}) بقيمة ${Number(target.totalClaimed || 0).toLocaleString()} ج.م نهائياً؟`)) return false;
+        this.saveClaims(list.filter(c => String(c.id) !== String(claimId)));
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({ action: 'claim_delete', entity: 'insurance_claim', entityId: String(claimId), summary: `مسح مطالبة تأمين نهائياً: ${target.id} (${target.company} — ${target.totalClaimed} ج.م)` });
+        }
+        if (typeof SheetsSync !== 'undefined' && typeof SheetsSync._notifyFinancialsChanged === 'function') SheetsSync._notifyFinancialsChanged();
+        if (typeof Utils !== 'undefined') Utils.showToast(`🗑️ تم مسح المطالبة (${target.id}) نهائياً`, 'info');
+        this._renderBody();
+        return true;
+    },
+
+    clearAllClaims(skipConfirm = false) {
+        const claims = this.getClaims();
+        const liveInv = this.collectCorporateInvoices('');
+        if (!skipConfirm && typeof confirm === 'function' && !confirm(`⚠️ تأكيد مسح وتصفير جميع المطالبات الصادرة (${claims.length}) وفواتير التعاقد المعلّقة (${liveInv.length}) لتصبح 0 ج.م؟`)) return false;
+        this.saveClaims([]);
+        // تصفير أرصدة مطالبات الشركات المعلّقة في العيادات والمعمل والأشعة حتى لا تظهر مبالغ قديمة
+        try {
+            const apptKey = this._k('alwagih_appointments');
+            const appts = JSON.parse(localStorage.getItem(apptKey) || '[]') || [];
+            let aChanged = false;
+            appts.forEach(a => {
+                if (a && Number(a.company_claim_amount || 0) > 0) {
+                    a.company_claim_amount = 0;
+                    aChanged = true;
+                }
+            });
+            if (aChanged) localStorage.setItem(apptKey, JSON.stringify(appts));
+        } catch (e) {}
+        try {
+            const labKey = this._k('alwagih_lab_orders');
+            const labs = JSON.parse(localStorage.getItem(labKey) || '[]') || [];
+            let lChanged = false;
+            labs.forEach(o => {
+                if (o && o.payment_type === 'corporate' && Number(o.net_cost || 0) > Number(o.paid || 0)) {
+                    o.net_cost = Number(o.paid || 0);
+                    lChanged = true;
+                }
+            });
+            if (lChanged) localStorage.setItem(labKey, JSON.stringify(labs));
+        } catch (e) {}
+        try {
+            const radKey = this._k('alwagih_rad_orders');
+            const rads = JSON.parse(localStorage.getItem(radKey) || '[]') || [];
+            let rChanged = false;
+            rads.forEach(o => {
+                if (o && String(o.payment_type || '').includes('corp') && Number(o.net_cost || 0) > Number(o.paid || 0)) {
+                    o.net_cost = Number(o.paid || 0);
+                    rChanged = true;
+                }
+            });
+            if (rChanged) localStorage.setItem(radKey, JSON.stringify(rads));
+        } catch (e) {}
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({ action: 'claims_clear_all', entity: 'insurance_claim', entityId: 'all', summary: `مسح وتصفير جميع المطالبات الصادرة (${claims.length}) وفواتير التعاقد المعلّقة (${liveInv.length}) إلى 0 ج.م` });
+        }
+        if (typeof SheetsSync !== 'undefined' && typeof SheetsSync._notifyFinancialsChanged === 'function') SheetsSync._notifyFinancialsChanged();
+        if (typeof Utils !== 'undefined') Utils.showToast('🗑️ تم مسح وتصفير قسم المطالبات بالكامل — الرصيد الآن 0 ج.م!', 'info');
+        this._renderBody();
+        return true;
+    },
+
+    deletePreAuth(id, skipConfirm = false) {
+        const list = this.getPreAuths();
+        if (!skipConfirm && typeof confirm === 'function' && !confirm('حذف هذه الموافقة المسبقة؟')) return false;
+        this.savePreAuths(list.filter(p => String(p.id) !== String(id)));
+        this._renderBody();
+        return true;
+    },
+
+    clearAllPreAuths(skipConfirm = false) {
+        if (!skipConfirm && typeof confirm === 'function' && !confirm('تأكيد مسح جميع الموافقات المسبقة؟')) return false;
+        this.savePreAuths([]);
+        this._renderBody();
+        return true;
     },
 
     generateMonthlyClaimBatch(companyName, ym) {
@@ -275,8 +362,9 @@ const InsuranceClaims = {
                         <label class="block font-bold mb-1">شهر المطالبة</label>
                         <input type="month" id="ic-gen-month" value="${ym}" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono font-bold">
                     </div>
-                    <div class="sm:col-span-4">
-                        <button type="button" onclick="InsuranceClaims._uiGenerateClaim()" class="btn-press w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black shadow">📑 تجميع وإصدار مطالبة شهرية</button>
+                    <div class="sm:col-span-4 flex items-center gap-1.5">
+                        <button type="button" onclick="InsuranceClaims._uiGenerateClaim()" class="btn-press flex-1 py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black shadow">📑 إصدار مطالبة شهرية</button>
+                        <button type="button" onclick="InsuranceClaims.clearAllClaims()" class="btn-press py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black shadow" title="مسح وتصفير جميع المطالبات وأرصدة التعاقد إلى 0">🗑️ تصفير الكل</button>
                     </div>
                 </div>
 
@@ -298,6 +386,7 @@ const InsuranceClaims = {
                                         <div class="flex items-center justify-center gap-1 flex-wrap">
                                             <button type="button" onclick="InsuranceClaims.openSettleModal('${c.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-black text-[10px]">💰 تحصيل / رفض</button>
                                             <button type="button" onclick="InsuranceClaims.printClaim('${c.id}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-[10px]">🖨️ طباعة</button>
+                                            <button type="button" onclick="InsuranceClaims.deleteClaim('${c.id}')" class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-black text-[10px]" title="مسح المطالبة">🗑️ مسح</button>
                                         </div>
                                     </td>
                                 </tr>
@@ -318,9 +407,9 @@ const InsuranceClaims = {
                 </form>
                 <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
                     <table class="w-full text-right">
-                        <thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="py-2 px-3">الكود / التاريخ</th><th class="py-2 px-3">المريض</th><th class="py-2 px-3">شركة التأمين</th><th class="py-2 px-3">الخدمة</th><th class="py-2 px-3">رقم الموافقة</th><th class="py-2 px-3">القيمة</th><th class="py-2 px-3">الحالة</th></tr></thead>
+                        <thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="py-2 px-3">الكود / التاريخ</th><th class="py-2 px-3">المريض</th><th class="py-2 px-3">شركة التأمين</th><th class="py-2 px-3">الخدمة</th><th class="py-2 px-3">رقم الموافقة</th><th class="py-2 px-3">القيمة</th><th class="py-2 px-3">الحالة</th><th class="py-2 px-3 text-center">${list.length > 0 ? `<button type="button" onclick="InsuranceClaims.clearAllPreAuths()" class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black">🗑️ الكل</button>` : 'إجراء'}</th></tr></thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                            ${list.map(p => `<tr><td class="py-2 px-3 font-mono">${p.id} • ${p.date}</td><td class="py-2 px-3 font-bold">${p.patientName}</td><td class="py-2 px-3">${p.companyName}</td><td class="py-2 px-3">${p.serviceName}</td><td class="py-2 px-3 font-mono font-black text-indigo-700">${p.authCode}</td><td class="py-2 px-3 font-mono">${Number(p.requestedAmount).toLocaleString()} ج.م</td><td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">✅ معتمدة</span></td></tr>`).join('') || '<tr><td colspan="7" class="py-6 text-center text-slate-400">لا توجد موافقات مسبقة مسجلة بعد</td></tr>'}
+                            ${list.map(p => `<tr><td class="py-2 px-3 font-mono">${p.id} • ${p.date}</td><td class="py-2 px-3 font-bold">${p.patientName}</td><td class="py-2 px-3">${p.companyName}</td><td class="py-2 px-3">${p.serviceName}</td><td class="py-2 px-3 font-mono font-black text-indigo-700">${p.authCode}</td><td class="py-2 px-3 font-mono">${Number(p.requestedAmount).toLocaleString()} ج.م</td><td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px]">✅ معتمدة</span></td><td class="py-2 px-3 text-center"><button type="button" onclick="InsuranceClaims.deletePreAuth('${p.id}')" class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">🗑️</button></td></tr>`).join('') || '<tr><td colspan="8" class="py-6 text-center text-slate-400">لا توجد موافقات مسبقة مسجلة بعد</td></tr>'}
                         </tbody>
                     </table>
                 </div>`;
