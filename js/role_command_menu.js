@@ -570,7 +570,7 @@ const RoleCommandMenu = {
         if (!document.getElementById('alwagih-pr-auto-script')) {
             const sc = document.createElement('script');
             sc.id = 'alwagih-pr-auto-script';
-            sc.src = this._rel('js/patient_registry.js');
+            sc.src = this._rel('js/patient_registry.js?v=20261224v5');
             sc.onload = () => { if (typeof PatientRegistry !== 'undefined') PatientRegistry.openModal(tab); };
             document.body.appendChild(sc);
         }
@@ -588,7 +588,7 @@ const RoleCommandMenu = {
         if (typeof PatientRegistry === 'undefined' && !document.getElementById('alwagih-pr-auto-script')) {
             const sc = document.createElement('script');
             sc.id = 'alwagih-pr-auto-script';
-            sc.src = this._rel('js/patient_registry.js');
+            sc.src = this._rel('js/patient_registry.js?v=20261224v5');
             document.body.appendChild(sc);
         }
 
