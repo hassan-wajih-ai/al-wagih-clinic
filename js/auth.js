@@ -1512,8 +1512,11 @@ const Auth = {
         const prof = this.getCurrentProfile();
         if (!prof) return;
         const users = this.getUsers();
-        const fullUser = users.find(u => u.id === prof.id);
-        if (!fullUser) return;
+        const fullUser = users.find(u => u.id === prof.id || (prof.username && u.username === prof.username) || (prof.email && u.email === prof.email) || u.role === prof.role);
+        if (!fullUser) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ لم يتم العثور على سجل الحساب لتغيير كلمة المرور', 'warning');
+            return;
+        }
 
         document.getElementById('alwagih-change-pw-modal')?.remove();
         const m = document.createElement('div');
@@ -1548,7 +1551,7 @@ const Auth = {
 
     submitChangeMyPassword() {
         const prof = this.getCurrentProfile();
-        const fullUser = this.getUsers().find(u => u.id === prof?.id);
+        const fullUser = this.getUsers().find(u => u.id === prof?.id || (prof?.username && u.username === prof.username) || (prof?.email && u.email === prof.email) || u.role === prof?.role);
         if (!fullUser) return;
 
         if (!this.isClinicManagerMaster()) {

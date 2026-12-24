@@ -125,7 +125,11 @@ const DentistApp = {
         const name = document.getElementById('dent-new-pt-name')?.value?.trim() || '';
         const phone = document.getElementById('dent-new-pt-phone')?.value?.trim() || '—';
         const age = document.getElementById('dent-new-pt-age')?.value?.trim() || '—';
-        if (!name) return;
+        if (!name) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يرجى إدخال اسم المريض أولاً', 'warning');
+            document.getElementById('dent-new-pt-name')?.focus();
+            return;
+        }
 
         const pid = (typeof ClinicLists !== 'undefined' && ClinicLists.getOrCreatePatientId)
             ? ClinicLists.getOrCreatePatientId(name, phone)

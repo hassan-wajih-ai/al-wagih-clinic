@@ -69,7 +69,11 @@
                     <button type="button" data-wh-tab="out" onclick="WarehousePortalApp.switchTab('out')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">📤 إذن صرف داخلي للأقسام (FEFO)</button>
                     <button type="button" data-wh-tab="audit" onclick="WarehousePortalApp.switchTab('audit')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">📋 الجرد الفعلي وسجل الحركات</button>
                 </div>
-                <button type="button" onclick="WarehouseEngine.printAutoPurchaseOrder()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-black">🖨️ طباعة كشف النواقص</button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="WarehousePortalApp.sendLowStockToPurchasing()" class="btn-press px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black shadow-sm">📤 إرسال النواقص للمشتريات (<span id="wh-low-btn-count">0</span>)</button>
+                    <button type="button" onclick="WarehouseEngine.exportInventoryExcel()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black shadow-sm">📗 تصدير Excel</button>
+                    <button type="button" onclick="WarehouseEngine.printAutoPurchaseOrder()" class="btn-press px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black shadow-sm">🖨️ طباعة كشف النواقص</button>
+                </div>
             </div>
             <div id="wh-modal-body" class="space-y-4 text-xs"></div>
         </div>
@@ -81,6 +85,7 @@
     <script src="../../js/role_command_menu.js"></script>
     <script src="../../js/branch_manager.js"></script>
     <script src="../../js/center_branding.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/catalog_manager.js"></script>
     <script src="../../js/warehouse_engine.js"></script>
     <script src="warehouse.js"></script>

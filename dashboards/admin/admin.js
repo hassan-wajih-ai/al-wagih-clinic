@@ -6613,7 +6613,10 @@ const ClinicAdminApp = {
         const desc = (document.getElementById('adm-exp-desc')?.value || '').trim();
         const amount = parseFloat(document.getElementById('adm-exp-amount')?.value || '0') || 0;
         const notes = (document.getElementById('adm-exp-notes')?.value || '').trim();
-        if (!desc || amount <= 0) return;
+        if (!desc || amount <= 0) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يرجى كتابة بيان المصروف ومبلغ أكبر من صفر', 'warning');
+            return;
+        }
 
         if (typeof SheetsSync !== 'undefined') {
             const res = await SheetsSync.syncExpenseToSheet({ date, description: desc, amount, notes });

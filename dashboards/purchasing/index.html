@@ -61,11 +61,17 @@
         </div>
 
         <!-- Tabs -->
-        <div class="flex flex-wrap gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
-            <button type="button" data-pur-tab="orders" onclick="PurchasingApp.switchTab('orders')" class="px-4 py-2 rounded-xl font-black bg-emerald-600 text-white">🧾 أوامر الشراء الرسمية (PO) والتوريد للمخزن</button>
-            <button type="button" data-pur-tab="reqs" onclick="PurchasingApp.switchTab('reqs')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">📥 طلبات الاحتياج ونواقص المخازن (PR)</button>
-            <button type="button" data-pur-tab="suppliers" onclick="PurchasingApp.switchTab('suppliers')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">🏢 سجل الموردين والشركات</button>
-            <button type="button" data-pur-tab="rfq" onclick="PurchasingApp.switchTab('rfq')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">⚖️ مقارنة عروض الأسعار (RFQ)</button>
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
+            <div class="flex flex-wrap gap-2">
+                <button type="button" data-pur-tab="orders" onclick="PurchasingApp.switchTab('orders')" class="px-4 py-2 rounded-xl font-black bg-emerald-600 text-white">🧾 أوامر الشراء الرسمية (PO) والتوريد للمخزن</button>
+                <button type="button" data-pur-tab="reqs" onclick="PurchasingApp.switchTab('reqs')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">📥 طلبات الاحتياج ونواقص المخازن (PR)</button>
+                <button type="button" data-pur-tab="suppliers" onclick="PurchasingApp.switchTab('suppliers')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">🏢 سجل الموردين والشركات</button>
+                <button type="button" data-pur-tab="rfq" onclick="PurchasingApp.switchTab('rfq')" class="px-4 py-2 rounded-xl font-bold bg-slate-100 dark:bg-slate-800">⚖️ مقارنة عروض الأسعار (RFQ)</button>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="PurchasingApp.exportOrdersExcel()" class="btn-press px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black">📗 تصدير أوامر الشراء</button>
+                <a href="../warehouse/index.html" class="btn-press px-3.5 py-2 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200 font-black border border-amber-300 dark:border-amber-800">📦 بوابة المخازن ↗</a>
+            </div>
         </div>
 
         <!-- TAB 1: PURCHASE ORDERS -->
@@ -102,8 +108,20 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-sm font-black">📥 طلبات الاحتياج الواردة من قسم المخازن والأصناف تحت حد الطلب</h2>
-                    <p class="text-[11px] text-slate-500">اضغط «تحويل لأمر شراء PO» لتحويل أي طلب احتياج مباشرة إلى أمر توريد رسمي</p>
+                    <p class="text-[11px] text-slate-500">اضغط «تحويل لأمر شراء PO» لتحويل أي طلب احتياج مباشرة إلى أمر توريد رسمي، أو أضف طلب احتياج جديد يدوياً</p>
                 </div>
+                <button type="button" onclick="PurchasingApp.refreshAll(); Utils.showToast('🔄 تم تحديث نواقص المخازن وطلبات الشراء', 'info')" class="btn-press px-3 py-1.5 rounded-xl bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-200 font-black">🔄 تحديث النواقص</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                <input type="text" id="pr-item" placeholder="➕ اسم الصنف لطلب احتياج يدوي *" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                <select id="pr-store" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-bold">
+                    <option value="main">المخزن الرئيسي</option>
+                    <option value="clinic">مخزن العيادات</option>
+                    <option value="dental">مخزن الأسنان</option>
+                    <option value="lab">مخزن المعمل والأشعة</option>
+                </select>
+                <input type="number" id="pr-qty" value="20" min="1" placeholder="الكمية المطلوبة" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono">
+                <button type="button" onclick="PurchasingApp.addManualReq()" class="btn-press py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black">➕ تسجيل طلب احتياج</button>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-right">
@@ -132,7 +150,7 @@
             <div class="overflow-x-auto pt-2">
                 <table class="w-full text-right">
                     <thead class="bg-slate-50 dark:bg-slate-800 font-black">
-                        <tr><th class="py-2.5 px-3">الشركة الموردة</th><th class="py-2.5 px-3">التخصص</th><th class="py-2.5 px-3">الهاتف</th><th class="py-2.5 px-3">شروط السداد</th></tr>
+                        <tr><th class="py-2.5 px-3">الشركة الموردة</th><th class="py-2.5 px-3">التخصص</th><th class="py-2.5 px-3">الهاتف</th><th class="py-2.5 px-3">شروط السداد</th><th class="py-2.5 px-3 text-center">إجراء</th></tr>
                     </thead>
                     <tbody id="pur-suppliers-tbody"></tbody>
                 </table>
@@ -159,6 +177,7 @@
     <script src="../../js/role_command_menu.js"></script>
     <script src="../../js/branch_manager.js"></script>
     <script src="../../js/center_branding.js"></script>
+    <script src="../../js/sheets_sync.js"></script>
     <script src="../../js/catalog_manager.js"></script>
     <script src="../../js/warehouse_engine.js"></script>
     <script src="purchasing.js"></script>

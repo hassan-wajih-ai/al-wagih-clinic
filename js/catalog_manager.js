@@ -344,6 +344,10 @@ const CatalogManager = {
         return [];
     },
 
+    getRadExams() {
+        return this.getRadiologyExams();
+    },
+
     saveRadiologyExams(list) {
         this._writeJSON(this.KEYS.RAD_EXAMS, list);
         if (typeof MedicalCatalog !== 'undefined') MedicalCatalog.radiologyExams = list;

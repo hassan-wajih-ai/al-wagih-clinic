@@ -57,6 +57,7 @@ const WarehousePortalApp = {
         set('wh-kpi-value', `${totalVal.toLocaleString()} ج.م`);
         set('wh-kpi-low', `${lowStock.length} صنف`);
         set('wh-kpi-exp', `${expiringSoon.length} صنف`);
+        set('wh-low-btn-count', lowStock.length);
     },
 
     sendLowStockToPurchasing() {

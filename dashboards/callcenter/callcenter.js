@@ -133,7 +133,12 @@ const CallCenterApp = {
     async submitNewCall() {
         const name = document.getElementById('cc-caller-name')?.value.trim();
         const phone = document.getElementById('cc-caller-phone')?.value.trim();
-        if (!name || !phone) return;
+        if (!name || !phone) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يرجى إدخال اسم المتصل ورقم الهاتف أولاً', 'warning');
+            if (!name) document.getElementById('cc-caller-name')?.focus();
+            else document.getElementById('cc-caller-phone')?.focus();
+            return;
+        }
 
         const source = document.getElementById('cc-call-source')?.value || 'مكالمة واردة';
         const purpose = document.getElementById('cc-call-purpose')?.value || 'حجز موعد';
@@ -379,7 +384,12 @@ const CallCenterApp = {
         const phone = document.getElementById('lead-phone')?.value.trim();
         const campaign = document.getElementById('lead-campaign')?.value || 'حملة إعلانية';
         const notes = document.getElementById('lead-notes')?.value.trim() || '';
-        if (!name || !phone) return;
+        if (!name || !phone) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يرجى إدخال اسم العميل المحتمل ورقم الهاتف أولاً', 'warning');
+            if (!name) document.getElementById('lead-name')?.focus();
+            else document.getElementById('lead-phone')?.focus();
+            return;
+        }
         const list = this.getLeads();
         list.unshift({ id: 'ld_' + Date.now(), name, phone, campaign, notes, status: 'new' });
         this.saveLeads(list);
@@ -431,7 +441,11 @@ const CallCenterApp = {
         const type = document.getElementById('tk-type')?.value || 'تقييم رضا';
         const rating = Number(document.getElementById('tk-rating')?.value || 5);
         const details = document.getElementById('tk-details')?.value.trim() || '';
-        if (!patient) return;
+        if (!patient) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يرجى إدخال اسم المريض أولاً لتسجيل التذكرة', 'warning');
+            document.getElementById('tk-patient')?.focus();
+            return;
+        }
         const list = this.getTickets();
         list.unshift({ id: 'TK-' + (101 + list.length), patient, phone, type, rating, details, status: 'open' });
         this.saveTickets(list);
@@ -503,21 +517,20 @@ const CallCenterApp = {
 
     printDailyReport() {
         const calls = this.getCalls();
-        const center = (typeof CenterBranding !== 'undefined' && CenterBranding.getInfo) ? CenterBranding.getInfo().centerName : 'نظام الوجيه الطبي';
-        const win = window.open('', '_blank');
-        if (!win) return;
-        win.document.write(`
-            <html dir="rtl" lang="ar"><head><title>تقرير الكول سنتر اليومي</title>
-            <style>body{font-family:'Segoe UI',Tahoma,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:right}th{background:#0284c7;color:#fff}</style></head>
-            <body>
-                <h2>📞 التقرير اليومي لقسم الكول سنتر وخدمة العملاء — ${center}</h2>
-                <div>إجمالي المكالمات: <strong>${calls.length}</strong> • الحجوزات المحولة للريسبشن: <strong>${calls.filter(c=>c.outcome==='booked').length}</strong> • التاريخ: ${new Date().toLocaleDateString('ar-EG')}</div>
-                <table><thead><tr><th>الوقت</th><th>المريض</th><th>الهاتف</th><th>المصدر</th><th>الطبيب / الخدمة</th><th>الموظف</th><th>النتيجة</th></tr></thead>
-                <tbody>${calls.map(c => `<tr><td>${c.time}</td><td>${c.name}</td><td>${c.phone}</td><td>${c.source}</td><td>${c.doctor} — ${c.procedure}</td><td>${c.agent}</td><td>${c.outcome}</td></tr>`).join('')}</tbody></table>
-                <script>window.onload=()=>window.print();</script>
-            </body></html>
-        `);
-        win.document.close();
+        const centerInfo = (typeof CenterBranding !== 'undefined' && typeof CenterBranding.getIdentity === 'function')
+            ? CenterBranding.getIdentity()
+            : { centerName: 'مجمع الوجيه الطبي التخصصي' };
+        const hdr = (typeof CenterBranding !== 'undefined' && typeof CenterBranding.buildPrintHeaderHTML === 'function')
+            ? CenterBranding.buildPrintHeaderHTML('التقرير اليومي لقسم الكول سنتر وخدمة العملاء', new Date().toLocaleDateString('ar-EG'))
+            : `<h2>📞 التقرير اليومي لقسم الكول سنتر — ${centerInfo.centerName}</h2>`;
+        const inner = `
+            ${hdr}
+            <div style="margin:10px 0;font-size:13px;">إجمالي المكالمات: <strong>${calls.length}</strong> • الحجوزات المحولة للريسبشن: <strong>${calls.filter(c=>c.outcome==='booked').length}</strong> • التاريخ: ${new Date().toLocaleDateString('ar-EG')}</div>
+            <table><thead><tr><th>الوقت</th><th>المريض</th><th>الهاتف</th><th>المصدر</th><th>الطبيب / الخدمة</th><th>الموظف</th><th>النتيجة</th></tr></thead>
+            <tbody>${calls.map(c => `<tr><td>${c.time}</td><td>${c.name}</td><td>${c.phone}</td><td>${c.source}</td><td>${c.doctor} — ${c.procedure}</td><td>${c.agent}</td><td>${c.outcome}</td></tr>`).join('') || '<tr><td colspan="7" style="text-align:center;">لا توجد مكالمات مسجلة اليوم</td></tr>'}</tbody></table>`;
+        if (typeof Utils !== 'undefined' && typeof Utils.openPrintPreview === 'function') {
+            Utils.openPrintPreview('التقرير اليومي لقسم الكول سنتر', inner);
+        }
     }
 };
 

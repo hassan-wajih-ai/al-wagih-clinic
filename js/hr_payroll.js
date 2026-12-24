@@ -356,8 +356,13 @@ const HRPayroll = {
 
     _submitStaff(e) {
         if (e) e.preventDefault();
+        const name = document.getElementById('hr-s-name')?.value?.trim();
+        if (!name) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يرجى كتابة الاسم الكامل أولاً', 'warning');
+            return;
+        }
         this.upsertStaff({
-            name: document.getElementById('hr-s-name')?.value,
+            name,
             track: document.getElementById('hr-s-track')?.value,
             roleTitle: document.getElementById('hr-s-role')?.value,
             phone: document.getElementById('hr-s-phone')?.value,
@@ -368,11 +373,13 @@ const HRPayroll = {
         });
         if (typeof Utils !== 'undefined') Utils.showToast('✅ تم تسجيل الفرد الجديد في طاقم الفرع بنجاح!', 'success');
         this._renderBody();
+        if (typeof HRPortalApp !== 'undefined' && HRPortalApp.refreshKPIs) HRPortalApp.refreshKPIs();
     },
 
     _delStaff(id) {
         this.deleteStaff(id);
         this._renderBody();
+        if (typeof HRPortalApp !== 'undefined' && HRPortalApp.refreshKPIs) HRPortalApp.refreshKPIs();
     },
 
     _submitAttendance(e) {
@@ -385,18 +392,25 @@ const HRPayroll = {
         });
         if (typeof Utils !== 'undefined') Utils.showToast('✅ تم تسجيل حركة الحضور والانصراف بنجاح', 'success');
         this._renderBody();
+        if (typeof HRPortalApp !== 'undefined' && HRPortalApp.refreshKPIs) HRPortalApp.refreshKPIs();
     },
 
     _submitAdjustment(e) {
         if (e) e.preventDefault();
+        const amt = Number(document.getElementById('hr-j-amt')?.value || 0);
+        if (amt <= 0) {
+            if (typeof Utils !== 'undefined') Utils.showToast('⚠️ يرجى إدخال مبلغ صحيح أكبر من صفر', 'warning');
+            return;
+        }
         this.addAdjustment({
             staffId: document.getElementById('hr-j-staff')?.value,
             type: document.getElementById('hr-j-type')?.value,
-            amount: document.getElementById('hr-j-amt')?.value,
+            amount: amt,
             reason: document.getElementById('hr-j-reason')?.value
         });
         if (typeof Utils !== 'undefined') Utils.showToast('✅ تم حفظ حركة السلفة / المكافأة / الخصم', 'success');
         this._renderBody();
+        if (typeof HRPortalApp !== 'undefined' && HRPortalApp.refreshKPIs) HRPortalApp.refreshKPIs();
     },
 
     async postPayrollToExpenses(ym) {
@@ -420,7 +434,7 @@ const HRPayroll = {
         const hdr = (typeof CenterBranding !== 'undefined')
             ? CenterBranding.buildPrintHeaderHTML(`قسيمة راتب شهرية (Payslip) — ${ym}`, `${row.staff.name} (${row.staff.code})`)
             : '';
-        const html = `<html dir="rtl" lang="ar"><head><title>قسيمة راتب ${row.staff.name}</title><style>body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;padding:24px;max-width:680px;margin:0 auto;}table{width:100%;border-collapse:collapse;font-size:13px;margin-top:14px;}th,td{border:1px solid #cbd5e1;padding:9px;text-align:right;}th{background:#f1f5f9;}</style></head><body>
+        const inner = `
             ${hdr}
             <table>
                 <tr><th>الاسم والوظيفة</th><td><strong>${row.staff.name}</strong> — ${row.staff.roleTitle}</td></tr>
@@ -430,11 +444,11 @@ const HRPayroll = {
                 <tr><th>السلف والجزاءات والغياب</th><td style="color:#be123c;">-${row.deductions.toLocaleString()} ج.م</td></tr>
                 <tr style="background:#ecfdf5;font-size:15px;"><th>صافي الراتب المستحق</th><td><strong>${row.netPay.toLocaleString()} ج.م</strong></td></tr>
             </table>
-            <div style="margin-top:34px;display:flex;justify-content:space-between;font-size:12px;"><div>توقيع المستلم: ........................</div><div>اعتماد الإدارة المالية</div></div>
-            <script>window.onload=function(){window.print();};</script></body></html>`;
-        const w = typeof window !== 'undefined' && window.open ? window.open('', '_blank') : null;
-        if (w) { w.document.write(html); w.document.close(); }
-        return html;
+            <div style="margin-top:34px;display:flex;justify-content:space-between;font-size:12px;"><div>توقيع المستلم: ........................</div><div>اعتماد الإدارة المالية</div></div>`;
+        if (typeof Utils !== 'undefined' && typeof Utils.openPrintPreview === 'function') {
+            return Utils.openPrintPreview(`قسيمة راتب ${row.staff.name} (${ym})`, inner);
+        }
+        return inner;
     },
 
     exportPayrollExcel(ym) {
@@ -446,6 +460,7 @@ const HRPayroll = {
         const a = document.createElement('a');
         a.href = url; a.download = `payroll-${ym}.csv`; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (typeof Utils !== 'undefined') Utils.showToast(`📗 تم تصدير مسيّر الرواتب (${rows.length} فرد) بنجاح!`, 'success');
     }
 };
 

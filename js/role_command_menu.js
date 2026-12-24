@@ -114,23 +114,23 @@ const RoleCommandMenu = {
                     title: '📑 التبويبات والأنظمة الداخلية للوحة المدير',
                     color: 'indigo',
                     items: [
-                        { icon: '📇', label: 'إدارة علاقات المرضى (CRM)', desc: 'المتابعات والواتساب وخدمة العملاء', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.switchTab('crm') },
-                        { icon: '👆', label: 'البصمة والجزاءات والورديات', desc: 'حضور وانصراف الطاقم وجدول الورديات', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.switchTab('hr_biometric') },
-                        { icon: '🛒', label: 'المشتريات والموردين', desc: 'فواتير الموردين وأوامر الشراء', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.switchTab('procurement') },
-                        { icon: '📈', label: 'مركز التقارير والإحصائيات', desc: 'مؤشرات الأداء والرسوم البيانية', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.switchTab('reports') },
-                        { icon: '💰', label: 'نسب وعمولات الأطباء', desc: 'حساب مستحقات الاستشاريين والأخصائيين', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.switchTab('commissions') },
-                        { icon: '🎯', label: 'نظام صفر غياب (Zero No-Show)', desc: 'قائمة الانتظار الذكية وتقليل الغياب', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.switchTab('zeroshow') },
-                        { icon: '🏦', label: 'مركز القيادة المالية (RCM)', desc: 'قائمة الدخل وأعمار الديون والتدفقات', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.switchTab('fincommand') },
-                        { icon: '🧭', label: 'غرفة القيادة الشاملة 360°', desc: 'ملخص الإغلاق اليومي وحوكمة الذكاء الاصطناعي', action: () => typeof ClinicAdminApp !== 'undefined' && ClinicAdminApp.switchTab('cockpit360') }
+                        { icon: '📇', label: 'إدارة علاقات المرضى (CRM)', desc: 'المتابعات والواتساب وخدمة العملاء', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('crm'); document.getElementById('tab-crm')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '👆', label: 'البصمة والجزاءات والورديات', desc: 'حضور وانصراف الطاقم وجدول الورديات', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('hr_biometric'); document.getElementById('tab-hr_biometric')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '🛒', label: 'المشتريات والموردين', desc: 'فواتير الموردين وأوامر الشراء', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('procurement'); document.getElementById('tab-procurement')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '📈', label: 'مركز التقارير والإحصائيات', desc: 'مؤشرات الأداء والرسوم البيانية', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('reports'); document.getElementById('tab-reports')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '💰', label: 'نسب وعمولات الأطباء', desc: 'حساب مستحقات الاستشاريين والأخصائيين', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('commissions'); document.getElementById('tab-commissions')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '🎯', label: 'نظام صفر غياب (Zero No-Show)', desc: 'قائمة الانتظار الذكية وتقليل الغياب', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('zeroshow'); document.getElementById('tab-zeroshow')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '🏦', label: 'مركز القيادة المالية (RCM)', desc: 'قائمة الدخل وأعمار الديون والتدفقات', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('fincommand'); document.getElementById('tab-fincommand')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } },
+                        { icon: '🧭', label: 'غرفة القيادة الشاملة 360°', desc: 'ملخص الإغلاق اليومي وحوكمة الذكاء الاصطناعي', action: () => { if (typeof ClinicAdminApp !== 'undefined') { ClinicAdminApp.switchTab('cockpit360'); document.getElementById('tab-cockpit360')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } }
                     ]
                 });
             }
         }
 
         // =====================================================================
-        // 2. المحاسب والمدير المالي (Accountant)
+        // 2. المحاسب والمدير المالي (Accountant) — فقط داخل صفحة المحاسب لمنع ظهور أزرار غير محمّلة بالصفحات الأخرى
         // =====================================================================
-        if (page === 'accountant' || (role === 'accountant' && page !== 'admin')) {
+        if (page === 'accountant') {
             sections.push({
                 title: '🧾 الفوترة والتحصيل والمصروفات اليومية',
                 color: 'emerald',
@@ -393,9 +393,9 @@ const RoleCommandMenu = {
                 items: [
                     { icon: '📅', label: 'حجز كشف جديد', desc: 'الانتقال لنموذج حجز موعد جديد', action: () => document.getElementById('booking-form')?.scrollIntoView({ behavior: 'smooth' }) },
                     { icon: '🎫', label: 'تذكرة الانتظار الحية', desc: 'متابعة رقم دورك الحالي بالعيادة', action: () => document.getElementById('patient-live-ticket-card')?.scrollIntoView({ behavior: 'smooth' }) },
-                    { icon: '📋', label: 'مواعيدي السابقة والقادمة', desc: 'استعراض جدول الحجوزات والتقييم', action: () => document.getElementById('appointments-table-body')?.scrollIntoView({ behavior: 'smooth' }) },
-                    { icon: '🔬', label: 'نتائج التحاليل والأشعة', desc: 'متابعة وطباعة تقارير الفحوصات', action: () => document.getElementById('patient-medical-results-body')?.scrollIntoView({ behavior: 'smooth' }) },
-                    { icon: '💊', label: 'روشتاتي والأدوية الموصوفة', desc: 'استعراض الوصفات الطبية والجرعات', action: () => document.getElementById('patient-prescriptions-list')?.scrollIntoView({ behavior: 'smooth' }) },
+                    { icon: '📋', label: 'مواعيدي السابقة والقادمة', desc: 'استعراض جدول الحجوزات والتقييم', action: () => document.getElementById('patient-appointments-table')?.scrollIntoView({ behavior: 'smooth' }) },
+                    { icon: '🔬', label: 'نتائج التحاليل والأشعة', desc: 'متابعة وطباعة تقارير الفحوصات', action: () => document.getElementById('patient-results-table')?.scrollIntoView({ behavior: 'smooth' }) },
+                    { icon: '💊', label: 'روشتاتي والأدوية الموصوفة', desc: 'استعراض الوصفات الطبية والجرعات', action: () => document.getElementById('patient-prescriptions-table')?.scrollIntoView({ behavior: 'smooth' }) },
                     { icon: '📺', label: 'شاشة صالة الانتظار TV', desc: 'عرض أدوار العيادات الحالية', action: () => this._go('dashboards/queue/index.html', true) }
                 ]
             });
@@ -475,6 +475,29 @@ const RoleCommandMenu = {
                 title: '🛡️ حوكمة الصلاحيات والمهام وحسابي',
                 color: 'slate',
                 items: govItems
+            });
+        }
+
+        // تنقل سريع للمحاسب بين البوابات المصرّح له بمراجعتها
+        if (isAcc && !isMgrMaster) {
+            const accPortals = [
+                { key: 'accountant', icon: '💼', label: 'لوحة المحاسب المالي', path: 'dashboards/accountant/index.html' },
+                { key: 'receptionist', icon: '🛎️', label: 'الريسبشن والزيارات', path: 'dashboards/receptionist/index.html' },
+                { key: 'purchasing', icon: '🛒', label: 'المشتريات PO', path: 'dashboards/purchasing/index.html' },
+                { key: 'warehouse', icon: '📦', label: 'المخازن FEFO', path: 'dashboards/warehouse/index.html' },
+                { key: 'hr', icon: '👥', label: 'الموارد البشرية والرواتب', path: 'dashboards/hr/index.html' },
+                { key: 'callcenter', icon: '🎧', label: 'الكول سنتر CRM', path: 'dashboards/callcenter/index.html' }
+            ];
+            sections.push({
+                title: '🧭 البوابات المصرّح للمحاسب بمراجعتها',
+                color: 'emerald',
+                compact: true,
+                items: accPortals.map(p => ({
+                    icon: p.icon,
+                    label: p.label,
+                    active: p.key === page,
+                    action: () => this._go(p.path)
+                }))
             });
         }
 

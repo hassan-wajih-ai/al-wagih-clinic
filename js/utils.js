@@ -186,6 +186,63 @@ const Utils = {
         // تحديث الأزرار بالحالة الحالية
         if (typeof ThemeManager !== 'undefined') ThemeManager.applyTheme(ThemeManager.currentTheme);
         if (typeof I18n !== 'undefined') I18n.applyLanguage(I18n.currentLang);
+    },
+
+    /**
+     * نافذة معاينة وطباعة داخلية لا تتأثر بحظر النوافذ المنبثقة (Popup Blockers)
+     */
+    openPrintPreview(title, innerHtml, styles = '') {
+        if (typeof document === 'undefined') return;
+        const fullDoc = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${title || 'طباعة'}</title>
+            <style>
+                body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; padding: 24px; color: #0f172a; background: #fff; margin: 0; }
+                table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 12px; }
+                th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: right; }
+                th { background: #f1f5f9; font-weight: 800; }
+                ${styles}
+            </style></head><body>${innerHtml}</body></html>`;
+
+        document.getElementById('alwagih-print-preview-modal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'alwagih-print-preview-modal';
+        modal.dir = 'rtl';
+        modal.className = 'fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto';
+        modal.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[92vh]">
+                <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="text-lg">🖨️</span>
+                        <h3 class="text-sm font-black">${title || 'معاينة الطباعة الرسمية'}</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="alwagih-print-preview-go" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow">🖨️ طباعة / حفظ PDF</button>
+                        <button type="button" onclick="document.getElementById('alwagih-print-preview-modal')?.remove()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-rose-600 text-white text-xs font-bold">✕ إغلاق</button>
+                    </div>
+                </div>
+                <div class="p-4 bg-slate-100 dark:bg-slate-950 overflow-y-auto flex-1">
+                    <iframe id="alwagih-print-preview-frame" class="w-full min-h-[520px] bg-white rounded-2xl shadow border border-slate-200"></iframe>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        const frame = document.getElementById('alwagih-print-preview-frame');
+        if (frame) {
+            frame.srcdoc = fullDoc;
+            const printBtn = document.getElementById('alwagih-print-preview-go');
+            if (printBtn) {
+                printBtn.onclick = () => {
+                    try {
+                        frame.contentWindow?.focus();
+                        frame.contentWindow?.print();
+                    } catch (e) {
+                        const w = window.open('', '_blank');
+                        if (w) { w.document.write(fullDoc); w.document.close(); w.print(); }
+                        else window.print();
+                    }
+                };
+            }
+        }
+        return fullDoc;
     }
 };
 
