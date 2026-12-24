@@ -290,10 +290,139 @@ const Utils = {
             };
         }
         return fullDoc;
+    },
+
+    /**
+     * تنظيف تلقائي لمرة واحدة لجميع السجلات التجريبية القديمة المحفوظة بالمتصفح (بدون المساس ببيانات العميل الحقيقية)
+     */
+    purgeDemoSeedDataOnce() {
+        try {
+            if (typeof localStorage === 'undefined') return;
+            if (localStorage.getItem('alwagih_demo_purged_v413') === 'done') return;
+
+            const demoIds = new Set([
+                'erp_101', 'erp_102', 'erp_103', 'erp_104', 'erp_105',
+                '101', '102', '103',
+                'exp_init_1', 'exp_init_2',
+                'PID-1001', 'PID-1002', 'PID-1003', 'PID-1004',
+                'inv_1', 'inv_2', 'inv_3', 'inv_4', 'inv_5', 'inv_6',
+                'sup_1', 'sup_2', 'sup_3',
+                'PO-2026-101', 'PO-2026-102',
+                'cc_1', 'cc_2', 'ld_1', 'ld_2', 'TK-101', 'TK-102',
+                'st_doc_1', 'st_doc_2', 'st_doc_3', 'st_nur_1', 'st_nur_2', 'st_adm_1', 'st_adm_2',
+                'corp_1', 'corp_2', 'corp_3', 'corp_4', 'c1', 'c2', 'c3', 'c4'
+            ]);
+
+            const isDemoRec = (rec) => {
+                if (!rec || typeof rec !== 'object') return false;
+                const id = String(rec.id || '');
+                const code = String(rec.booking_code || '');
+                if (demoIds.has(id) || demoIds.has(code)) return true;
+                if (/^cl_(ex|ses)_(sat|sun|mon|tue|wed|thu)_[12]$/.test(id)) return true;
+                if (/^doc_(ex|ses)_\d+$/.test(id)) return true;
+                return false;
+            };
+
+            const targetPrefixes = [
+                'alwagih_appointments',
+                'alwagih_local_expenses',
+                'alwagih_unified_patients_registry_v1',
+                'alwagih_patient_directory_v1',
+                'alwagih_inventory',
+                'alwagih_catalog_inventory_v1',
+                'alwagih_catalog_contracts_v1',
+                'alwagih_pur_orders_v1',
+                'alwagih_pur_suppliers_v1',
+                'alwagih_pur_reqs_v1',
+                'alwagih_pur_rfq_v1',
+                'alwagih_cc_calls_v1',
+                'alwagih_cc_leads_v1',
+                'alwagih_cc_tickets_v1',
+                'alwagih_hr_staff_v2',
+                'alwagih_weekly_clinics_v1',
+                'alwagih_doctors_registry_v1',
+                'alwagih_monthly_claims_v1'
+            ];
+
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k) continue;
+                if (!targetPrefixes.some(p => k === p || k.endsWith('_' + p) || k.includes(p))) continue;
+                try {
+                    const raw = localStorage.getItem(k);
+                    if (!raw || !raw.trim().startsWith('[')) continue;
+                    const arr = JSON.parse(raw);
+                    if (!Array.isArray(arr)) continue;
+                    const cleaned = arr.filter(item => !isDemoRec(item));
+                    if (cleaned.length !== arr.length) {
+                        localStorage.setItem(k, JSON.stringify(cleaned));
+                    }
+                } catch (e) {}
+            }
+
+            localStorage.setItem('alwagih_demo_purged_v413', 'done');
+        } catch (e) {}
+    },
+
+    /**
+     * تصفير شامل ونظيف لجميع البيانات التشغيلية والمالية للفرع الحالي (بداية 0 مع الإبقاء على حسابات الدخول والفروع)
+     */
+    resetBranchToCleanZero(skipConfirm = false) {
+        if (!skipConfirm && typeof confirm === 'function') {
+            const ok = confirm('⚠️ تصفير شامل للنظام (بداية نظيفة 0):\nسيتم مسح كافة الحجوزات والإيرادات والمصروفات والمرضى والجرد والتوريدات والمطالبات والموظفين لهذا الفرع مع الإبقاء على حسابات تسجيل الدخول والفروع.\nهل أنت متأكد؟');
+            if (!ok) return false;
+        }
+        const _bk = (k) => (typeof BranchManager !== 'undefined' && BranchManager.storageKey) ? BranchManager.storageKey(k) : k;
+        const arrayKeys = [
+            'alwagih_appointments',
+            'alwagih_local_expenses',
+            'alwagih_unified_patients_registry_v1',
+            'alwagih_patient_directory_v1',
+            'alwagih_catalog_inventory_v1',
+            'alwagih_catalog_contracts_v1',
+            'alwagih_warehouse_ledger_v1',
+            'alwagih_pur_orders_v1',
+            'alwagih_pur_suppliers_v1',
+            'alwagih_pur_reqs_v1',
+            'alwagih_pur_rfq_v1',
+            'alwagih_monthly_claims_v1',
+            'alwagih_preauth_v1',
+            'alwagih_hr_staff_v2',
+            'alwagih_hr_attendance_v2',
+            'alwagih_hr_adjustments_v2',
+            'alwagih_cc_calls_v1',
+            'alwagih_cc_leads_v1',
+            'alwagih_cc_tickets_v1',
+            'alwagih_lab_orders',
+            'alwagih_rad_orders',
+            'alwagih_pharmacy_prescriptions',
+            'alwagih_pharmacy_dispense_history',
+            'alwagih_weekly_clinics_v1',
+            'alwagih_doctors_registry_v1',
+            'alwagih_financial_audit_logs',
+            'alwagih_closed_shifts_v1'
+        ];
+        arrayKeys.forEach(k => {
+            try { localStorage.setItem(_bk(k), '[]'); } catch (e) {}
+            try { localStorage.setItem(k, '[]'); } catch (e) {}
+        });
+        ['alwagih_treasury_opening_v1', 'alwagih_visit_overrides_v1', 'alwagih_gsheet_full_bundle_v3'].forEach(k => {
+            try { localStorage.removeItem(_bk(k)); } catch (e) {}
+            try { localStorage.removeItem(k); } catch (e) {}
+        });
+        localStorage.setItem('alwagih_demo_purged_v413', 'done');
+        this.showToast('🧹 تم تصفير جميع بيانات الفرع بنجاح (0 ج.م / 0 سجلات) — جاري إعادة تحميل الصفحة...', 'success');
+        if (!skipConfirm && typeof window !== 'undefined' && window.location) {
+            setTimeout(() => window.location.reload(), 600);
+        }
+        return true;
     }
 };
 
 window.Utils = Utils;
+
+// تنظيف أي بيانات تجريبية قديمة مرة واحدة فوراً قبل تحميل أي شاشة
+Utils.purgeDemoSeedDataOnce();
 
 // محاولة إدراج عناصر التحكم باللغة والثيم تلقائياً
 if (typeof document !== 'undefined') {

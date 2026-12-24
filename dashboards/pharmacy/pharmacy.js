@@ -38,7 +38,9 @@ const PharmacyApp = {
     async loadAllData() {
         this.drugsCatalog = this.getMockDrugsCatalog();
         this.pendingPrescriptions = this.getStoredPrescriptions();
-        this.dispenseHistory = this.getMockDispenseHistory();
+        try {
+            this.dispenseHistory = JSON.parse(localStorage.getItem('alwagih_pharmacy_dispense_history') || '[]') || [];
+        } catch (e) { this.dispenseHistory = []; }
         this.knownInteractions = this.getMockInteractions();
 
         this.renderPendingPrescriptions();
@@ -55,10 +57,10 @@ const PharmacyApp = {
             const stored = localStorage.getItem('alwagih_pharmacy_prescriptions');
             if (stored) {
                 const parsed = JSON.parse(stored);
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                if (Array.isArray(parsed)) return parsed;
             }
         } catch(e) {}
-        return this.getMockPendingPrescriptions();
+        return [];
     },
 
     saveStoredPrescriptions() {

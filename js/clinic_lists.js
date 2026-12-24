@@ -104,25 +104,13 @@ const ClinicLists = {
     getDoctorsRegistry() {
         try {
             const raw = localStorage.getItem(this._k(this.DOCTORS_KEY));
-            if (raw) {
+            if (raw !== null) {
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                if (Array.isArray(parsed)) return parsed;
             }
         } catch (e) {}
-        const defExam = (typeof SheetsSync !== 'undefined' && Array.isArray(SheetsSync.CLINIC_EXAM_DOCTORS))
-            ? SheetsSync.CLINIC_EXAM_DOCTORS
-            : ['د. مؤمن البحيري', 'د. محمد جمال', 'د. مي فريد', 'د. بسمة عبد المطلب'];
-        const defSup = (typeof SheetsSync !== 'undefined' && Array.isArray(SheetsSync.CLINIC_SUPERVISING_DOCTORS))
-            ? SheetsSync.CLINIC_SUPERVISING_DOCTORS
-            : ['د. مؤمن البحيري', 'د. معتز علاء', 'د. أحمد محمد', 'د. مريم مصطفى', 'د. مريم علاء', 'د. منصور السعيد', 'د. عمر عصام', 'د. سلمى الشعراوي'];
-        const map = new Map();
-        defExam.forEach((name, i) => map.set(name, { id: 'doc_ex_' + (i + 1), name, specialty: 'كشف ومتابعة وتخصصي', type: 'both', phone: '', notes: '' }));
-        defSup.forEach((name, i) => {
-            if (!map.has(name)) map.set(name, { id: 'doc_ses_' + (i + 1), name, specialty: 'جلسات وعلاج طبيعي', type: 'sessions', phone: '', notes: '' });
-        });
-        const seeded = Array.from(map.values());
-        this.saveDoctorsRegistry(seeded);
-        return seeded;
+        // بداية نظيفة بدون أطباء تجريبيين — المستخدم يضيف أطباء مركزه بنفسه
+        return [];
     },
 
     saveDoctorsRegistry(list) {
@@ -247,14 +235,13 @@ const ClinicLists = {
     getClinics() {
         try {
             const raw = localStorage.getItem(this._k(this.CLINICS_KEY));
-            if (raw) {
+            if (raw !== null) {
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                if (Array.isArray(parsed)) return parsed;
             }
         } catch (e) {}
-        const defaults = this._buildDefaultClinics();
-        this.saveClinics(defaults);
-        return defaults;
+        // بداية نظيفة بدون عيادات تجريبية — المستخدم ينشئ عياداته بنفسه
+        return [];
     },
 
     saveClinics(list) {

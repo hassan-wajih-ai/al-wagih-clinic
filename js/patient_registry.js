@@ -38,14 +38,7 @@ const PatientRegistry = {
             }
         } catch (e) {}
 
-        // بذرة نموذجية للفرع الرئيسي إذا كان السجل فارغاً لأول مرة
-        if (list.length === 0 && !localStorage.getItem(this._k())) {
-            const isMain = (typeof BranchManager === 'undefined') || BranchManager.isMainBranch();
-            if (isMain) {
-                list = JSON.parse(JSON.stringify(this.DEFAULT_PATIENTS));
-                this.savePatients(list);
-            }
-        }
+        // بداية نظيفة تماماً بدون أي مرضى تجريبيين (0 مريض حتى يضيف المستخدم بياناته)
 
         // دمج تلقائي (مرة واحدة لكل جلسة/فرع لتفادي أي بطء) لأي مرضى مسجلين من الحجوزات
         const activeKey = this._k();

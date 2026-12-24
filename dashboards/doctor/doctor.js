@@ -50,12 +50,8 @@ const DoctorApp = {
                 if (Array.isArray(parsed)) return parsed;
             } catch (e) {}
         }
-        if (typeof BranchManager !== 'undefined' && !BranchManager.isMainBranch()) {
-            return [];
-        }
-        const mock = this.getMockAppointments();
-        localStorage.setItem(key, JSON.stringify(mock));
-        return mock;
+        // بداية نظيفة بدون حالات تجريبية
+        return [];
     },
 
     saveStoredAppointments() {

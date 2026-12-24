@@ -44,21 +44,8 @@ const PurchasingApp = {
     saveRFQs(list) { localStorage.setItem(this._k('alwagih_pur_rfq_v1'), JSON.stringify(list)); },
 
     ensureSeed() {
-        const isMain = typeof BranchManager === 'undefined' || BranchManager.isMainBranch();
-        if (!isMain) return;
-        if (!localStorage.getItem(this._k('alwagih_pur_suppliers_v1'))) {
-            this.saveSuppliers([
-                { id: 'sup_1', name: 'الشركة المصرية للمستلزمات الطبية', category: 'مستهلكات عيادات وجلسات', phone: '01009988776', terms: 'آجل 30 يوم' },
-                { id: 'sup_2', name: 'ميديكال لاب كيميكالز (كواشف وأنابيب)', category: 'كواشف معمل LIS وأنابيب سحب', phone: '01223344556', terms: 'آجل 30 يوم' },
-                { id: 'sup_3', name: 'دنتال برو لتجهيزات الأسنان والأشعة', category: 'مستلزمات أسنان وصبغات وأفلام أشعة', phone: '01112233445', terms: 'نقدي عند الاستلام' }
-            ]);
-        }
-        if (!localStorage.getItem(this._k('alwagih_pur_orders_v1'))) {
-            this.saveOrders([
-                { id: 'PO-2026-101', date: new Date().toISOString().slice(0, 10), supplier: 'الشركة المصرية للمستلزمات الطبية', item: 'جل سونار وعلاج طبيعي (جركن 5 لتر)', store: 'clinic', qty: 15, unitCost: 145, total: 2175, status: 'pending' },
-                { id: 'PO-2026-102', date: new Date().toISOString().slice(0, 10), supplier: 'ميديكال لاب كيميكالز (كواشف وأنابيب)', item: 'أنابيب سحب EDTA بنفسجي (علبة 100)', store: 'lab', qty: 10, unitCost: 260, total: 2600, status: 'received' }
-            ]);
-        }
+        // بداية نظيفة 100% بدون موردين أو أوامر شراء تجريبية (0 ج.م)
+        return;
     },
 
     switchTab(tab) {

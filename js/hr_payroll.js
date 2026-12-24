@@ -36,9 +36,8 @@ const HRPayroll = {
                 if (Array.isArray(parsed)) return parsed;
             }
         } catch (e) {}
-        if (typeof BranchManager !== 'undefined' && !BranchManager.isMainBranch()) return [];
-        this.saveStaff(this.DEFAULT_STAFF);
-        return JSON.parse(JSON.stringify(this.DEFAULT_STAFF));
+        // بداية نظيفة بدون أي موظفين أو رواتب تجريبية (0 موظف / 0 ج.م)
+        return [];
     },
 
     saveStaff(list) {

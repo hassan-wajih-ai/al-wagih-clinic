@@ -61,16 +61,15 @@ const AccountantApp = {
         if (statusEl) statusEl.textContent = '🔄 جاري قراءة كافة الإيرادات والمصروفات الحية للفرع النشط...';
 
         const isMain = (typeof BranchManager === 'undefined' || BranchManager.isMainBranch());
-        this.contracts = (typeof CatalogManager !== 'undefined') ? CatalogManager.getContracts() : this.getMockContracts();
+        this.contracts = (typeof CatalogManager !== 'undefined') ? CatalogManager.getContracts() : [];
         this.financialRecords = [];
 
-        // سجل التدقيق المالي المعزول لكل فرع
+        // سجل التدقيق المالي المعزول لكل فرع (بداية نظيفة بدون سجلات تجريبية)
         try {
             const rawAudit = localStorage.getItem(this._k('alwagih_financial_audit_logs'));
-            if (rawAudit) this.auditLogs = JSON.parse(rawAudit) || [];
-            else this.auditLogs = isMain ? this.getMockAuditLogs() : [];
+            this.auditLogs = rawAudit ? (JSON.parse(rawAudit) || []) : [];
         } catch (e) {
-            this.auditLogs = isMain ? this.getMockAuditLogs() : [];
+            this.auditLogs = [];
         }
 
         // 1. سحب كل البيانات الحية من شيت جوجل (أو من التخزين المعزول للفرع الجديد)
@@ -137,9 +136,7 @@ const AccountantApp = {
             } catch (e) {}
         }
 
-        if (this.financialRecords.length === 0 && isMain && !(this.sheetBundle && this.sheetBundle.isolatedLocalBranch)) {
-            this.financialRecords = this.getMockFinancialRecords();
-        }
+        // بداية نظيفة 100% — لا نعيد أي حركات مالية تجريبية عند فراغ الدفتر
 
         // تطبيق أي تعديلات أو حذف معتمد من مدير الريسبشن / المحاسب / مدير العيادة
         try {

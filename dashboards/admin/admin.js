@@ -94,14 +94,17 @@ const ClinicAdminApp = {
     },
 
     async loadAllEnterpriseData() {
-        this.crmPatients = this.getMockCRMPatients();
-        this.callLogs = this.getMockCallLogs();
-        this.supportTickets = this.getMockSupportTickets();
-        this.sentWhatsAppMessages = this.getMockWhatsAppMessages();
-        this.attendanceLogs = this.getMockAttendanceLogs();
-        this.penalties = this.getMockPenalties();
-        this.roster = this.getMockRoster();
         const _bk = (k) => (typeof BranchManager !== 'undefined' && BranchManager.storageKey) ? BranchManager.storageKey(k) : k;
+        const _readArr = (k) => { try { const r = localStorage.getItem(_bk(k)); return r ? (JSON.parse(r) || []) : []; } catch (e) { return []; } };
+
+        // بداية نظيفة 100% — كل البيانات التشغيلية والمالية تقرأ من السجلات الفعلية فقط (بدون بيانات تجريبية أو وهمية)
+        this.crmPatients = [];
+        this.callLogs = _readArr('alwagih_cc_calls_v1');
+        this.supportTickets = _readArr('alwagih_cc_tickets_v1');
+        this.sentWhatsAppMessages = [];
+        this.attendanceLogs = _readArr('alwagih_hr_attendance_v2');
+        this.penalties = _readArr('alwagih_hr_adjustments_v2');
+        this.roster = [];
         const loadRealSuppliers = () => {
             try {
                 const raw = localStorage.getItem(_bk('alwagih_pur_suppliers_v1'));
@@ -149,26 +152,26 @@ const ClinicAdminApp = {
         this._loadRealOrders = loadRealOrders;
         this.suppliers = loadRealSuppliers();
         this.inventory = (typeof WarehouseEngine !== 'undefined') ? WarehouseEngine.getItems() : ((typeof CatalogManager !== 'undefined') ? CatalogManager.getInventory() : []);
-        this.contracts = (typeof CatalogManager !== 'undefined') ? CatalogManager.getContracts() : this.getMockContracts();
-        this.employees = this.getMockEmployees();
+        this.contracts = (typeof CatalogManager !== 'undefined') ? CatalogManager.getContracts() : [];
+        this.employees = (typeof HRPayroll !== 'undefined' && HRPayroll.getStaff) ? HRPayroll.getStaff() : [];
         this.patientVisits = (typeof SheetsSync !== 'undefined' && SheetsSync.getAllRevenues) ? SheetsSync.getAllRevenues() : [];
         this.financialReportData = {};
         this.procurementOrders = loadRealOrders();
-        this.analyticsStatsData = this.getMockAnalyticsStatsData();
+        this.analyticsStatsData = { totalVisits: this.patientVisits.length, attendanceRate: 0, avgWaitMins: 0, csatRating: 0, monthlyTrend: [], topProcedures: [] };
         this.labCatalog = (typeof CatalogManager !== 'undefined') ? CatalogManager.getLabTests() : this.getMockLabCatalog();
-        this.labOrders = this.getMockLabOrders();
+        this.labOrders = _readArr('alwagih_lab_orders');
         this.radiologyTemplates = this.getMockRadiologyTemplates();
-        this.radiologyStudies = this.getMockRadiologyStudies();
-        this.queueRooms = this.getMockQueueRooms();
-        this.waitingTickets = this.getMockWaitingTickets();
-        this.doctorCommissions = this.getMockDoctorCommissions();
-        this.pharmacyDrugs = this.getMockPharmacyDrugs();
-        this.pharmacyPrescriptions = this.getMockPharmacyPrescriptions();
+        this.radiologyStudies = _readArr('alwagih_rad_orders');
+        this.queueRooms = [];
+        this.waitingTickets = [];
+        this.doctorCommissions = [];
+        this.pharmacyDrugs = [];
+        this.pharmacyPrescriptions = _readArr('alwagih_pharmacy_prescriptions');
         this.daySurgeries = [];
-        this.dentalProcedures = this.getMockDentalProcedures();
-        this.branches = (typeof BranchManager !== 'undefined') ? BranchManager.getBranches() : this.getMockBranches();
-        this.branchTransfers = this.getMockBranchTransfers();
-        this.medicalPackages = this.getMockMedicalPackages();
+        this.dentalProcedures = [];
+        this.branches = (typeof BranchManager !== 'undefined') ? BranchManager.getBranches() : [];
+        this.branchTransfers = [];
+        this.medicalPackages = [];
         this.clinicProcedures = (typeof CatalogManager !== 'undefined') ? CatalogManager.getClinicProcedures() : (window.MedicalCatalog ? [...MedicalCatalog.clinicProcedures] : []);
         this.diagnosticCenters = window.MedicalCatalog ? [...MedicalCatalog.diagnosticCenters] : [];
 

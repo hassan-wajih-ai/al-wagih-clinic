@@ -143,28 +143,23 @@ const ReceptionistApp = {
 
         const regDocs = (typeof ClinicLists !== 'undefined' && typeof ClinicLists.getAllDoctors === 'function')
             ? ClinicLists.getAllDoctors()
-            : null;
+            : { exam: [], sessions: [], all: [] };
 
-        const examDocs = (regDocs && regDocs.exam && regDocs.exam.length)
-            ? regDocs.exam
-            : ((typeof SheetsSync !== 'undefined' && SheetsSync.CLINIC_EXAM_DOCTORS)
-                ? SheetsSync.CLINIC_EXAM_DOCTORS
-                : ['د. مؤمن البحيري', 'د. محمد جمال', 'د. مي فريد', 'د. بسمة عبد المطلب']);
-
-        const supDocs = (regDocs && regDocs.sessions && regDocs.sessions.length)
-            ? regDocs.sessions
-            : ((typeof SheetsSync !== 'undefined' && SheetsSync.CLINIC_SUPERVISING_DOCTORS)
-                ? SheetsSync.CLINIC_SUPERVISING_DOCTORS
-                : ['د. مؤمن البحيري', 'د. معتز علاء', 'د. أحمد محمد', 'د. مريم مصطفى', 'د. مريم علاء', 'د. منصور السعيد', 'د. عمر عصام', 'د. سلمى الشعراوي']);
+        const examDocs = (regDocs && regDocs.exam) ? regDocs.exam : [];
+        const supDocs = (regDocs && regDocs.sessions) ? regDocs.sessions : [];
 
         if (examSelect) {
             const prev = examSelect.value;
-            examSelect.innerHTML = examDocs.map(d => `<option value="${d}">${d}</option>`).join('');
+            examSelect.innerHTML = examDocs.length
+                ? examDocs.map(d => `<option value="${d}">${d}</option>`).join('')
+                : '<option value="">— أضف طبيباً من زر (👨‍⚕️ إدارة الأطباء) —</option>';
             if (prev && examDocs.includes(prev)) examSelect.value = prev;
         }
         if (supSelect) {
             const prev = supSelect.value;
-            supSelect.innerHTML = supDocs.map(d => `<option value="${d}">${d}</option>`).join('');
+            supSelect.innerHTML = supDocs.length
+                ? supDocs.map(d => `<option value="${d}">${d}</option>`).join('')
+                : '<option value="">— أضف طبيباً مشرفاً —</option>';
             if (prev && supDocs.includes(prev)) supSelect.value = prev;
         }
     },
@@ -306,13 +301,8 @@ const ReceptionistApp = {
                 if (Array.isArray(parsed)) return parsed;
             } catch (e) { }
         }
-        // أي فرع جديد يبدأ بسجل نظيف فارغ (0 حالات) لمنع أي تداخل مع الفرع الرئيسي
-        if (typeof BranchManager !== 'undefined' && !BranchManager.isMainBranch()) {
-            return [];
-        }
-        const mock = this.getMockAppointments();
-        localStorage.setItem(key, JSON.stringify(mock));
-        return mock;
+        // بداية نظيفة 100% بدون أي حجوزات أو مبالغ تجريبية (0 حالة)
+        return [];
     },
 
     saveStoredAppointments() {

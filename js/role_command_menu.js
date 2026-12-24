@@ -116,7 +116,8 @@ const RoleCommandMenu = {
                         { icon: '📦', label: 'المخازن والصرف والجرد', desc: 'الـ 4 مخازن الفرعية وسياسة FEFO ونواقص الشراء', action: () => typeof WarehouseEngine !== 'undefined' && WarehouseEngine.openWarehouseModal('stock') },
                         { icon: '📋', label: 'الجرد والمخزون الطبي (كتالوج)', desc: 'متابعة أرصدة المستلزمات والحد الأدنى', action: () => typeof CatalogManager !== 'undefined' && CatalogManager.openMasterCatalogModal('inventory') },
                         { icon: '⚙️', label: 'هوية واسم المركز للمطبوعات', desc: 'تعديل اسم المركز والعنوان والهاتف بالروشتات', action: () => typeof CenterBranding !== 'undefined' && CenterBranding.openCenterSettingsModal() },
-                        { icon: '🔐', label: 'خزنة النسخ الاحتياطي الآمن', desc: 'تشفير AES-256 وحفظ/استعادة مجانية 100%', action: () => typeof LocalBackup !== 'undefined' && LocalBackup.openBackupVaultModal() }
+                        { icon: '🔐', label: 'خزنة النسخ الاحتياطي الآمن', desc: 'تشفير AES-256 وحفظ/استعادة مجانية 100%', action: () => typeof LocalBackup !== 'undefined' && LocalBackup.openBackupVaultModal() },
+                        { icon: '🧹', label: 'تصفير شامل للنظام (بداية نظيفة 0)', desc: 'مسح كل السجلات والأرصدة للبدء من الصفر مع حفظ حسابات الدخول', action: () => typeof Utils !== 'undefined' && Utils.resetBranchToCleanZero() }
                     ]
                 });
 
@@ -175,7 +176,8 @@ const RoleCommandMenu = {
                     { icon: '📋', label: 'شاشة الزيارات (تعديل/مسح/فتح)', desc: 'صلاحية مراجعة وتعديل وفتح الزيارات المغلقة', action: () => this._go('dashboards/receptionist/index.html') },
                     { icon: '🔄', label: 'تحديث البيانات المالية', desc: 'تحديث أرصدة الخزنة والدفتر والمصروفات', action: () => typeof AccountantApp !== 'undefined' && AccountantApp.loadFinancialData(true) },
                     { icon: '🔌', label: 'تكامل Google Sheets (اختياري)', desc: 'تفعيل أو إيقاف المزامنة الخارجية الاختيارية', badge: sheetsOn ? 'مفعّل ✓' : 'اختياري', badgeColor: sheetsOn ? 'emerald' : 'amber', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openSyncModal() },
-                    { icon: '🔐', label: 'نسخ احتياطي آمن (AES-256)', desc: 'حفظ واستعادة نسخة مشفّرة مجانية', action: () => typeof LocalBackup !== 'undefined' && LocalBackup.openBackupVaultModal() }
+                    { icon: '🔐', label: 'نسخ احتياطي آمن (AES-256)', desc: 'حفظ واستعادة نسخة مشفّرة مجانية', action: () => typeof LocalBackup !== 'undefined' && LocalBackup.openBackupVaultModal() },
+                    { icon: '🧹', label: 'تصفير شامل للنظام (بداية نظيفة 0)', desc: 'مسح كل السجلات والأرصدة للبدء من الصفر مع حفظ حسابات الدخول', action: () => typeof Utils !== 'undefined' && Utils.resetBranchToCleanZero() }
                 ]
             });
         }

@@ -47,8 +47,8 @@ const CatalogManager = {
 
     getContracts() {
         const stored = this._readJSON(this.KEYS.CONTRACTS);
-        if (stored && stored.length > 0) return stored;
-        return JSON.parse(JSON.stringify(this.DEFAULT_CONTRACTS));
+        if (stored !== null) return stored;
+        return [];
     },
 
     saveContracts(list) {
@@ -127,12 +127,9 @@ const CatalogManager = {
 
     getInventory() {
         const stored = this._readJSON(this._invKey());
-        if (stored) return stored;
-        // الفروع الجديدة تبدأ بمخزون نظيف ومستقل عن الفرع الرئيسي
-        if (typeof BranchManager !== 'undefined' && typeof BranchManager.isMainBranch === 'function' && !BranchManager.isMainBranch()) {
-            return [];
-        }
-        return JSON.parse(JSON.stringify(this.DEFAULT_INVENTORY));
+        if (stored !== null) return stored;
+        // بداية نظيفة بدون أي جرد أو أصناف تجريبية (0 صنف / 0 ج.م)
+        return [];
     },
 
     saveInventory(list) {

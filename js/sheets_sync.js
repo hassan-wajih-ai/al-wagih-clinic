@@ -622,35 +622,11 @@ const SheetsSync = {
             if (rawC) cases = JSON.parse(rawC) || [];
         } catch (e) {}
 
-        // تهيئة بيانات تشغيل احترافية نظيفة للفرع الرئيسي إذا كانت فارغة تماماً لأول مرة فقط
-        if (rawC === null && (b.isMain || b.id === 'br_main')) {
-            const today = new Date().toISOString().split('T')[0];
-            const yest = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-            cases = [
-                { id: 'erp_101', booking_code: 'AWG-2026-101', patient_id: 'PID-1001', date: today, time_slot: '10:30', patient_name: 'أحمد سعيد عبد الله', patient_phone: '01012345678', doctor_name: 'د. مؤمن البحيري', exam_doctor: 'د. مؤمن البحيري', supervising_doctor: 'د. مريم علاء', procedure_name: 'كشف وجلسة', procedure_notes: 'كشف استشاري وجلسة تأهيل', amount: 600, payment_type: 'cash', payment_method_label: 'كاش', patient_paid_amount: 600, remaining_balance: 0, company_claim_amount: 0, status: 'completed', from_google_sheet: false },
-                { id: 'erp_102', booking_code: 'AWG-2026-102', patient_id: 'PID-1002', date: today, time_slot: '11:30', patient_name: 'مريم عادل خليل', patient_phone: '01122334455', doctor_name: 'د. محمد جمال', exam_doctor: 'د. محمد جمال', supervising_doctor: 'د. أحمد محمد', procedure_name: 'جلسة ليزر بارد (Laser)', procedure_notes: 'جلسة ليزر بارد للركبة', amount: 450, payment_type: 'cash', payment_method_label: 'فيزا', patient_paid_amount: 450, remaining_balance: 0, company_claim_amount: 0, status: 'confirmed', from_google_sheet: false },
-                { id: 'erp_103', booking_code: 'AWG-2026-103', patient_id: 'PID-1003', date: today, time_slot: '12:30', patient_name: 'كريم عادل مبروك', patient_phone: '01277835838', doctor_name: 'د. مي فريد', exam_doctor: 'د. مي فريد', supervising_doctor: 'د. معتز علاء', procedure_name: 'جلسة موجات تصادمية (Shockwave)', procedure_notes: 'جلسة موجات تصادمية — تعاقد أكسا', amount: 500, payment_type: 'corporate', contract_name: 'أكسا للتأمين الطبي (AXA)', payment_method_label: 'تعاقد - أكسا', patient_paid_amount: 100, remaining_balance: 0, company_claim_amount: 325, discount_amount: 75, status: 'pending', from_google_sheet: false },
-                { id: 'erp_104', booking_code: 'AWG-2026-104', patient_id: 'PID-1004', date: yest, time_slot: '14:00', patient_name: 'سامية إبراهيم سلامة', patient_phone: '01099198491', doctor_name: 'د. مؤمن البحيري', exam_doctor: 'د. مؤمن البحيري', supervising_doctor: 'د. منصور السعيد', procedure_name: 'جلسة', procedure_notes: 'جلسة تأهيل حركي متكاملة', amount: 400, payment_type: 'cash', payment_method_label: 'كاش', patient_paid_amount: 300, remaining_balance: 100, company_claim_amount: 0, status: 'completed', from_google_sheet: false },
-                { id: 'erp_105', booking_code: 'AWG-2026-105', patient_id: 'PID-1005', date: yest, time_slot: '16:30', patient_name: 'طارق حسام مصطفى', patient_phone: '01555667788', doctor_name: 'د. بسمة عبد المطلب', exam_doctor: 'د. بسمة عبد المطلب', supervising_doctor: 'د. سلمى الشعراوي', procedure_name: 'كشف', procedure_notes: 'كشف استشاري أول مرة', amount: 300, payment_type: 'corporate', contract_name: 'نقابة المهندسين', payment_method_label: 'تعاقد - نقابة المهندسين', patient_paid_amount: 75, remaining_balance: 0, company_claim_amount: 150, discount_amount: 75, status: 'completed', from_google_sheet: false }
-            ];
-            try { localStorage.setItem(this._k('alwagih_appointments'), JSON.stringify(cases)); } catch (e) {}
-        }
-
         let expenses = [];
         const rawE = localStorage.getItem(this._k('alwagih_local_expenses'));
         try {
             if (rawE) expenses = JSON.parse(rawE) || [];
         } catch (e) {}
-
-        if (rawE === null && (b.isMain || b.id === 'br_main')) {
-            const today = new Date().toISOString().split('T')[0];
-            const yest = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-            expenses = [
-                { id: 'exp_init_1', date: today, description: 'مستلزمات تعقيم وجل سونار وملايات طبية', amount: 450, notes: 'صرف مخزن المستلزمات اليومي', from_google_sheet: false },
-                { id: 'exp_init_2', date: yest, description: 'صيانة ومعايرة أجهزة العيادات', amount: 650, notes: 'صيانة دورية معتمدة', from_google_sheet: false }
-            ];
-            try { localStorage.setItem(this._k('alwagih_local_expenses'), JSON.stringify(expenses)); } catch (e) {}
-        }
 
         // استبعاد أي مصروفات أو إيرادات تم مسحها معتمداً
         try {

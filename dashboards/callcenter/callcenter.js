@@ -48,9 +48,12 @@ const CallCenterApp = {
     populateDoctorsAndProcs() {
         const docSel = document.getElementById('cc-doctor-select');
         const procSel = document.getElementById('cc-proc-select');
-        const docs = (typeof ClinicLists !== 'undefined' ? ClinicLists.getAllDoctors().all : null) ||
-            ['د. مؤمن البحيري', 'د. معتز علاء', 'د. محمد جمال', 'د. مي فريد', 'عيادة طب الأسنان', 'معمل التحاليل LIS', 'مركز الأشعة RIS'];
-        if (docSel) docSel.innerHTML = docs.map(d => `<option value="${d}">${d}</option>`).join('');
+        const docs = (typeof ClinicLists !== 'undefined' ? ClinicLists.getAllDoctors().all : []) || [];
+        if (docSel) {
+            docSel.innerHTML = docs.length
+                ? docs.map(d => `<option value="${d}">${d}</option>`).join('')
+                : '<option value="عيادة المركز">— أضف أطباء من شاشة الاستقبال —</option>';
+        }
 
         const procs = (typeof CatalogManager !== 'undefined' ? CatalogManager.getSheetProcedures() : null) ||
             [{ label: 'كشف استشاري تخصصي', defaultPrice: 0 }, { label: 'جلسة علاج طبيعي وتأهيل', defaultPrice: 0 }, { label: 'استشارة ومتابعة', defaultPrice: 0 }];
@@ -91,26 +94,8 @@ const CallCenterApp = {
     saveTickets(list) { localStorage.setItem(this._k('alwagih_cc_tickets_v1'), JSON.stringify(list)); },
 
     ensureSeedData() {
-        const isMain = typeof BranchManager === 'undefined' || BranchManager.isMainBranch();
-        if (!isMain) return;
-        if (!localStorage.getItem(this._k('alwagih_cc_calls_v1'))) {
-            this.saveCalls([
-                { id: 'cc_1', time: '11:20 ص', name: 'محمود عبد السلام', phone: '01012345678', source: 'مكالمة واردة مباشرة', purpose: 'حجز موعد جديد', doctor: 'د. مؤمن البحيري', procedure: 'كشف استشاري تخصصي', price: 350, date: new Date().toISOString().slice(0, 10), outcome: 'booked', notes: 'تم تأكيد الموعد وتحويله للريسبشن', agent: 'موظف الكول سنتر' },
-                { id: 'cc_2', time: '12:05 م', name: 'هدى إبراهيم', phone: '01122334455', source: 'إعلان فيسبوك / إنستجرام', purpose: 'استفسار عن الأسعار والتعاقدات', doctor: 'د. معتز علاء', procedure: 'جلسة علاج طبيعي وتأهيل', price: 400, date: new Date().toISOString().slice(0, 10), outcome: 'followup', notes: 'تعاقد نقابة المهندسين — ستتصل لتأكيد الموعد المسائي', agent: 'موظف الكول سنتر' }
-            ]);
-        }
-        if (!localStorage.getItem(this._k('alwagih_cc_leads_v1'))) {
-            this.saveLeads([
-                { id: 'ld_1', name: 'أحمد سامي', phone: '01234567890', campaign: 'حملة علاج طبيعي وتأهيل', notes: 'تأهيل ركبة بعد منظار', status: 'new' },
-                { id: 'ld_2', name: 'مروة خالد', phone: '01098765432', campaign: 'حملة تجميل وزراعة الأسنان', notes: 'استفسار عن هوليوود سمايل وبانوراما', status: 'contacted' }
-            ]);
-        }
-        if (!localStorage.getItem(this._k('alwagih_cc_tickets_v1'))) {
-            this.saveTickets([
-                { id: 'TK-101', patient: 'كريم عادل', phone: '01055667788', type: 'تقييم رضا ما بعد الزيارة', rating: 5, details: 'إشادة ممتازة بسرعة الاستقبال ونظافة المركز', status: 'closed' },
-                { id: 'TK-102', patient: 'سميرة فؤاد', phone: '01199887766', type: 'استفسار طبي عاجل', rating: 4, details: 'طلب إرسال نسخة PDF من تقرير الأشعة على واتساب', status: 'open' }
-            ]);
-        }
+        // بداية نظيفة 100% بدون مكالمات أو عملاء محتملين أو تذاكر تجريبية
+        return;
     },
 
     bindEvents() {
