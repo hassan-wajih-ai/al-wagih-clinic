@@ -137,10 +137,14 @@ const HRPayroll = {
 
         return staff.map(s => {
             const myAtt = att.filter(a => a.staffId === s.id);
-            const overtimeHrs = myAtt.reduce((sum, a) => sum + Number(a.overtimeHours || 0), 0);
+            const presentDays = myAtt.filter(a => a.status === 'present' || a.status === 'late').length;
             const absentDays = myAtt.filter(a => a.status === 'absent').length;
-            const overtimePay = Math.round(overtimeHrs * 75);
+            const lateMinutes = myAtt.reduce((sum, a) => sum + Number(a.lateMinutes || 0), 0);
+            const overtimeHrs = myAtt.reduce((sum, a) => sum + Number(a.overtimeHours || 0), 0);
+            const hourlyRate = s.baseSalary > 0 ? (s.baseSalary / 240) : 50;
+            const overtimePay = Math.round(overtimeHrs * Math.max(hourlyRate * 1.5, 50));
             const absentDed = Math.round(absentDays * (s.baseSalary > 0 ? s.baseSalary / 30 : 0));
+            const lateDed = Math.round((lateMinutes / 60) * hourlyRate);
 
             // حساب عمولة الطبيب الفعلية من حالات الشهر
             let doctorCasesCount = 0;
@@ -163,16 +167,20 @@ const HRPayroll = {
             const penalties = myAdjs.filter(a => a.type === 'penalty').reduce((sum, a) => sum + a.amount, 0);
 
             const gross = s.baseSalary + s.allowance + commissionPay + overtimePay + bonuses;
-            const deductions = advances + penalties + absentDed;
+            const deductions = advances + penalties + absentDed + lateDed;
             const netPay = Math.max(0, Math.round(gross - deductions));
 
             return {
                 staff: s,
                 month: ym,
+                presentDays,
+                absentDays,
+                lateMinutes,
+                lateDed,
                 doctorCasesCount,
                 doctorRevenue: Math.round(doctorRevenue),
                 commissionPay,
-                overtimeHrs,
+                overtimeHrs: Math.round(overtimeHrs * 10) / 10,
                 overtimePay,
                 bonuses,
                 advances,
@@ -282,6 +290,16 @@ const HRPayroll = {
         } else if (this._activeTab === 'attendance') {
             const att = this.getAttendance();
             body.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800">
+                    <div>
+                        <div class="font-black text-indigo-900 dark:text-indigo-200 text-xs">👆 استيراد شيت جهاز البصمة (ZKTeco / Hikvision / Excel) واحتساب المرتبات تلقائياً</div>
+                        <div class="text-[11px] text-slate-500">ارفع ملف البصمة (.xlsx / .csv) ليقوم النظام تلقائياً بحساب الحضور، الغياب، دقائق التأخير، الإضافي، وصافي المرتبات</div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="HRPayroll.downloadBiometricTemplate()" class="btn-press px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 text-indigo-700 dark:text-indigo-300 font-bold text-xs">📄 تحميل قالب شيت البصمة</button>
+                        <button type="button" onclick="HRPayroll.openBiometricImportModal()" class="btn-press px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-md">👆📥 رفع شيت البصمة واحتساب المرتبات</button>
+                    </div>
+                </div>
                 <form onsubmit="HRPayroll._submitAttendance(event)" class="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 grid grid-cols-1 sm:grid-cols-6 gap-2 items-end">
                     <div class="sm:col-span-2"><label class="block text-[10px] font-bold mb-1">الموظف / الطبيب / التمريض</label><select id="hr-a-staff" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white dark:bg-slate-900 font-bold">${staff.map(s => `<option value="${s.id}">${s.name} (${trackLabels[s.track]})</option>`).join('')}</select></div>
                     <div><label class="block text-[10px] font-bold mb-1">التاريخ</label><input type="date" id="hr-a-date" value="${new Date().toISOString().slice(0,10)}" class="w-full px-2 py-2 rounded-xl border border-slate-300 bg-white dark:bg-slate-900 font-mono"></div>
@@ -291,9 +309,9 @@ const HRPayroll = {
                 </form>
                 <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
                     <table class="w-full text-right text-xs">
-                        <thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="py-2 px-3">التاريخ</th><th class="py-2 px-3">الاسم</th><th class="py-2 px-3">الحالة</th><th class="py-2 px-3">وقت الدخول</th><th class="py-2 px-3">إضافي (OT)</th></tr></thead>
+                        <thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="py-2 px-3">التاريخ</th><th class="py-2 px-3">الاسم</th><th class="py-2 px-3">الحالة</th><th class="py-2 px-3">الحضور / الانصراف</th><th class="py-2 px-3">تأخير / إضافي</th></tr></thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                            ${att.slice(0, 40).map(a => `<tr><td class="py-2 px-3 font-mono">${a.date}</td><td class="py-2 px-3 font-bold">${a.staffName}</td><td class="py-2 px-3 font-bold">${a.status === 'present' ? '✅ حضور' : a.status === 'late' ? '⏰ تأخير' : a.status === 'leave' ? '🌴 إجازة' : '❌ غياب'}</td><td class="py-2 px-3 font-mono">${a.checkIn}</td><td class="py-2 px-3 font-mono">${a.overtimeHours} س</td></tr>`).join('') || '<tr><td colspan="5" class="py-6 text-center text-slate-400">لا توجد سجلات حضور بعد</td></tr>'}
+                            ${att.slice(0, 60).map(a => `<tr><td class="py-2 px-3 font-mono">${a.date}</td><td class="py-2 px-3 font-bold">${a.staffName}</td><td class="py-2 px-3 font-bold">${a.status === 'present' ? '✅ حضور' : a.status === 'late' ? '⏰ تأخير' : a.status === 'leave' ? '🌴 إجازة' : '❌ غياب'}</td><td class="py-2 px-3 font-mono">${a.checkIn || '—'} ← ${a.checkOut || '—'}</td><td class="py-2 px-3 font-mono">${a.lateMinutes ? `<span class="text-rose-600 font-bold">تأخير ${a.lateMinutes} د</span>` : ''} ${a.overtimeHours ? `<span class="text-emerald-700 font-bold">إضافي ${a.overtimeHours} س</span>` : (!a.lateMinutes ? '—' : '')}</td></tr>`).join('') || '<tr><td colspan="5" class="py-6 text-center text-slate-400">لا توجد سجلات حضور بعد — سجل يدوياً أو ارفع شيت البصمة بالأعلى</td></tr>'}
                         </tbody>
                     </table>
                 </div>`;
@@ -328,22 +346,29 @@ const HRPayroll = {
                         <input type="month" id="hr-payroll-month" value="${ym}" onchange="HRPayroll._renderBody()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white dark:bg-slate-900 font-mono font-bold">
                         <span class="px-3 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-mono font-black">إجمالي الصافي: ${totNet.toLocaleString()} ج.م (منها عمولات أطباء: ${totComm.toLocaleString()} ج.م)</span>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="HRPayroll.openBiometricImportModal()" class="btn-press px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black">👆📥 رفع شيت البصمة</button>
                         <button type="button" onclick="HRPayroll.postPayrollToExpenses('${ym}')" class="btn-press px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black">💸 ترحيل الرواتب للمصروفات</button>
                         <button type="button" onclick="HRPayroll.exportPayrollExcel('${ym}')" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">📗 تصدير Excel</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
                     <table class="w-full text-right text-xs">
-                        <thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="py-2.5 px-3">الاسم والمسار</th><th class="py-2.5 px-3">أساسي + بدلات</th><th class="py-2.5 px-3">عمولة الأطباء</th><th class="py-2.5 px-3">إضافي / مكافآت</th><th class="py-2.5 px-3">خصومات وسلف</th><th class="py-2.5 px-3">الصافي المستحق</th><th class="py-2.5 px-3 text-center">قسيمة راتب</th></tr></thead>
+                        <thead class="bg-slate-100 dark:bg-slate-800"><tr><th class="py-2.5 px-3">الاسم والمسار</th><th class="py-2.5 px-3">البصمة (حضور/غياب/تأخير)</th><th class="py-2.5 px-3">أساسي + بدلات</th><th class="py-2.5 px-3">عمولة الأطباء</th><th class="py-2.5 px-3">إضافي / مكافآت</th><th class="py-2.5 px-3">خصومات (غياب/تأخير/سلف)</th><th class="py-2.5 px-3">الصافي المستحق</th><th class="py-2.5 px-3 text-center">قسيمة راتب</th></tr></thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                             ${rows.map(r => `
                                 <tr>
-                                    <td class="py-2.5 px-3"><strong>${r.staff.name}</strong><div class="text-[10px] text-slate-500">${trackLabels[r.staff.track]} • ${r.staff.roleTitle}</div></td>
+                                    <td class="py-2.5 px-3"><strong>${r.staff.name}</strong><div class="text-[10px] text-slate-500">${r.staff.code} • ${trackLabels[r.staff.track]}</div></td>
+                                    <td class="py-2.5 px-3 font-mono text-[11px]">
+                                        <span class="text-emerald-700 font-bold">✅ ${r.presentDays} يوم</span>
+                                        ${r.absentDays ? `<span class="text-rose-600 font-bold mr-1">❌ ${r.absentDays}</span>` : ''}
+                                        ${r.lateMinutes ? `<div class="text-[10px] text-amber-700">⏰ تأخير ${r.lateMinutes} د</div>` : ''}
+                                        ${r.overtimeHrs ? `<div class="text-[10px] text-indigo-700">⚡ إضافي ${r.overtimeHrs} س</div>` : ''}
+                                    </td>
                                     <td class="py-2.5 px-3 font-mono">${(r.staff.baseSalary + r.staff.allowance).toLocaleString()} ج.م</td>
                                     <td class="py-2.5 px-3 font-mono text-purple-700 font-bold">${r.commissionPay.toLocaleString()} ج.م ${r.doctorCasesCount ? `<div class="text-[9px] text-slate-400">(${r.doctorCasesCount} حالة)</div>` : ''}</td>
                                     <td class="py-2.5 px-3 font-mono text-emerald-700">+${(r.overtimePay + r.bonuses).toLocaleString()}</td>
-                                    <td class="py-2.5 px-3 font-mono text-rose-600">-${r.deductions.toLocaleString()}</td>
+                                    <td class="py-2.5 px-3 font-mono text-rose-600">-${r.deductions.toLocaleString()}${r.absentDed || r.lateDed ? `<div class="text-[9px] text-slate-400">غياب ${r.absentDed} + تأخير ${r.lateDed}</div>` : ''}</td>
                                     <td class="py-2.5 px-3 font-mono font-black text-sky-800 dark:text-sky-300 text-sm">${r.netPay.toLocaleString()} ج.م</td>
                                     <td class="py-2.5 px-3 text-center"><button type="button" onclick="HRPayroll.printPayslip('${r.staff.id}','${ym}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-[10px]">🖨️ Payslip</button></td>
                                 </tr>
@@ -461,6 +486,472 @@ const HRPayroll = {
         a.href = url; a.download = `payroll-${ym}.csv`; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         if (typeof Utils !== 'undefined') Utils.showToast(`📗 تم تصدير مسيّر الرواتب (${rows.length} فرد) بنجاح!`, 'success');
+    },
+
+    // =========================================================================
+    // محرك رفع شيت البصمة (ZKTeco / Hikvision / Excel) واحتساب المرتبات تلقائياً
+    // =========================================================================
+    _bioRawRows: [],
+    _bioComputed: null,
+
+    downloadBiometricTemplate() {
+        const ym = new Date().toISOString().slice(0, 7);
+        const rows = [
+            ['كود البصمة', 'اسم الموظف', 'التاريخ', 'وقت الحضور', 'وقت الانصراف', 'الحالة', 'ساعات إضافي'],
+            ['ADM-01', 'أ. نهى علي', `${ym}-01`, '09:00', '17:30', 'حضور', '0.5'],
+            ['ADM-01', 'أ. نهى علي', `${ym}-02`, '09:45', '17:00', 'تأخير', '0'],
+            ['ADM-01', 'أ. نهى علي', `${ym}-03`, '', '', 'غياب', '0'],
+            ['NUR-01', 'أ. سارة محمود', `${ym}-01`, '08:55', '19:00', 'حضور', '2'],
+            ['ADM-02', 'أ. طارق سمير', `${ym}-01`, '09:05', '17:00', 'حضور', '0']
+        ];
+        const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `biometric-attendance-template-${ym}.csv`; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (typeof Utils !== 'undefined') Utils.showToast('📄 تم تحميل قالب شيت البصمة الجاهز بنجاح!', 'success');
+    },
+
+    _parseTimeToMinutes(t) {
+        const m = String(t || '').trim().match(/(\d{1,2}):(\d{2})/);
+        if (!m) return null;
+        let h = parseInt(m[1], 10);
+        const min = parseInt(m[2], 10);
+        if (String(t).includes('م') || String(t).toLowerCase().includes('pm')) {
+            if (h < 12) h += 12;
+        }
+        return h * 60 + min;
+    },
+
+    openBiometricImportModal() {
+        if (typeof document === 'undefined') return;
+        this._bioRawRows = [];
+        this._bioComputed = null;
+        const curYm = new Date().toISOString().slice(0, 7);
+
+        document.getElementById('hr-biometric-import-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'hr-biometric-import-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-5xl w-full p-5 sm:p-6 border-2 border-indigo-400 shadow-2xl space-y-4 my-auto text-xs text-slate-800 dark:text-slate-100 max-h-[93vh] flex flex-col">
+                <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 shrink-0">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl shadow">👆</span>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">رفع شيت جهاز البصمة (Excel / CSV) واحتساب المرتبات تلقائياً</h3>
+                            <p class="text-[11px] text-slate-500">يدعم شيتات الحضور اليومي وسجلات أجهزة ZKTeco / Hikvision ويحسب الحضور والغياب والتأخير والإضافي وصافي المرتب فوراً</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('hr-biometric-import-modal')?.remove()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold">✕</button>
+                </div>
+
+                <!-- قواعد احتساب البصمة والمرتبات -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-5 gap-2.5 shrink-0">
+                    <div>
+                        <label class="block text-[10px] font-bold mb-1">شهر المرتبات</label>
+                        <input type="month" id="bio-month" value="${curYm}" onchange="HRPayroll._recalcBiometricPreview()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold mb-1">بداية الشيفت</label>
+                        <input type="time" id="bio-shift-start" value="09:00" onchange="HRPayroll._recalcBiometricPreview()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold mb-1">نهاية الشيفت</label>
+                        <input type="time" id="bio-shift-end" value="17:00" onchange="HRPayroll._recalcBiometricPreview()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold mb-1">سماح التأخير (دقيقة)</label>
+                        <input type="number" id="bio-grace-min" min="0" value="15" onchange="HRPayroll._recalcBiometricPreview()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold">
+                    </div>
+                    <div class="flex items-end">
+                        <label class="flex items-center gap-1.5 font-bold cursor-pointer pb-1.5">
+                            <input type="checkbox" id="bio-auto-add-staff" checked onchange="HRPayroll._recalcBiometricPreview()" class="w-4 h-4 rounded">
+                            <span class="text-[11px]">إضافة موظف جديد تلقائياً</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- رفع الملف أو اللصق -->
+                <div class="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border-2 border-dashed border-indigo-400 space-y-2.5 shrink-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <input type="file" id="bio-file-input" accept=".xlsx,.xls,.csv,.txt" onchange="HRPayroll._handleBiometricFile(this)" class="block flex-1 text-xs file:ml-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-indigo-600 file:text-white file:font-black hover:file:bg-indigo-700 cursor-pointer">
+                        <button type="button" onclick="HRPayroll.downloadBiometricTemplate()" class="btn-press px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-300 text-indigo-800 dark:text-indigo-200 font-black">📄 تحميل قالب شيت البصمة</button>
+                    </div>
+                    <details class="text-[11px]">
+                        <summary class="cursor-pointer font-bold text-sky-700 dark:text-sky-300">📋 أو الصق جدول البصمة المنسوخ من إكسل مباشرة</summary>
+                        <div class="mt-2 space-y-2">
+                            <textarea id="bio-paste-area" rows="3" placeholder="كود البصمة، اسم الموظف، التاريخ، وقت الحضور، وقت الانصراف، الحالة..." class="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-[11px]"></textarea>
+                            <button type="button" onclick="HRPayroll._parseBiometricPasted()" class="btn-press px-4 py-1.5 rounded-xl bg-sky-600 text-white font-black">🔍 تحليل واحتساب المرتبات</button>
+                        </div>
+                    </details>
+                </div>
+
+                <!-- معاينة احتساب المرتبات من شيت البصمة -->
+                <div id="bio-preview-box" class="flex-1 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 p-3 text-center text-slate-400">
+                    ارفع ملف شيت البصمة بالأعلى لمعاينة الحضور والغياب والتأخير واحتساب صافي المرتبات لكل موظف قبل الحفظ
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 shrink-0">
+                    <span id="bio-status-text" class="font-bold text-slate-500">جاهز لاستقبال شيت البصمة</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="document.getElementById('hr-biometric-import-modal')?.remove()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">إلغاء</button>
+                        <button type="button" id="bio-confirm-btn" disabled onclick="HRPayroll.confirmBiometricImportAndCalcPayroll()" class="btn-press px-5 py-2.5 rounded-xl bg-emerald-600 disabled:opacity-40 hover:bg-emerald-700 text-white font-black shadow-md">💾 حفظ شيت البصمة واعتماد المرتبات</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    },
+
+    _parseBiometricPasted() {
+        const txt = document.getElementById('bio-paste-area')?.value || '';
+        const objs = (typeof PatientRegistry !== 'undefined' && PatientRegistry._parseDelimitedText)
+            ? PatientRegistry._parseDelimitedText(txt)
+            : [];
+        this._bioRawRows = objs;
+        this._recalcBiometricPreview();
+    },
+
+    _handleBiometricFile(input) {
+        const file = input && input.files && input.files[0];
+        if (!file) return;
+        const st = document.getElementById('bio-status-text');
+        const box = document.getElementById('bio-preview-box');
+        if (st) st.textContent = `⏳ جاري تحليل شيت البصمة (${file.name})...`;
+        if (box) box.innerHTML = '<div class="py-6 text-indigo-600 font-black animate-pulse">⏳ جاري قراءة حركات البصمة وحساب المرتبات...</div>';
+
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (ext === 'csv' || ext === 'txt') {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const txt = String(reader.result || '');
+                const runParse = (t) => {
+                    this._bioRawRows = (typeof PatientRegistry !== 'undefined') ? PatientRegistry._parseDelimitedText(t) : [];
+                    this._recalcBiometricPreview();
+                };
+                if (txt.includes('\uFFFD')) {
+                    const r2 = new FileReader();
+                    r2.onload = () => runParse(String(r2.result || ''));
+                    r2.readAsText(file, 'windows-1256');
+                } else {
+                    runParse(txt);
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
+            return;
+        }
+
+        const parseXlsx = () => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                setTimeout(() => {
+                    try {
+                        const wb = window.XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true, cellNF: false, cellStyles: false, sheetRows: 10000 });
+                        const sheet = wb.Sheets[wb.SheetNames[0]];
+                        const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', blankrows: false });
+                        this._bioRawRows = (typeof PatientRegistry !== 'undefined') ? PatientRegistry._matrixToObjects(matrix) : [];
+                        this._recalcBiometricPreview();
+                    } catch (err) {
+                        if (box) box.innerHTML = `<div class="py-6 text-rose-600 font-bold">⚠️ تعذر قراءة ملف إكسل (${err.message}) — احفظه كـ CSV أو الصقه بالأسفل</div>`;
+                    }
+                }, 30);
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        if (typeof window.XLSX !== 'undefined' && typeof window.XLSX.read === 'function') parseXlsx();
+        else {
+            const sc = document.createElement('script');
+            sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+            sc.onload = parseXlsx;
+            sc.onerror = () => { if (box) box.innerHTML = '<div class="py-6 text-amber-700 font-bold">⚠️ احفظ ملف البصمة بصيغة CSV أو انسخه والصقه بالأسفل</div>'; };
+            document.head.appendChild(sc);
+        }
+    },
+
+    _recalcBiometricPreview() {
+        const rows = this._bioRawRows || [];
+        const box = document.getElementById('bio-preview-box');
+        const st = document.getElementById('bio-status-text');
+        const btn = document.getElementById('bio-confirm-btn');
+        if (!rows.length) {
+            if (box) box.innerHTML = '<div class="py-6 text-rose-600 font-bold">⚠️ لا توجد صفوف بصمة صالحة في الملف</div>';
+            if (btn) btn.disabled = true;
+            return;
+        }
+
+        const pick = (r, keys) => (typeof PatientRegistry !== 'undefined') ? PatientRegistry._pickCol(r, keys) : '';
+        const norm = (s) => (typeof PatientRegistry !== 'undefined') ? PatientRegistry._normAr(s) : String(s || '').toLowerCase().trim();
+
+        const shiftStartMin = this._parseTimeToMinutes(document.getElementById('bio-shift-start')?.value || '09:00') ?? 540;
+        const shiftEndMin = this._parseTimeToMinutes(document.getElementById('bio-shift-end')?.value || '17:00') ?? 1020;
+        const graceMin = Math.max(0, Number(document.getElementById('bio-grace-min')?.value || 15));
+        const autoAdd = Boolean(document.getElementById('bio-auto-add-staff')?.checked);
+        let ym = document.getElementById('bio-month')?.value || new Date().toISOString().slice(0, 7);
+
+        const staffList = this.getStaff();
+        // تجميع السجلات حسب (الموظف + التاريخ) لدعم الشيت اليومي وسجلات ZKTeco الخام متعددة البصمات
+        const grouped = new Map();
+        let detectedYm = '';
+
+        for (let i = 0; i < rows.length; i++) {
+            const r = rows[i];
+            const code = pick(r, ['كود البصمه', 'رقم البصمه', 'كود', 'ac-no', 'emp', 'code', 'id']);
+            const name = pick(r, ['اسم الموظف', 'الاسم', 'الموظف', 'name', 'employee']);
+            if (!name && !code) continue;
+
+            let dateRaw = pick(r, ['التاريخ', 'اليوم', 'تاريخ', 'date', 'day']);
+            let checkIn = pick(r, ['وقت الحضور', 'الحضور', 'دخول', 'clock in', 'check in', 'in']);
+            let checkOut = pick(r, ['وقت الانصراف', 'الانصراف', 'خروج', 'clock out', 'check out', 'out']);
+            const timePunch = pick(r, ['الوقت', 'البصمه', 'time', 'datetime', 'timestamp']);
+            const statusRaw = pick(r, ['الحاله', 'حاله', 'status', 'state']);
+            const otRaw = pick(r, ['اضافي', 'ساعات اضافي', 'overtime', 'ot']);
+
+            // دعم عمود DateTime واحد من أجهزة ZKTeco
+            if (timePunch && !dateRaw) {
+                const dm = timePunch.match(/(\d{4}[-\/]\d{1,2}[-\/]\d{1,2})/);
+                if (dm) dateRaw = dm[1];
+            }
+            if (dateRaw) {
+                const parts = dateRaw.replace(/\//g, '-').match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+                if (parts) dateRaw = `${parts[1]}-${parts[2].padStart(2, '0')}-${parts[3].padStart(2, '0')}`;
+            }
+            if (!dateRaw) dateRaw = `${ym}-01`;
+            if (!detectedYm && /^\d{4}-\d{2}/.test(dateRaw)) detectedYm = dateRaw.slice(0, 7);
+
+            const empKey = (code ? norm(code) : '') || norm(name);
+            const gKey = `${empKey}__${dateRaw}`;
+            if (!grouped.has(gKey)) {
+                grouped.set(gKey, { code, name: name || code, date: dateRaw, punches: [], checkIn: '', checkOut: '', statusRaw: '', otManual: 0 });
+            }
+            const g = grouped.get(gKey);
+            if (checkIn) g.checkIn = checkIn;
+            if (checkOut) g.checkOut = checkOut;
+            if (timePunch) {
+                const tm = timePunch.match(/(\d{1,2}:\d{2})/);
+                if (tm) g.punches.push(tm[1]);
+            }
+            if (statusRaw) g.statusRaw = statusRaw;
+            if (otRaw) g.otManual = Math.max(g.otManual, Number(otRaw) || 0);
+        }
+
+        if (detectedYm) {
+            ym = detectedYm;
+            const mEl = document.getElementById('bio-month');
+            if (mEl) mEl.value = ym;
+        }
+
+        const parsedRecords = [];
+        const empSummary = new Map();
+
+        grouped.forEach(g => {
+            if (!g.checkIn && g.punches.length > 0) {
+                g.punches.sort((a, b) => (this._parseTimeToMinutes(a) || 0) - (this._parseTimeToMinutes(b) || 0));
+                g.checkIn = g.punches[0];
+                if (g.punches.length > 1) g.checkOut = g.punches[g.punches.length - 1];
+            }
+
+            // مطابقة الموظف بالكود أو الاسم
+            let matched = staffList.find(s =>
+                (g.code && norm(s.code) === norm(g.code)) ||
+                (g.name && (norm(s.name) === norm(g.name) || norm(s.name).includes(norm(g.name)) || norm(g.name).includes(norm(s.name))))
+            );
+
+            const stNorm = norm(g.statusRaw);
+            let status = 'present';
+            let lateMinutes = 0;
+            let overtimeHours = g.otManual || 0;
+
+            if (stNorm.includes('غياب') || stNorm.includes('absent')) {
+                status = 'absent';
+            } else if (stNorm.includes('اجاز') || stNorm.includes('leave')) {
+                status = 'leave';
+            } else {
+                const inMin = this._parseTimeToMinutes(g.checkIn);
+                const outMin = this._parseTimeToMinutes(g.checkOut);
+                if (inMin === null && outMin === null && !stNorm.includes('حضور')) {
+                    status = 'absent';
+                } else {
+                    if (inMin !== null && inMin > (shiftStartMin + graceMin)) {
+                        lateMinutes = inMin - shiftStartMin;
+                        status = 'late';
+                    } else if (stNorm.includes('تاخير') || stNorm.includes('late')) {
+                        status = 'late';
+                        lateMinutes = Math.max(lateMinutes, 30);
+                    }
+                    if (!overtimeHours && outMin !== null && outMin > shiftEndMin + 15) {
+                        overtimeHours = Math.round(((outMin - shiftEndMin) / 60) * 10) / 10;
+                    }
+                }
+            }
+
+            const empId = matched ? matched.id : ('NEW_' + norm(g.code || g.name));
+            const empName = matched ? matched.name : g.name;
+            const empCode = matched ? matched.code : (g.code || 'BIO-NEW');
+            const baseSalary = matched ? Number(matched.baseSalary || 0) : 4500;
+            const allowance = matched ? Number(matched.allowance || 0) : 0;
+
+            if (!matched && !autoAdd) return;
+
+            parsedRecords.push({
+                empId, empName, empCode, isNewStaff: !matched,
+                date: g.date, status, checkIn: g.checkIn || '—', checkOut: g.checkOut || '—',
+                lateMinutes, overtimeHours
+            });
+
+            if (!empSummary.has(empId)) {
+                empSummary.set(empId, { empId, empName, empCode, isNewStaff: !matched, baseSalary, allowance, present: 0, absent: 0, leave: 0, lateMin: 0, otHrs: 0 });
+            }
+            const es = empSummary.get(empId);
+            if (status === 'absent') es.absent++;
+            else if (status === 'leave') es.leave++;
+            else es.present++;
+            es.lateMin += lateMinutes;
+            es.otHrs = Math.round((es.otHrs + overtimeHours) * 10) / 10;
+        });
+
+        const summaryArr = Array.from(empSummary.values()).map(es => {
+            const hourly = es.baseSalary > 0 ? (es.baseSalary / 240) : 50;
+            const absentDed = Math.round(es.absent * (es.baseSalary > 0 ? es.baseSalary / 30 : 0));
+            const lateDed = Math.round((es.lateMin / 60) * hourly);
+            const otPay = Math.round(es.otHrs * Math.max(hourly * 1.5, 50));
+            const estNet = Math.max(0, Math.round(es.baseSalary + es.allowance + otPay - absentDed - lateDed));
+            return { ...es, absentDed, lateDed, otPay, estNet };
+        });
+
+        this._bioComputed = { ym, parsedRecords, summaryArr };
+
+        if (summaryArr.length === 0) {
+            if (box) box.innerHTML = '<div class="py-6 text-rose-600 font-bold">⚠️ لم يتم مطابقة أي موظف — فعّل «إضافة موظف جديد تلقائياً» أو تأكد من أسماء وأكواد الموظفين</div>';
+            if (btn) btn.disabled = true;
+            return;
+        }
+
+        const totalNet = summaryArr.reduce((s, x) => s + x.estNet, 0);
+        if (box) {
+            box.innerHTML = `
+                <table class="w-full text-right text-[11px]">
+                    <thead class="bg-indigo-50 dark:bg-indigo-950 sticky top-0">
+                        <tr>
+                            <th class="p-2">الموظف / الكود</th>
+                            <th class="p-2">حضور</th>
+                            <th class="p-2">غياب</th>
+                            <th class="p-2">تأخير (د)</th>
+                            <th class="p-2">إضافي (س)</th>
+                            <th class="p-2">خصم غياب+تأخير</th>
+                            <th class="p-2">بدل إضافي</th>
+                            <th class="p-2">صافي الراتب المحسوب</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        ${summaryArr.map(es => `
+                            <tr>
+                                <td class="p-2 font-bold">${es.empName} <span class="font-mono text-[10px] text-slate-400">(${es.empCode})</span> ${es.isNewStaff ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px]">جديد</span>' : ''}</td>
+                                <td class="p-2 font-mono font-bold text-emerald-700">${es.present} يوم</td>
+                                <td class="p-2 font-mono font-bold text-rose-600">${es.absent} يوم</td>
+                                <td class="p-2 font-mono text-amber-700">${es.lateMin} د</td>
+                                <td class="p-2 font-mono text-indigo-700">${es.otHrs} س</td>
+                                <td class="p-2 font-mono text-rose-600">-${(es.absentDed + es.lateDed).toLocaleString()} ج.م</td>
+                                <td class="p-2 font-mono text-emerald-700">+${es.otPay.toLocaleString()} ج.م</td>
+                                <td class="p-2 font-mono font-black text-sky-700 dark:text-sky-300">${es.estNet.toLocaleString()} ج.م</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+        if (st) st.textContent = `✅ تم تحليل (${parsedRecords.length}) حركة بصمة لعدد (${summaryArr.length}) موظف عن شهر ${ym} — إجمالي صافي المرتبات: ${totalNet.toLocaleString()} ج.م`;
+        if (btn) btn.disabled = false;
+    },
+
+    confirmBiometricImportAndCalcPayroll() {
+        const comp = this._bioComputed;
+        if (!comp || !comp.parsedRecords || comp.parsedRecords.length === 0) return { ok: false, count: 0 };
+
+        // 1. إضافة الموظفين الجدد دفعة واحدة إذا لزم الأمر
+        const staff = this.getStaff();
+        const idRemap = new Map();
+        let newStaffCount = 0;
+        comp.summaryArr.forEach((es, idx) => {
+            if (es.isNewStaff) {
+                const newId = 'st_bio_' + Date.now() + '_' + idx;
+                staff.unshift({
+                    id: newId,
+                    code: es.empCode !== 'BIO-NEW' ? es.empCode : ('BIO-' + String(staff.length + 1).padStart(2, '0')),
+                    name: es.empName,
+                    track: 'staff',
+                    roleTitle: 'موظف (مضاف من شيت البصمة)',
+                    phone: '—',
+                    baseSalary: es.baseSalary || 4500,
+                    commissionPct: 0,
+                    allowance: 0,
+                    shift: 'صباحي',
+                    active: true
+                });
+                idRemap.set(es.empId, newId);
+                newStaffCount++;
+            }
+        });
+        if (newStaffCount > 0) this.saveStaff(staff);
+
+        // 2. حفظ حركات البصمة دفعة واحدة (Batch Save) بدون تعليق مع التحقق الفعلي من الحفظ
+        const existingAtt = this.getAttendance();
+        const attMap = new Map();
+        existingAtt.forEach(a => attMap.set(`${a.staffId}__${a.date}`, a));
+
+        comp.parsedRecords.forEach((r, idx) => {
+            const finalStaffId = idRemap.get(r.empId) || r.empId;
+            const stObj = staff.find(s => s.id === finalStaffId);
+            attMap.set(`${finalStaffId}__${r.date}`, {
+                id: 'att_bio_' + Date.now() + '_' + idx,
+                staffId: finalStaffId,
+                staffName: stObj ? stObj.name : r.empName,
+                track: stObj ? stObj.track : 'staff',
+                date: r.date,
+                status: r.status,
+                checkIn: r.checkIn,
+                checkOut: r.checkOut,
+                lateMinutes: Number(r.lateMinutes || 0),
+                overtimeHours: Number(r.overtimeHours || 0),
+                source: 'biometric_excel'
+            });
+        });
+
+        const mergedAtt = Array.from(attMap.values()).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 3000);
+        try {
+            localStorage.setItem(this._k(this.ATTENDANCE_KEY), JSON.stringify(mergedAtt));
+        } catch (e) {
+            if (typeof Utils !== 'undefined') Utils.showToast('❌ تعذر حفظ شيت البصمة في المتصفح: ' + e.message, 'error');
+            return { ok: false, error: e.message };
+        }
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'hr_biometric_import',
+                entity: 'payroll',
+                entityId: comp.ym,
+                summary: `رفع وحفظ شيت البصمة (${comp.parsedRecords.length} حركة • ${comp.summaryArr.length} موظف) واحتساب مرتبات شهر ${comp.ym}`
+            });
+        }
+
+        document.getElementById('hr-biometric-import-modal')?.remove();
+        // الانتقال تلقائياً لتبويب مسير الرواتب مع شهر الشيت لعرض المرتبات المحسوبة فوراً
+        this._activeTab = 'payroll';
+        if (typeof HRPortalApp !== 'undefined' && HRPortalApp.highlightTab) HRPortalApp.highlightTab('payroll');
+        this._renderBody();
+        const mInput = document.getElementById('hr-payroll-month');
+        if (mInput && mInput.value !== comp.ym) {
+            mInput.value = comp.ym;
+            this._renderBody();
+        }
+        if (typeof HRPortalApp !== 'undefined' && HRPortalApp.refreshKPIs) HRPortalApp.refreshKPIs();
+        if (typeof Utils !== 'undefined') {
+            Utils.showToast(`🎉 تم حفظ شيت البصمة (${comp.parsedRecords.length} حركة) واحتساب مسيّر مرتبات شهر ${comp.ym} بنجاح!`, 'success');
+        }
+        return { ok: true, count: comp.parsedRecords.length, staffCount: comp.summaryArr.length, month: comp.ym };
     }
 };
 

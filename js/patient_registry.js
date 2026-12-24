@@ -10,8 +10,10 @@ const PatientRegistry = {
     _search: '',
     _filterContract: 'all',
     _editingId: null,
+    _visibleLimit: 80,
     _pendingImportRows: [],
     _pendingImportTarget: 'patients',
+    _appointmentsMergedBranch: null,
 
     DEFAULT_PATIENTS: [
         { id: 'PID-1001', name: 'أحمد محمد عبد الله', age: 38, phone: '01011223344', national_id: '28805120200112', address: 'الإسكندرية، سموحة', contract_type: 'cash', company_name: '', allergies: '', chronic_diseases: 'ضغط مرتفع', created_at: '2026-01-10' },
@@ -45,46 +47,175 @@ const PatientRegistry = {
             }
         }
 
-        // دمج تلقائي لأي مرضى مسجلين من الحجوزات ولم يُضافوا بعد لسجل المرضى
-        try {
-            const appts = JSON.parse(localStorage.getItem(this._k('alwagih_appointments')) || '[]') || [];
-            let changed = false;
-            appts.forEach(a => {
-                const pName = (a.patient_name || a.patient?.full_name || '').trim();
-                const pPhone = String(a.patient_phone || a.patient?.phone || '').trim();
-                if (!pName) return;
-                const cleanP = pPhone.replace(/[^\d]/g, '');
-                const exists = list.some(x =>
-                    (a.patient_id && x.id === a.patient_id) ||
-                    (cleanP.length >= 7 && String(x.phone || '').replace(/[^\d]/g, '') === cleanP) ||
-                    (x.name === pName && (!cleanP || !x.phone))
-                );
-                if (!exists) {
-                    list.push({
-                        id: a.patient_id || ('PID-' + String(1100 + list.length)),
-                        name: pName,
-                        age: a.patient_age || '',
-                        phone: pPhone,
-                        national_id: a.national_id || '',
-                        address: a.patient_address || '',
-                        contract_type: a.payment_type === 'corporate' ? 'company' : 'cash',
-                        company_name: a.contract_name || '',
-                        allergies: a.allergies || '',
-                        chronic_diseases: a.chronic_diseases || '',
-                        created_at: a.date || new Date().toISOString().slice(0, 10)
-                    });
-                    changed = true;
+        // دمج تلقائي (مرة واحدة لكل جلسة/فرع لتفادي أي بطء) لأي مرضى مسجلين من الحجوزات
+        const activeKey = this._k();
+        if (this._appointmentsMergedBranch !== activeKey) {
+            this._appointmentsMergedBranch = activeKey;
+            try {
+                const appts = JSON.parse(localStorage.getItem(this._k('alwagih_appointments')) || '[]') || [];
+                if (appts.length > 0) {
+                    const idSet = new Set(list.map(x => x.id));
+                    const phoneSet = new Set(list.map(x => String(x.phone || '').replace(/[^\d]/g, '')).filter(p => p.length >= 7));
+                    let changed = false;
+                    for (let i = 0; i < appts.length; i++) {
+                        const a = appts[i];
+                        const pName = (a.patient_name || a.patient?.full_name || '').trim();
+                        const pPhone = String(a.patient_phone || a.patient?.phone || '').trim();
+                        if (!pName) continue;
+                        const cleanP = pPhone.replace(/[^\d]/g, '');
+                        if ((a.patient_id && idSet.has(a.patient_id)) || (cleanP.length >= 7 && phoneSet.has(cleanP))) continue;
+                        const pid = a.patient_id || ('PID-' + String(1100 + list.length));
+                        list.push({
+                            id: pid,
+                            name: pName,
+                            age: a.patient_age || '',
+                            phone: pPhone,
+                            national_id: a.national_id || '',
+                            address: a.patient_address || '',
+                            contract_type: a.payment_type === 'corporate' ? 'company' : 'cash',
+                            company_name: a.contract_name || '',
+                            allergies: a.allergies || '',
+                            chronic_diseases: a.chronic_diseases || '',
+                            created_at: a.date || new Date().toISOString().slice(0, 10)
+                        });
+                        idSet.add(pid);
+                        if (cleanP.length >= 7) phoneSet.add(cleanP);
+                        changed = true;
+                    }
+                    if (changed) this.savePatients(list);
                 }
-            });
-            if (changed) this.savePatients(list);
-        } catch (e) {}
+            } catch (e) {}
+        }
 
         return list;
     },
 
     savePatients(list) {
-        try { localStorage.setItem(this._k(), JSON.stringify(list)); } catch (e) {}
-        return list;
+        try {
+            localStorage.setItem(this._k(), JSON.stringify(list));
+            return { ok: true, count: list.length };
+        } catch (e) {
+            console.error('PatientRegistry savePatients quota/storage error:', e);
+            // إذا امتلأت مساحة localStorage نحاول حفظ نسخة مضغوطة بدون حقول فارغة
+            try {
+                const compact = list.map(p => {
+                    const c = { id: p.id, name: p.name, contract_type: p.contract_type || 'cash' };
+                    if (p.age) c.age = p.age;
+                    if (p.phone) c.phone = p.phone;
+                    if (p.national_id) c.national_id = p.national_id;
+                    if (p.address) c.address = p.address;
+                    if (p.company_name) c.company_name = p.company_name;
+                    if (p.allergies) c.allergies = p.allergies;
+                    if (p.chronic_diseases) c.chronic_diseases = p.chronic_diseases;
+                    return c;
+                });
+                localStorage.setItem(this._k(), JSON.stringify(compact));
+                return { ok: true, count: compact.length, compacted: true };
+            } catch (e2) {
+                return { ok: false, error: e2.message || 'امتلاء مساحة التخزين المحلية بالمتصفح (QuotaExceeded)' };
+            }
+        }
+    },
+
+    /**
+     * حفظ واستيراد دفعة كبيرة من المرضى في عملية واحدة سريعة O(N) بدون تعليق المتصفح
+     */
+    bulkUpsertPatients(records) {
+        const list = this.getPatients();
+        const nidMap = new Map();
+        const phoneMap = new Map();
+        const nameMap = new Map();
+
+        list.forEach((p, idx) => {
+            const nid = String(p.national_id || '').replace(/[^\d]/g, '');
+            const ph = String(p.phone || '').replace(/[^\d]/g, '');
+            if (nid.length >= 6) nidMap.set(nid, idx);
+            if (ph.length >= 7) phoneMap.set(ph, idx);
+            if (p.name) nameMap.set(this._normAr(p.name), idx);
+        });
+
+        let added = 0;
+        let updated = 0;
+        const baseSeq = Date.now();
+        const today = new Date().toISOString().slice(0, 10);
+        const emrBatch = [];
+
+        for (let i = 0; i < records.length; i++) {
+            const r = records[i];
+            const cleanName = String(r.name || '').trim();
+            if (!cleanName) continue;
+            const cleanPhone = String(r.phone || '').replace(/[^\d]/g, '');
+            const cleanNid = String(r.national_id || '').replace(/[^\d]/g, '');
+            const normName = this._normAr(cleanName);
+
+            let idx = -1;
+            if (cleanNid.length >= 6 && nidMap.has(cleanNid)) idx = nidMap.get(cleanNid);
+            else if (cleanPhone.length >= 7 && phoneMap.has(cleanPhone)) idx = phoneMap.get(cleanPhone);
+            else if (!cleanPhone && !cleanNid && nameMap.has(normName)) idx = nameMap.get(normName);
+
+            const isCorp = String(r.contract_type || '').toLowerCase().includes('comp') ||
+                String(r.contract_type || '').includes('شرك') ||
+                String(r.contract_type || '').includes('تعاقد') ||
+                String(r.contract_type || '').includes('تأمين') ||
+                Boolean(String(r.company_name || '').trim());
+
+            const rec = {
+                id: idx >= 0 ? list[idx].id : ('PID-' + String((baseSeq + i) % 10000000).padStart(7, '0')),
+                name: cleanName,
+                age: String(r.age || '').trim(),
+                phone: String(r.phone || '').trim(),
+                national_id: String(r.national_id || '').trim(),
+                address: String(r.address || '').trim(),
+                contract_type: isCorp ? 'company' : 'cash',
+                company_name: isCorp ? String(r.company_name || 'تعاقد شركة').trim() : '',
+                allergies: String(r.allergies || '').trim(),
+                chronic_diseases: String(r.chronic_diseases || '').trim(),
+                created_at: idx >= 0 ? (list[idx].created_at || today) : today
+            };
+
+            if (idx >= 0) {
+                list[idx] = { ...list[idx], ...rec };
+                updated++;
+            } else {
+                const newIdx = list.length;
+                list.push(rec);
+                if (cleanNid.length >= 6) nidMap.set(cleanNid, newIdx);
+                if (cleanPhone.length >= 7) phoneMap.set(cleanPhone, newIdx);
+                nameMap.set(normName, newIdx);
+                added++;
+            }
+
+            if (rec.allergies || rec.chronic_diseases) {
+                emrBatch.push(rec);
+            }
+        }
+
+        const saveRes = this.savePatients(list);
+        if (!saveRes.ok) {
+            return { ok: false, added: 0, updated: 0, total: 0, error: saveRes.error };
+        }
+
+        // مزامنة دفعة واحدة فقط للحالات التي بها حساسية أو أمراض مزمنة (بدون تعليق)
+        if (emrBatch.length > 0 && typeof PatientEMR360 !== 'undefined' && PatientEMR360.saveEmrProfile) {
+            emrBatch.slice(0, 200).forEach(rec => {
+                try {
+                    PatientEMR360.saveEmrProfile(rec.id, {
+                        fullName: rec.name, phone: rec.phone, nationalId: rec.national_id,
+                        age: rec.age, allergies: rec.allergies, chronicDiseases: rec.chronic_diseases
+                    });
+                } catch (e) {}
+            });
+        }
+
+        if (typeof AuditLog !== 'undefined') {
+            AuditLog.log({
+                action: 'patients_excel_import',
+                entity: 'patient',
+                entityId: 'bulk',
+                summary: `استيراد شيت سجل المرضى: إضافة ${added} مريض جديد + تحديث ${updated} مريض (الإجمالي بالسجل: ${list.length})`
+            });
+        }
+        return { ok: true, added, updated, total: added + updated, allCount: list.length };
     },
 
     upsertPatient({ id = '', name, age = '', phone = '', national_id = '', address = '', contract_type = 'cash', company_name = '', allergies = '', chronic_diseases = '' }) {
@@ -346,7 +477,9 @@ const PatientRegistry = {
             tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">لا توجد بيانات مرضى مطابقة — أضف مريضاً بالأعلى أو استورد من شيت إكسل!</td></tr>`;
             return;
         }
-        tbody.innerHTML = list.map(p => `
+        const limit = this._visibleLimit > 0 ? this._visibleLimit : list.length;
+        const visible = list.slice(0, limit);
+        const rowsHtml = visible.map(p => `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                 <td class="py-2.5 px-3"><strong class="text-slate-900 dark:text-white">${p.name}</strong><div class="text-[10px] font-mono text-sky-600">${p.id}</div></td>
                 <td class="py-2.5 px-3 font-mono font-bold">${p.age ? p.age + ' سنة' : '—'}</td>
@@ -371,6 +504,12 @@ const PatientRegistry = {
                 </td>
             </tr>
         `).join('');
+        const moreBtn = list.length > visible.length
+            ? `<tr><td colspan="7" class="py-3 text-center bg-slate-50 dark:bg-slate-950">
+                <button type="button" onclick="PatientRegistry._visibleLimit += 150; PatientRegistry._renderTable();" class="btn-press px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm">📋 عرض المزيد (معروض ${visible.length} من ${list.length} مريض)</button>
+               </td></tr>`
+            : '';
+        tbody.innerHTML = rowsHtml + moreBtn;
     },
 
     exportPatientsCSV() {
@@ -498,14 +637,73 @@ const PatientRegistry = {
         document.body.appendChild(modal);
     },
 
+    _normAr(str) {
+        return String(str || '')
+            .replace(/[\u064B-\u065F\u0670]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/ة/g, 'ه')
+            .replace(/ى/g, 'ي')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    },
+
+    _matrixToObjects(matrix) {
+        const cleanRows = (matrix || []).filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''));
+        if (cleanRows.length === 0) return [];
+        // البحث الذكي عن صف العناوين الحقيقي داخل أول 15 صف (لتجاوز صفوف العناوين الفارغة أو اسم المركز أعلى الشيت)
+        const headerHints = ['الاسم', 'اسم', 'مريض', 'الموظف', 'الصنف', 'name', 'patient', 'employee', 'item', 'هاتف', 'موبايل', 'تليفون', 'phone', 'العنوان', 'السن', 'التعاقد', 'التاريخ', 'date', 'كود', 'code'];
+        let hdrIdx = 0;
+        let bestScore = -1;
+        const scanMax = Math.min(15, cleanRows.length);
+        for (let i = 0; i < scanMax; i++) {
+            const cells = cleanRows[i].map(c => this._normAr(c));
+            let score = 0;
+            cells.forEach(c => {
+                if (headerHints.some(h => c.includes(this._normAr(h)))) score += 2;
+            });
+            if (score > bestScore) { bestScore = score; hdrIdx = i; }
+        }
+
+        // إذا لم يوجد صف عناوين واضح نهائياً نعتبر الصف الأول بيانات بأعمدة مرقمة تلقائياً (العمود 1 = الاسم...)
+        if (bestScore <= 0) {
+            const maxCols = cleanRows.reduce((m, r) => Math.max(m, r.length), 0);
+            const fallbackNames = ['الاسم', 'الهاتف', 'السن', 'العنوان', 'التعاقد', 'اسم الشركة', 'الرقم القومي', 'الحساسيات', 'الأمراض المزمنة'];
+            const headers = Array.from({ length: maxCols }, (_, i) => fallbackNames[i] || `عمود_${i + 1}`);
+            return cleanRows.map(r => {
+                const obj = {};
+                headers.forEach((h, i) => { obj[h] = r[i] !== undefined ? String(r[i]).trim() : ''; });
+                return obj;
+            });
+        }
+
+        const headers = cleanRows[hdrIdx].map((h, i) => {
+            const t = String(h ?? '').trim();
+            return t || `عمود_${i + 1}`;
+        });
+        return cleanRows.slice(hdrIdx + 1).map(r => {
+            const obj = {};
+            headers.forEach((h, i) => {
+                let val = r[i];
+                if (val instanceof Date && !isNaN(val.getTime())) {
+                    val = val.toISOString().slice(0, 10);
+                }
+                obj[h] = val !== undefined && val !== null ? String(val).trim() : '';
+            });
+            return obj;
+        });
+    },
+
     _parseDelimitedText(text) {
         const clean = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
         if (!clean) return [];
-        const firstLine = clean.split('\n')[0];
-        const delim = firstLine.includes('\t') ? '\t' : (firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',');
-        const rows = [];
-        clean.split('\n').forEach(line => {
-            if (!line.trim()) return;
+        const lines = clean.split('\n').filter(l => l.trim() !== '');
+        if (lines.length === 0) return [];
+        const sampleLine = lines[0];
+        const delim = sampleLine.includes('\t') ? '\t' : (sampleLine.includes(';') && !sampleLine.includes(',') ? ';' : ',');
+        const matrix = [];
+        for (let li = 0; li < lines.length; li++) {
+            const line = lines[li];
             const cells = [];
             let cur = '', inQ = false;
             for (let i = 0; i < line.length; i++) {
@@ -520,15 +718,9 @@ const PatientRegistry = {
                 }
             }
             cells.push(cur.trim());
-            rows.push(cells);
-        });
-        if (rows.length < 2) return [];
-        const headers = rows[0].map(h => h.trim());
-        return rows.slice(1).map(r => {
-            const obj = {};
-            headers.forEach((h, i) => { obj[h] = r[i] !== undefined ? r[i] : ''; });
-            return obj;
-        });
+            matrix.push(cells);
+        }
+        return this._matrixToObjects(matrix);
     },
 
     _parsePastedText() {
@@ -540,26 +732,48 @@ const PatientRegistry = {
     _handleFileUpload(input) {
         const file = input && input.files && input.files[0];
         if (!file) return;
+        const status = document.getElementById('excel-import-status');
+        const preview = document.getElementById('excel-import-preview');
+        const btn = document.getElementById('excel-confirm-btn');
+        if (status) status.textContent = `⏳ جاري قراءة الملف (${file.name})...`;
+        if (preview) preview.innerHTML = '<div class="py-6 text-sky-600 font-black animate-pulse">⏳ جاري تحليل صفوف شيت الإكسل بدون تعليق...</div>';
+        if (btn) btn.disabled = true;
+
         const ext = (file.name.split('.').pop() || '').toLowerCase();
         if (ext === 'csv' || ext === 'txt') {
             const reader = new FileReader();
-            reader.onload = () => this._setPreviewRows(this._parseDelimitedText(String(reader.result || '')));
+            reader.onload = () => {
+                const txt = String(reader.result || '');
+                // إذا كان الملف محفوظاً بترميز ويندوز عربي (ANSI Windows-1256) نعيد قراءته تلقائياً
+                if (txt.includes('\uFFFD')) {
+                    const r2 = new FileReader();
+                    r2.onload = () => this._setPreviewRows(this._parseDelimitedText(String(r2.result || '')));
+                    r2.readAsText(file, 'windows-1256');
+                } else {
+                    this._setPreviewRows(this._parseDelimitedText(txt));
+                }
+            };
             reader.readAsText(file, 'UTF-8');
             return;
         }
-        // ملفات .xlsx / .xls عبر SheetJS (XLSX)
+        // ملفات .xlsx / .xls عبر SheetJS (XLSX) مع حماية ضد الصفوف الفارغة والتعليق
         const parseWithXlsx = () => {
             const reader = new FileReader();
             reader.onload = (ev) => {
-                try {
-                    const data = new Uint8Array(ev.target.result);
-                    const wb = window.XLSX.read(data, { type: 'array' });
-                    const sheet = wb.Sheets[wb.SheetNames[0]];
-                    const objs = window.XLSX.utils.sheet_to_json(sheet, { defval: '' });
-                    this._setPreviewRows(objs);
-                } catch (err) {
-                    if (typeof Utils !== 'undefined') Utils.showToast('⚠️ تعذر قراءة ملف إكسل — جرب حفظه كـ CSV UTF-8 أو انسخه والصقه بالأسفل', 'error');
-                }
+                setTimeout(() => {
+                    try {
+                        const data = new Uint8Array(ev.target.result);
+                        const wb = window.XLSX.read(data, { type: 'array', cellDates: true, cellNF: false, cellStyles: false, sheetRows: 10000 });
+                        const sheet = wb.Sheets[wb.SheetNames[0]];
+                        const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', blankrows: false });
+                        const objs = this._matrixToObjects(matrix);
+                        this._setPreviewRows(objs);
+                    } catch (err) {
+                        if (preview) preview.innerHTML = `<div class="py-6 text-rose-600 font-bold">⚠️ تعذر قراءة ملف إكسل (${err.message || ''}) — احفظه كـ CSV UTF-8 أو انسخ الصفوف والصقها بالأسفل</div>`;
+                        if (status) status.textContent = '⚠️ تعذر قراءة الملف';
+                        if (typeof Utils !== 'undefined') Utils.showToast('⚠️ تعذر قراءة ملف إكسل — جرب حفظه كـ CSV أو انسخه والصقه بالأسفل', 'error');
+                    }
+                }, 30);
             };
             reader.readAsArrayBuffer(file);
         };
@@ -571,6 +785,7 @@ const PatientRegistry = {
             sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
             sc.onload = parseWithXlsx;
             sc.onerror = () => {
+                if (preview) preview.innerHTML = '<div class="py-6 text-amber-700 font-bold">⚠️ تعذر تحميل مكتبة Excel — احفظ الملف كـ CSV أو انسخ الجدول والصقه بالأسفل</div>';
                 if (typeof Utils !== 'undefined') Utils.showToast('⚠️ لقراءة .xlsx بدون إنترنت احفظ الملف كـ CSV أو انسخ الجدول والصقه بالأسفل', 'warning');
             };
             document.head.appendChild(sc);
@@ -580,8 +795,9 @@ const PatientRegistry = {
     _pickCol(row, keys) {
         const entries = Object.entries(row || {});
         for (const k of keys) {
-            const found = entries.find(([ek]) => String(ek).trim().toLowerCase().includes(k.toLowerCase()));
-            if (found && String(found[1] || '').trim() !== '') return String(found[1]).trim();
+            const nk = this._normAr(k);
+            const found = entries.find(([ek]) => this._normAr(ek).includes(nk));
+            if (found && String(found[1] ?? '').trim() !== '') return String(found[1]).trim();
         }
         return '';
     },
@@ -594,7 +810,8 @@ const PatientRegistry = {
         const btn = document.getElementById('excel-confirm-btn');
 
         if (list.length === 0) {
-            if (preview) preview.innerHTML = '<div class="py-6 text-rose-600 font-bold">⚠️ لم يتم العثور على صفوف صالحة في الملف — تأكد من وجود صف عناوين بالأعلى</div>';
+            if (preview) preview.innerHTML = '<div class="py-6 text-rose-600 font-bold">⚠️ لم يتم العثور على صفوف صالحة في الملف — تأكد من أن الشيت يحتوي على بيانات غير فارغة</div>';
+            if (status) status.textContent = 'لا توجد صفوف صالحة';
             if (btn) btn.disabled = true;
             return;
         }
@@ -604,13 +821,13 @@ const PatientRegistry = {
                 <table class="w-full text-right text-[11px]">
                     <thead class="bg-emerald-50 dark:bg-emerald-950"><tr>${cols.map(c => `<th class="p-2 font-black">${c}</th>`).join('')}</tr></thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                        ${list.slice(0, 20).map(r => `<tr>${cols.map(c => `<td class="p-2">${r[c] ?? ''}</td>`).join('')}</tr>`).join('')}
+                        ${list.slice(0, 15).map(r => `<tr>${cols.map(c => `<td class="p-2">${r[c] ?? ''}</td>`).join('')}</tr>`).join('')}
                     </tbody>
                 </table>
-                ${list.length > 20 ? `<div class="p-2 text-slate-500 font-bold">... وعدد ${list.length - 20} صف إضافي جاهز للاستيراد</div>` : ''}
+                ${list.length > 15 ? `<div class="p-2 text-slate-500 font-bold">... وعدد ${list.length - 15} صف إضافي جاهز للاستيراد السريع</div>` : ''}
             `;
         }
-        if (status) status.textContent = `✅ تم قراءة (${list.length}) سجل جاهز للاستيراد فوراً`;
+        if (status) status.textContent = `✅ تم قراءة (${list.length}) سجل جاهز للاستيراد والحفظ فوراً`;
         if (btn) btn.disabled = false;
     },
 
@@ -621,44 +838,72 @@ const PatientRegistry = {
 
         let count = 0;
         if (target === 'patients') {
-            rows.forEach(r => {
-                const name = this._pickCol(r, ['الاسم', 'اسم المريض', 'مريض', 'name', 'patient']);
-                if (!name) return;
-                const contractRaw = this._pickCol(r, ['التعاقد', 'نوع الدفع', 'الدفع', 'كاش', 'contract', 'payment']);
-                const company = this._pickCol(r, ['اسم الشركة', 'الشركة', 'التأمين', 'company', 'insurance']);
-                const isComp = contractRaw.includes('شرك') || contractRaw.includes('تعاقد') || contractRaw.includes('تأمين') || contractRaw.toLowerCase().includes('comp') || Boolean(company);
-                this.upsertPatient({
+            const parsed = [];
+            for (let i = 0; i < rows.length; i++) {
+                const r = rows[i];
+                let name = this._pickCol(r, ['اسم المريض', 'الاسم', 'اسم الحاله', 'اسم', 'المريض', 'الحاله', 'name', 'patient']);
+                if (!name) {
+                    // Fallback: أول خلية نصية ليست رقماً خالصاً
+                    const vals = Object.values(r).map(v => String(v || '').trim()).filter(Boolean);
+                    const textVal = vals.find(v => !/^\d{5,}$/.test(v.replace(/[^\d]/g, '')) && v.length >= 2);
+                    if (textVal) name = textVal;
+                }
+                if (!name) continue;
+                const contractRaw = this._pickCol(r, ['التعاقد', 'نوع التعاقد', 'نوع الدفع', 'الدفع', 'كاش', 'الجهه', 'contract', 'payment']);
+                const company = this._pickCol(r, ['اسم الشركه', 'الشركه', 'شركه', 'التامين', 'النقابه', 'company', 'insurance']);
+                const isComp = contractRaw.includes('شرك') || contractRaw.includes('تعاقد') || contractRaw.includes('تأمين') || contractRaw.includes('تامين') || contractRaw.includes('نقاب') || contractRaw.toLowerCase().includes('comp') || Boolean(company);
+                parsed.push({
                     name,
-                    age: this._pickCol(r, ['السن', 'العمر', 'age']),
-                    phone: this._pickCol(r, ['الهاتف', 'الموبايل', 'تليفون', 'رقم الهاتف', 'phone', 'mobile']),
-                    national_id: this._pickCol(r, ['القومي', 'الهوية', 'national', 'nid']),
-                    address: this._pickCol(r, ['العنوان', 'المحافظة', 'المنطقة', 'address']),
+                    age: this._pickCol(r, ['السن', 'العمر', 'سن', 'عمر', 'age']),
+                    phone: this._pickCol(r, ['رقم الهاتف', 'الهاتف', 'الموبايل', 'تليفون', 'موبايل', 'جوال', 'phone', 'mobile', 'tel']),
+                    national_id: this._pickCol(r, ['الرقم القومي', 'القومي', 'الهويه', 'البطاقه', 'national', 'nid']),
+                    address: this._pickCol(r, ['العنوان', 'المحافظه', 'المنطقه', 'السكن', 'address']),
                     contract_type: isComp ? 'company' : 'cash',
                     company_name: company || (isComp ? contractRaw : ''),
-                    allergies: this._pickCol(r, ['الحساسية', 'حساسيات', 'allerg']),
-                    chronic_diseases: this._pickCol(r, ['المزمنة', 'أمراض', 'chronic'])
+                    allergies: this._pickCol(r, ['الحساسيه', 'حساسيات', 'allerg']),
+                    chronic_diseases: this._pickCol(r, ['المزمنه', 'امراض', 'chronic'])
                 });
-                count++;
-            });
+            }
+            const res = this.bulkUpsertPatients(parsed);
+            if (!res.ok) {
+                if (typeof Utils !== 'undefined') Utils.showToast(`❌ تعذر الحفظ في المتصفح: ${res.error} — جرّب تقسيم الشيت أو حذف ملفات قديمة`, 'error');
+                return 0;
+            }
+            count = res.total;
+            this._visibleLimit = 80;
             this._renderTable();
+            document.getElementById('alwagih-excel-import-modal')?.remove();
+            if (typeof Utils !== 'undefined') {
+                Utils.showToast(`🎉 تم استيراد وحفظ (${res.added} مريض جديد + ${res.updated} محدّث) في سجل المرضى بنجاح! (الإجمالي: ${res.allCount})`, 'success');
+            }
+            return count;
         } else if (target === 'employees' && typeof HRPayroll !== 'undefined') {
-            rows.forEach(r => {
-                const name = this._pickCol(r, ['الاسم', 'اسم الموظف', 'name', 'employee']);
+            const staff = HRPayroll.getStaff();
+            const existingNames = new Set(staff.map(s => this._normAr(s.name)));
+            rows.forEach((r, idx) => {
+                const name = this._pickCol(r, ['اسم الموظف', 'الاسم', 'اسم', 'name', 'employee']);
                 if (!name) return;
-                const trackRaw = this._pickCol(r, ['المسار', 'الفئة', 'track']);
+                const trackRaw = this._pickCol(r, ['المسار', 'الفئه', 'track']);
                 const track = trackRaw.includes('طبيب') || trackRaw.toLowerCase().includes('doc') ? 'doctor' : (trackRaw.includes('تمريض') || trackRaw.includes('فني') ? 'nursing' : 'staff');
-                HRPayroll.upsertStaff({
-                    name,
-                    track,
-                    roleTitle: this._pickCol(r, ['الوظيفة', 'المسمى', 'التخصص', 'role', 'title']) || 'موظف',
-                    phone: this._pickCol(r, ['الهاتف', 'الموبايل', 'phone']),
-                    baseSalary: Number(this._pickCol(r, ['الراتب', 'الأساسي', 'salary', 'base']) || 4500),
-                    allowance: Number(this._pickCol(r, ['البدلات', 'بدل', 'allowance']) || 0),
-                    commissionPct: Number(this._pickCol(r, ['نسبة', 'عمولة', 'commission']) || 0),
-                    shift: this._pickCol(r, ['الشيفت', 'الوردية', 'shift']) || 'صباحي'
-                });
-                count++;
+                if (!existingNames.has(this._normAr(name))) {
+                    staff.unshift({
+                        id: 'st_' + Date.now() + '_' + idx,
+                        code: this._pickCol(r, ['الكود', 'كود البصمه', 'code', 'id']) || ((track === 'doctor' ? 'DOC-' : track === 'nursing' ? 'NUR-' : 'ADM-') + String(staff.length + 1).padStart(2, '0')),
+                        name,
+                        track,
+                        roleTitle: this._pickCol(r, ['الوظيفه', 'المسمي', 'التخصص', 'role', 'title']) || 'موظف',
+                        phone: this._pickCol(r, ['الهاتف', 'الموبايل', 'phone']) || '—',
+                        baseSalary: Number(this._pickCol(r, ['الراتب', 'الاساسي', 'salary', 'base']) || 4500),
+                        allowance: Number(this._pickCol(r, ['البدلات', 'بدل', 'allowance']) || 0),
+                        commissionPct: Number(this._pickCol(r, ['نسبه', 'عموله', 'commission']) || 0),
+                        shift: this._pickCol(r, ['الشيفت', 'الورديه', 'shift']) || 'صباحي',
+                        active: true
+                    });
+                    existingNames.add(this._normAr(name));
+                    count++;
+                }
             });
+            HRPayroll.saveStaff(staff);
             if (typeof HRPayroll._renderBody === 'function') HRPayroll._renderBody();
             if (typeof HRPortalApp !== 'undefined' && HRPortalApp.refreshKPIs) HRPortalApp.refreshKPIs();
         } else if (target === 'warehouse' && typeof WarehouseEngine !== 'undefined') {
@@ -666,16 +911,16 @@ const PatientRegistry = {
                 const itemName = this._pickCol(r, ['اسم الصنف', 'الصنف', 'المستلزم', 'item', 'name']);
                 if (!itemName) return;
                 const storeRaw = this._pickCol(r, ['المخزن', 'store']);
-                const store = storeRaw.includes('عياد') ? 'clinic' : (storeRaw.includes('أسنان') ? 'dental' : (storeRaw.includes('معمل') || storeRaw.includes('أشعة') ? 'lab' : 'main'));
+                const store = storeRaw.includes('عياد') ? 'clinic' : (storeRaw.includes('اسنان') ? 'dental' : (storeRaw.includes('معمل') || storeRaw.includes('اشعه') ? 'lab' : 'main'));
                 WarehouseEngine.recordStockIn({
                     itemName,
                     store,
-                    qty: Number(this._pickCol(r, ['الكمية', 'الرصيد', 'qty', 'quantity']) || 10),
-                    unitCost: Number(this._pickCol(r, ['سعر', 'التكلفة', 'cost', 'price']) || 100),
+                    qty: Number(this._pickCol(r, ['الكميه', 'الرصيد', 'qty', 'quantity']) || 10),
+                    unitCost: Number(this._pickCol(r, ['سعر', 'التكلفه', 'cost', 'price']) || 100),
                     minQty: Number(this._pickCol(r, ['الحد', 'min']) || 5),
-                    supplier: this._pickCol(r, ['المورد', 'الشركة', 'supplier']) || 'مورد معتمد',
-                    batch: this._pickCol(r, ['التشغيلة', 'batch']) || 'B-2026',
-                    expiryDate: this._pickCol(r, ['الصلاحية', 'expiry']) || '2027-12-31',
+                    supplier: this._pickCol(r, ['المورد', 'الشركه', 'supplier']) || 'مورد معتمد',
+                    batch: this._pickCol(r, ['التشغيله', 'batch']) || 'B-2026',
+                    expiryDate: this._pickCol(r, ['الصلاحيه', 'expiry']) || '2027-12-31',
                     postExpense: false
                 });
                 count++;
@@ -684,7 +929,7 @@ const PatientRegistry = {
         } else if (target === 'purchasing' && typeof PurchasingApp !== 'undefined') {
             rows.forEach(r => {
                 const item = this._pickCol(r, ['اسم الصنف', 'الصنف', 'item', 'name']);
-                const supplier = this._pickCol(r, ['المورد', 'الشركة', 'supplier']) || 'مورد معتمد';
+                const supplier = this._pickCol(r, ['المورد', 'الشركه', 'supplier']) || 'مورد معتمد';
                 const supPhone = this._pickCol(r, ['هاتف', 'phone']);
                 if (supplier && !PurchasingApp.getSuppliers().some(s => s.name === supplier)) {
                     const sups = PurchasingApp.getSuppliers();
@@ -696,7 +941,7 @@ const PatientRegistry = {
                     const store = ['main', 'clinic', 'dental', 'lab'].includes(storeRaw) ? storeRaw : (storeRaw.includes('معمل') ? 'lab' : (storeRaw.includes('عياد') ? 'clinic' : 'main'));
                     PurchasingApp.createPO({
                         item, supplier, store,
-                        qty: Number(this._pickCol(r, ['الكمية', 'qty']) || 10),
+                        qty: Number(this._pickCol(r, ['الكميه', 'qty']) || 10),
                         unitCost: Number(this._pickCol(r, ['سعر', 'cost', 'price']) || 100)
                     });
                     count++;
@@ -706,7 +951,7 @@ const PatientRegistry = {
         }
 
         document.getElementById('alwagih-excel-import-modal')?.remove();
-        if (typeof Utils !== 'undefined') Utils.showToast(`🎉 تم استيراد (${count}) سجل من شيت إكسل بنجاح!`, 'success');
+        if (typeof Utils !== 'undefined') Utils.showToast(`🎉 تم استيراد وحفظ (${count}) سجل من شيت إكسل بنجاح!`, 'success');
         return count;
     }
 };

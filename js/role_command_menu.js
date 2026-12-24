@@ -506,7 +506,7 @@ const RoleCommandMenu = {
                     else if (!document.getElementById('alwagih-pm-auto-script')) {
                         const sc = document.createElement('script');
                         sc.id = 'alwagih-pm-auto-script';
-                        sc.src = this._rel('js/printer_manager.js?v=20261224v7');
+                        sc.src = this._rel('js/printer_manager.js?v=20261224v8');
                         sc.onload = () => { if (typeof PrinterManager !== 'undefined') PrinterManager.openSettingsModal('thermal'); };
                         document.body.appendChild(sc);
                     }
@@ -522,7 +522,7 @@ const RoleCommandMenu = {
                     else if (!document.getElementById('alwagih-sec-auto-script')) {
                         const sc = document.createElement('script');
                         sc.id = 'alwagih-sec-auto-script';
-                        sc.src = this._rel('js/security_shield.js?v=20261224v7');
+                        sc.src = this._rel('js/security_shield.js?v=20261224v8');
                         sc.onload = () => { if (typeof SecurityShield !== 'undefined') SecurityShield.openModal(); };
                         document.body.appendChild(sc);
                     }
@@ -539,7 +539,7 @@ const RoleCommandMenu = {
                     } else if (!document.getElementById('alwagih-sop-auto-script')) {
                         const sc = document.createElement('script');
                         sc.id = 'alwagih-sop-auto-script';
-                        sc.src = this._rel('js/floating_chatbot.js?v=20261224v6');
+                        sc.src = this._rel('js/floating_chatbot.js?v=20261224v8');
                         sc.onload = () => { if (typeof AlWagihSOP !== 'undefined') AlWagihSOP.openForCurrentRole(); };
                         document.body.appendChild(sc);
                     }
@@ -640,7 +640,7 @@ const RoleCommandMenu = {
         if (typeof PatientRegistry === 'undefined' && !document.getElementById('alwagih-pr-auto-script')) {
             const sc = document.createElement('script');
             sc.id = 'alwagih-pr-auto-script';
-            sc.src = this._rel('js/patient_registry.js?v=20261224v6');
+            sc.src = this._rel('js/patient_registry.js?v=20261224v8');
             document.body.appendChild(sc);
         }
 
@@ -648,7 +648,7 @@ const RoleCommandMenu = {
         if (page !== 'queue' && typeof AlWagihSOP === 'undefined' && !document.getElementById('alwagih-sop-auto-script')) {
             const sc2 = document.createElement('script');
             sc2.id = 'alwagih-sop-auto-script';
-            sc2.src = this._rel('js/floating_chatbot.js?v=20261224v7');
+            sc2.src = this._rel('js/floating_chatbot.js?v=20261224v8');
             document.body.appendChild(sc2);
         }
 
@@ -656,13 +656,13 @@ const RoleCommandMenu = {
         if (page !== 'queue' && typeof PrinterManager === 'undefined' && !document.getElementById('alwagih-pm-auto-script')) {
             const sc3 = document.createElement('script');
             sc3.id = 'alwagih-pm-auto-script';
-            sc3.src = this._rel('js/printer_manager.js?v=20261224v7');
+            sc3.src = this._rel('js/printer_manager.js?v=20261224v8');
             document.body.appendChild(sc3);
         }
         if (page !== 'queue' && typeof SecurityShield === 'undefined' && !document.getElementById('alwagih-sec-auto-script')) {
             const sc4 = document.createElement('script');
             sc4.id = 'alwagih-sec-auto-script';
-            sc4.src = this._rel('js/security_shield.js?v=20261224v7');
+            sc4.src = this._rel('js/security_shield.js?v=20261224v8');
             document.body.appendChild(sc4);
         }
 
