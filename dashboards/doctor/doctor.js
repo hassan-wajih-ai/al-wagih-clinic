@@ -1591,6 +1591,62 @@ const DoctorApp = {
     currentRxPrintFormat: 'a4',
     currentRxPrintLang: 'bilingual',
 
+    openIcd10Picker() {
+        if (typeof ClinicalStandards === 'undefined') return;
+        ClinicalStandards.openIcd10Modal((item) => this.applyIcd10ToDiagnosis(item), 'icd10');
+    },
+
+    onDiagnosisIcdInput(val) {
+        const box = document.getElementById('doctor-icd10-suggestions');
+        if (!box || typeof ClinicalStandards === 'undefined') return;
+        const clean = String(val || '').trim();
+        const lastToken = clean.split(/[\n,،+]/).pop().trim();
+        if (lastToken.length < 2) {
+            box.classList.add('hidden');
+            return;
+        }
+        const matches = ClinicalStandards.searchIcd10(lastToken, 6);
+        if (matches.length === 0) {
+            box.classList.add('hidden');
+            return;
+        }
+        box.classList.remove('hidden');
+        box.innerHTML = `<span class="text-[10px] font-black text-purple-800 dark:text-purple-300 w-full">🧬 اقتراحات ICD-10 القياسية (اضغط للإدراج):</span>` +
+            matches.map(m => `<button type="button" onclick="DoctorApp.applyIcd10ByCode('${m.code}')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-purple-600 hover:text-white border border-purple-200 dark:border-purple-700 text-[10px] font-bold transition"><span class="font-mono font-black">${m.code}</span> — ${m.ar}</button>`).join('');
+    },
+
+    applyIcd10ByCode(code) {
+        if (typeof ClinicalStandards === 'undefined') return;
+        const item = ClinicalStandards.ICD10_CATALOG.find(x => x.code === code);
+        if (item) this.applyIcd10ToDiagnosis(item);
+    },
+
+    applyIcd10ToDiagnosis(item) {
+        const ta = document.getElementById('diagnosis-input');
+        if (!ta || !item) return;
+        const tag = `[${item.code}] ${item.ar} (${item.en})`;
+        const cur = ta.value.trim();
+        if (!cur || cur.length < 18) {
+            ta.value = tag;
+        } else if (!cur.includes(`[${item.code}]`)) {
+            ta.value = `${cur}\n${tag}`;
+        }
+        document.getElementById('doctor-icd10-suggestions')?.classList.add('hidden');
+        if (typeof Utils !== 'undefined') Utils.showToast(`🧬 تم إدراج كود ICD-10 القياسي: ${item.code}`, 'success');
+    },
+
+    openPatientConsentModal() {
+        if (typeof ClinicalStandards === 'undefined') return;
+        const apt = this.activeAppointment || {};
+        ClinicalStandards.openConsentModal({
+            patientName: apt.patient ? apt.patient.full_name : (apt.patient_name || ''),
+            patientId: this.getActivePatientId ? this.getActivePatientId(apt) : (apt.patient_id || ''),
+            patientPhone: apt.patient ? apt.patient.phone : (apt.patient_phone || ''),
+            doctorName: this.currentDoctor?.full_name || '',
+            procedureName: apt.procedure_name || ''
+        });
+    },
+
     openPrintPrescriptionModal(format) {
         this.ensureActivePatient();
         if (typeof RegionalTax !== 'undefined') {

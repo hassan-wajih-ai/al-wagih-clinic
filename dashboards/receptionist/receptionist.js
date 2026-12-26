@@ -986,6 +986,19 @@ const ReceptionistApp = {
             : `قبل الضريبة: ${RegionalTax.formatCurrency(tax.subtotal)} + VAT (${tax.vatRate}%): ${RegionalTax.formatCurrency(tax.vatAmount)} = ${RegionalTax.formatCurrency(tax.grandTotal)}`;
     },
 
+    refreshModalTimeSlots() {
+        if (typeof ClinicalStandards === 'undefined' || !ClinicalStandards.renderInlineSlotGrid) return;
+        const doctorName = document.getElementById('modal-doctor-select')?.value || '';
+        const date = document.getElementById('modal-date')?.value?.trim() || this.wcSelectedDate || new Date().toISOString().split('T')[0];
+        const selectedTime = document.getElementById('modal-time')?.value || '';
+        ClinicalStandards.renderInlineSlotGrid('modal-timeslots-grid', {
+            doctorName,
+            date,
+            selectedTime,
+            inputId: 'modal-time'
+        });
+    },
+
     printReceiptOnly(apptId) {
         const fmt = document.getElementById('rec-receipt-format')?.value || 'thermal';
         this.printReceipt(apptId, fmt);
@@ -1515,6 +1528,7 @@ const ReceptionistApp = {
                 this.populateModalClinicSelector(this.wcListType, this.wcSelectedClinicId);
                 this._recalcPatientBalance();
                 this.updateModalVatPreview();
+                this.refreshModalTimeSlots();
                 modal.classList.remove('hidden');
             };
         }
@@ -1564,6 +1578,32 @@ const ReceptionistApp = {
                 const time = document.getElementById('modal-time').value || '14:00';
                 const examDoctor = document.getElementById('modal-doctor-select')?.value || 'د. مؤمن البحيري';
                 const supDoctor = document.getElementById('modal-supervising-doctor-select')?.value || examDoctor;
+
+                // فحص تضارب المواعيد عند نفس الطبيب في نفس اليوم والوقت (Zero Double-Booking Guard)
+                if (typeof ClinicalStandards !== 'undefined' && ClinicalStandards.checkBookingConflict) {
+                    const chk = ClinicalStandards.checkBookingConflict({
+                        doctorName: examDoctor,
+                        date: dateVal,
+                        time,
+                        appointments: this.appointments
+                    });
+                    if (chk.hasConflict) {
+                        const cName = chk.conflictingApt?.patient_name || chk.conflictingApt?.patient?.full_name || 'مريض آخر';
+                        const suggestMsg = chk.nextFreeSlot ? `\nأقرب موعد متاح للطبيب: ${chk.nextFreeSlot}` : '';
+                        const proceed = typeof confirm === 'function'
+                            ? confirm(`⚠️ تنبيه تضارب مواعيد!\nالطبيب (${examDoctor}) لديه حجز بالفعل يوم ${dateVal} الساعة ${time} للمريض (${cName}).${suggestMsg}\n\nاضغط (إلغاء / Cancel) لاختيار أقرب موعد متاح تلقائياً، أو (موافق / OK) لتجاوز التحذير.`)
+                            : false;
+                        if (!proceed) {
+                            if (chk.nextFreeSlot) {
+                                const tInp = document.getElementById('modal-time');
+                                if (tInp) tInp.value = chk.nextFreeSlot;
+                                this.refreshModalTimeSlots();
+                                Utils.showToast(`⏱️ تم تعديل الموعد تلقائياً إلى أقرب وقت متاح (${chk.nextFreeSlot}) — اضغط حفظ للتأكيد`, 'warning');
+                            }
+                            return;
+                        }
+                    }
+                }
                 const procName = document.getElementById('modal-procedure-select')?.value || 'جلسة علاج طبيعي';
                 const procNotes = document.getElementById('modal-procedure-notes')?.value?.trim() || '';
                 const amount = parseFloat(document.getElementById('modal-amount').value || 0);
