@@ -25,7 +25,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="../../css/style.css">
-    <script src="../../js/i18n.js?v=20261224v13"></script>
+    <script src="../../js/i18n.js?v=20261224v14"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
     <style>
         @media print {
@@ -289,75 +289,101 @@
             </div>
         </section>
 
-        <!-- Weekly Clinic Lists Studio (قائمة كشف ومتابعة + قائمة جلسات من السبت للخميس لكل الأطباء) -->
-        <section id="rec-weekly-clinics-section" class="bg-white dark:bg-slate-900 rounded-3xl border-2 border-indigo-200 dark:border-indigo-900 shadow-sm p-5 sm:p-6 space-y-4">
+        <!-- Daily / Weekly / Monthly Clinic Booking Studio with Interactive Date Sidebar -->
+        <section id="rec-weekly-clinics-section" class="bg-white dark:bg-slate-900 rounded-3xl border-2 border-indigo-200 dark:border-indigo-900 shadow-sm p-4 sm:p-6 space-y-4">
             <!-- Header -->
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
                 <div class="flex items-center gap-2.5">
                     <span class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-600 text-white flex items-center justify-center text-xl shadow-md">🗓️</span>
                     <div>
-                        <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">قوائم حجز العيادات الأسبوعية (السبت ← الخميس) — كشف ومتابعة وجلسات</h3>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400">أنشئ عيادة لأي طبيب في اليوم المطلوب، احجز المرضى برقم ID، أكّد الحجز واطبع الإيصال، وتظهر فوراً في لوحة الطبيب والمحاسب</p>
+                        <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">قوائم حجز العيادات (يومي • أسبوعي • شهري) — كل يوم بيومه</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">اختر التاريخ واليوم من الشريط الجانبي لتظهر عيادات ذلك اليوم وحالات الحجز وحالات تأكيد الحجز منفصلة تماماً عن باقي الأيام</p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="if(typeof SheetsSync!=='undefined') SheetsSync.openDailyProceduresAndDoctorsModal()" class="btn-press px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shadow-sm flex items-center gap-1.5">
+                        <span>📊</span> <span>إجراءات اليوم والأطباء</span>
+                    </button>
                     <button type="button" onclick="ReceptionistApp.openDoctorsManagerModal()" class="btn-press px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-md flex items-center gap-1.5">
-                        <span>👨‍⚕️</span> <span>إدارة وإضافة الأطباء</span>
+                        <span>👨‍⚕️</span> <span>إدارة الأطباء</span>
                     </button>
                     <button type="button" onclick="ReceptionistApp.openCreateClinicModal()" class="btn-press px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md flex items-center gap-1.5">
                         <span>➕</span> <span>إنشاء / تعديل عيادة</span>
                     </button>
                     <button type="button" onclick="if(typeof PrinterManager!=='undefined') PrinterManager.openSettingsModal('thermal')" class="btn-press px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5">
-                        <span>🖨️</span> <span>ربط الطابعة</span>
+                        <span>🖨️</span> <span>الطابعة</span>
                     </button>
                 </div>
             </div>
 
-            <!-- List Type Switcher (كشف ومتابعة vs جلسات) + Optional Full Day/Month/Year Picker -->
-            <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- List Type Switcher + Schedule Mode Switcher (يومي / أسبوعي / شهري) -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" id="wc-type-exam_followup" onclick="ReceptionistApp.switchWeeklyListType('exam_followup')" class="btn-press px-4 py-2.5 rounded-2xl text-xs font-black bg-sky-600 text-white shadow-md flex items-center gap-1.5">
+                    <button type="button" id="wc-type-exam_followup" onclick="ReceptionistApp.switchWeeklyListType('exam_followup')" class="btn-press px-4 py-2 rounded-2xl text-xs font-black bg-sky-600 text-white shadow-md flex items-center gap-1.5">
                         <span>🩺</span> <span>قائمة حجز كشف ومتابعة</span>
                     </button>
-                    <button type="button" id="wc-type-sessions" onclick="ReceptionistApp.switchWeeklyListType('sessions')" class="btn-press px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5">
+                    <button type="button" id="wc-type-sessions" onclick="ReceptionistApp.switchWeeklyListType('sessions')" class="btn-press px-4 py-2 rounded-2xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 flex items-center gap-1.5">
                         <span>⚡</span> <span>قائمة حجز جلسات</span>
                     </button>
                 </div>
-                <div class="flex flex-wrap items-center gap-1.5 text-xs bg-slate-50 dark:bg-slate-950 p-2 rounded-2xl border border-slate-200 dark:border-slate-800">
-                    <span class="font-black text-slate-600 dark:text-slate-300 px-1">📅 التاريخ (اختياري):</span>
-                    <select id="wc-date-day" onchange="ReceptionistApp.onWcCalendarChange()" title="اليوم (أيام الشهر كامل 1-31)" class="px-2 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs text-slate-900 dark:text-white">
-                        <option value="">اليوم (اختياري)</option>
-                    </select>
-                    <select id="wc-date-month" onchange="ReceptionistApp.onWcCalendarChange(true)" title="الشهر كامل" class="px-2 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs text-slate-900 dark:text-white">
-                        <option value="">الشهر (اختياري)</option>
-                    </select>
-                    <select id="wc-date-year" onchange="ReceptionistApp.onWcCalendarChange(true)" title="السنة" class="px-2 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white">
-                        <option value="">السنة</option>
-                    </select>
-                    <button type="button" onclick="ReceptionistApp.openAddYearModal('wc')" class="btn-press px-2 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-950 dark:text-indigo-200 text-indigo-800 font-black text-[11px]" title="إضافة سنة جديدة للقائمة">➕ سنة</button>
-                    <button type="button" onclick="ReceptionistApp.setWcDateToday()" class="btn-press px-2 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-200 text-sky-800 font-bold text-[11px]">اليوم</button>
-                    <button type="button" onclick="ReceptionistApp.clearWcDateOptional()" class="btn-press px-2 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[11px]" title="حجز بدون تحديد تاريخ">✖️ بدون تاريخ</button>
-                    <input type="hidden" id="wc-target-date" value="">
+                <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-950 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
+                    <button type="button" id="wc-mode-daily" onclick="ReceptionistApp.setScheduleViewMode('daily')" class="btn-press px-3 py-1.5 rounded-xl font-black bg-indigo-600 text-white shadow-sm">📅 يومي</button>
+                    <button type="button" id="wc-mode-weekly" onclick="ReceptionistApp.setScheduleViewMode('weekly')" class="btn-press px-3 py-1.5 rounded-xl font-bold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800">🗓️ أسبوعي</button>
+                    <button type="button" id="wc-mode-monthly" onclick="ReceptionistApp.setScheduleViewMode('monthly')" class="btn-press px-3 py-1.5 rounded-xl font-bold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800">📆 شهري</button>
                 </div>
             </div>
 
-            <!-- Days of Week Bar (السبت ← الخميس) -->
-            <div id="wc-days-bar" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                <!-- Populated dynamically by receptionist.js -->
+            <!-- Active Selected Day Isolation Banner (شريط اليوم المختار — يوم بيومه) -->
+            <div id="rec-active-date-banner" class="p-3 rounded-2xl bg-gradient-to-l from-indigo-50 via-sky-50 to-teal-50 dark:from-indigo-950/50 dark:via-slate-900 dark:to-teal-950/40 border-2 border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2.5 py-1 rounded-xl bg-indigo-600 text-white font-black">📅 يوم بيومه</span>
+                    <strong id="rec-active-date-label" class="text-slate-900 dark:text-white text-sm">اليوم المختار: —</strong>
+                    <span id="rec-active-date-counts" class="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 font-bold text-[11px] text-indigo-800 dark:text-indigo-200">0 حجز • 0 مؤكد</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="ReceptionistApp.shiftSelectedDate(-1)" class="btn-press px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold hover:bg-slate-100">▶ اليوم السابق</button>
+                    <button type="button" onclick="ReceptionistApp.setWcDateToday()" class="btn-press px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black">اليوم</button>
+                    <button type="button" onclick="ReceptionistApp.shiftSelectedDate(1)" class="btn-press px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold hover:bg-slate-100">اليوم التالي ◀</button>
+                    <button type="button" id="rec-day-scope-toggle" onclick="ReceptionistApp.toggleDayOnlyScope()" class="btn-press px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black text-[11px]" title="التبديل بين عرض اليوم المختار فقط أو كافة الأيام">🔒 عرض اليوم المختار فقط</button>
+                </div>
             </div>
 
-            <!-- 2-Column Interactive Clinic Roster Area -->
+            <!-- 2-Column Layout: Dedicated Date/Day/Clinics Sidebar (Right) + Active Clinic Workspace (Left) -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                <!-- Right Col (4): Clinics on Selected Day -->
-                <div class="lg:col-span-4 space-y-2.5">
-                    <div class="flex items-center justify-between px-1">
-                        <span class="text-xs font-black text-slate-700 dark:text-slate-200" id="wc-clinics-list-heading">عيادات اليوم</span>
-                        <button type="button" onclick="ReceptionistApp.openCreateClinicModal()" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">+ إضافة عيادة</button>
+                <!-- Dedicated Right Sidebar (4 cols): Date/Month/Year + Daily/Weekly/Monthly Picker + Clinics of Selected Day -->
+                <aside class="lg:col-span-4 space-y-3 bg-slate-50/90 dark:bg-slate-950/70 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <!-- Date Selector Controls inside Sidebar -->
+                    <div class="space-y-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-indigo-900 dark:text-indigo-200">📅 اختر التاريخ واليوم:</span>
+                            <button type="button" onclick="ReceptionistApp.openAddYearModal('wc')" class="btn-press px-2 py-0.5 rounded-lg bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-200 font-black text-[10px]">➕ سنة</button>
+                        </div>
+                        <div class="grid grid-cols-12 gap-1.5 text-xs">
+                            <select id="wc-date-day" onchange="ReceptionistApp.onWcCalendarChange()" title="اليوم (1-31)" class="col-span-3 px-2 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs text-slate-900 dark:text-white"></select>
+                            <select id="wc-date-month" onchange="ReceptionistApp.onWcCalendarChange(true)" title="الشهر" class="col-span-5 px-2 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs text-slate-900 dark:text-white"></select>
+                            <select id="wc-date-year" onchange="ReceptionistApp.onWcCalendarChange(true)" title="السنة" class="col-span-4 px-2 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs text-slate-900 dark:text-white"></select>
+                        </div>
+                        <input type="hidden" id="wc-target-date" value="">
                     </div>
-                    <div id="wc-clinics-cards" class="space-y-2 max-h-[480px] overflow-y-auto pr-0.5">
-                        <!-- Clinic cards rendered here -->
+
+                    <!-- Dynamic Sidebar Calendar Navigator (يومي / أسبوعي / شهري) -->
+                    <div id="wc-sidebar-calendar-box" class="space-y-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                        <!-- Rendered dynamically according to Daily / Weekly / Monthly view mode -->
                     </div>
-                </div>
+                    <!-- Hidden legacy bar container for backward compatibility -->
+                    <div id="wc-days-bar" class="hidden"></div>
+
+                    <!-- Clinics on Selected Day -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between px-0.5">
+                            <span class="text-xs font-black text-slate-800 dark:text-slate-100" id="wc-clinics-list-heading">عيادات اليوم</span>
+                            <button type="button" onclick="ReceptionistApp.openCreateClinicModal()" class="text-[11px] font-black text-indigo-600 dark:text-indigo-400 hover:underline">+ إضافة عيادة</button>
+                        </div>
+                        <div id="wc-clinics-cards" class="space-y-2 max-h-[360px] overflow-y-auto pr-0.5">
+                            <!-- Clinic cards rendered here -->
+                        </div>
+                    </div>
+                </aside>
 
                 <!-- Left Col (8): Selected Clinic Quick Booking + Patient Roster Table -->
                 <div class="lg:col-span-8 bg-slate-50/70 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-4">
@@ -966,25 +992,25 @@
     <div id="rec-print-area"></div>
 
     <!-- Scripts -->
-    <script src="../../js/config.js?v=20261224v13"></script>
-    <script src="../../js/printer_manager.js?v=20261224v13"></script>
-    <script src="../../js/security_shield.js?v=20261224v13"></script>
-    <script src="../../js/utils.js?v=20261224v13"></script>
-    <script src="../../js/audit_log.js?v=20261224v13"></script>
-    <script src="../../js/auth.js?v=20261224v13"></script>
-    <script src="../../js/doctor_commissions.js?v=20261224v13"></script>
-    <script src="../../js/role_command_menu.js?v=20261224v13"></script>
-    <script src="../../js/branch_manager.js?v=20261224v13"></script>
-    <script src="../../js/center_branding.js?v=20261224v13"></script>
-    <script src="../../js/sheets_sync.js?v=20261224v13"></script>
-    <script src="../../js/catalog_manager.js?v=20261224v13"></script>
-    <script src="../../js/clinic_lists.js?v=20261224v13"></script>
-    <script src="../../js/patient_emr360.js?v=20261224v13"></script>
-    <script src="../../js/patient_registry.js?v=20261224v13"></script>
-    <script src="../../js/smart_booking.js?v=20261224v13"></script>
-    <script src="../../js/reports.js?v=20261224v13"></script>
-    <script src="../../js/enterprise_systems.js?v=20261224v13"></script>
-    <script src="../../js/floating_chatbot.js?v=20261224v13"></script>
-    <script src="receptionist.js?v=20261224v13"></script>
+    <script src="../../js/config.js?v=20261224v14"></script>
+    <script src="../../js/printer_manager.js?v=20261224v14"></script>
+    <script src="../../js/security_shield.js?v=20261224v14"></script>
+    <script src="../../js/utils.js?v=20261224v14"></script>
+    <script src="../../js/audit_log.js?v=20261224v14"></script>
+    <script src="../../js/auth.js?v=20261224v14"></script>
+    <script src="../../js/doctor_commissions.js?v=20261224v14"></script>
+    <script src="../../js/role_command_menu.js?v=20261224v14"></script>
+    <script src="../../js/branch_manager.js?v=20261224v14"></script>
+    <script src="../../js/center_branding.js?v=20261224v14"></script>
+    <script src="../../js/sheets_sync.js?v=20261224v14"></script>
+    <script src="../../js/catalog_manager.js?v=20261224v14"></script>
+    <script src="../../js/clinic_lists.js?v=20261224v14"></script>
+    <script src="../../js/patient_emr360.js?v=20261224v14"></script>
+    <script src="../../js/patient_registry.js?v=20261224v14"></script>
+    <script src="../../js/smart_booking.js?v=20261224v14"></script>
+    <script src="../../js/reports.js?v=20261224v14"></script>
+    <script src="../../js/enterprise_systems.js?v=20261224v14"></script>
+    <script src="../../js/floating_chatbot.js?v=20261224v14"></script>
+    <script src="receptionist.js?v=20261224v14"></script>
 </body>
 </html>

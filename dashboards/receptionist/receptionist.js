@@ -15,6 +15,9 @@ const ReceptionistApp = {
     _printAfterSave: false,
     _modalSaveMode: 'pending',
     wcRosterTab: 'pending',
+    wcScheduleMode: 'daily', // 'daily' | 'weekly' | 'monthly'
+    wcDayOnlyFilter: true, // عرض حالات اليوم المختار فقط (يوم بيومه)
+    wcSelectedDate: new Date().toISOString().split('T')[0],
 
     async init() {
         const authData = await Auth.protectRoute(['receptionist', 'reception_manager', 'accountant', 'admin', 'superadmin', 'trial']);
@@ -710,8 +713,16 @@ const ReceptionistApp = {
         });
     },
 
+    getScopedAppointmentsForActiveDate() {
+        const all = this.appointments || [];
+        if (!this.wcDayOnlyFilter) return all;
+        const selDate = (this.wcSelectedDate || document.getElementById('wc-target-date')?.value || '').trim();
+        if (!selDate) return [];
+        return all.filter(a => String(a.date || '').slice(0, 10) === selDate);
+    },
+
     getFilteredAppointments() {
-        return (this.appointments || []).filter(apt => {
+        return this.getScopedAppointmentsForActiveDate().filter(apt => {
             const q = this.searchQuery;
             if (q) {
                 const hay = [
@@ -1021,7 +1032,7 @@ const ReceptionistApp = {
     // مركز مراحل الحجز وتأكيد الحجز الكاملة (Pipeline: Pending -> Confirmed -> In-Progress -> Completed)
     // =========================================================================
     renderBookingPipeline() {
-        const list = this.appointments || [];
+        const list = this.getScopedAppointmentsForActiveDate();
         const pending = list.filter(a => a.status === 'pending');
         const confirmed = list.filter(a => a.status === 'confirmed');
         const inProg = list.filter(a => a.status === 'in_progress');
@@ -1475,6 +1486,7 @@ const ReceptionistApp = {
         if (openBtn && modal) {
             openBtn.onclick = () => {
                 this.initOptionalDatePickers();
+                if (this.wcSelectedDate) this.setCalendarValue('modal', 'modal-date', this.wcSelectedDate);
                 this.populateModalClinicSelector(this.wcListType, this.wcSelectedClinicId);
                 this._recalcPatientBalance();
                 modal.classList.remove('hidden');
@@ -1522,7 +1534,7 @@ const ReceptionistApp = {
                 const chronic = document.getElementById('modal-patient-chronic')?.value?.trim() || '';
                 const bookingMode = document.getElementById('modal-booking-mode')?.value || 'walk_in';
                 const age = document.getElementById('modal-patient-age')?.value?.trim() || '';
-                const dateVal = document.getElementById('modal-date')?.value?.trim() || '';
+                const dateVal = document.getElementById('modal-date')?.value?.trim() || this.wcSelectedDate || new Date().toISOString().split('T')[0];
                 const time = document.getElementById('modal-time').value || '14:00';
                 const examDoctor = document.getElementById('modal-doctor-select')?.value || 'د. مؤمن البحيري';
                 const supDoctor = document.getElementById('modal-supervising-doctor-select')?.value || examDoctor;
@@ -1893,20 +1905,90 @@ const ReceptionistApp = {
 
     onWcCalendarChange(rebuildDays = false) {
         if (rebuildDays) this._populateCalendarSelects('wc', true);
-        this._syncHiddenDate('wc', 'wc-target-date');
+        const val = this._syncHiddenDate('wc', 'wc-target-date');
+        if (val && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
+            this.wcSelectedDate = val;
+            this.wcDayKey = this._dateToWeekDayKey(val);
+            this.wcDayOnlyFilter = true;
+        }
+        this.renderBookingPipeline();
+        this.renderAppointmentsTable();
         this.renderWeeklyClinicsWorkspace();
+    },
+
+    _dateToWeekDayKey(isoDate) {
+        if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return (typeof ClinicLists !== 'undefined') ? ClinicLists.getTodayDayKey() : 'sat';
+        const d = new Date(isoDate + 'T12:00:00');
+        const jsDay = d.getDay();
+        const map = { 6: 'sat', 0: 'sun', 1: 'mon', 2: 'tue', 3: 'wed', 4: 'thu', 5: 'sat' };
+        return map[jsDay] || 'sat';
+    },
+
+    _formatArDateLabel(isoDate) {
+        if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return 'بدون تاريخ محدد';
+        const d = new Date(isoDate + 'T12:00:00');
+        const daysAr = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+        return `${daysAr[d.getDay()]} — ${isoDate}`;
+    },
+
+    selectExactDate(isoDate) {
+        if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return;
+        this.wcSelectedDate = isoDate;
+        this.wcDayKey = this._dateToWeekDayKey(isoDate);
+        this.wcDayOnlyFilter = true;
+        this.setCalendarValue('wc', 'wc-target-date', isoDate);
+        this.renderBookingPipeline();
+        this.renderAppointmentsTable();
+        this.renderWeeklyClinicsWorkspace();
+    },
+
+    shiftSelectedDate(deltaDays = 1) {
+        const base = (this.wcSelectedDate && /^\d{4}-\d{2}-\d{2}$/.test(this.wcSelectedDate))
+            ? new Date(this.wcSelectedDate + 'T12:00:00')
+            : new Date();
+        base.setDate(base.getDate() + deltaDays);
+        const y = base.getFullYear();
+        const m = String(base.getMonth() + 1).padStart(2, '0');
+        const dd = String(base.getDate()).padStart(2, '0');
+        this.selectExactDate(`${y}-${m}-${dd}`);
+    },
+
+    setScheduleViewMode(mode = 'daily') {
+        this.wcScheduleMode = ['daily', 'weekly', 'monthly'].includes(mode) ? mode : 'daily';
+        ['daily', 'weekly', 'monthly'].forEach(m => {
+            const btn = document.getElementById(`wc-mode-${m}`);
+            if (!btn) return;
+            btn.className = m === this.wcScheduleMode
+                ? 'btn-press px-3 py-1.5 rounded-xl font-black bg-indigo-600 text-white shadow-sm'
+                : 'btn-press px-3 py-1.5 rounded-xl font-bold text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800';
+        });
+        this.renderWeeklyClinicsWorkspace();
+    },
+
+    toggleDayOnlyScope() {
+        this.wcDayOnlyFilter = !this.wcDayOnlyFilter;
+        this.renderBookingPipeline();
+        this.renderAppointmentsTable();
+        this.renderWeeklyClinicsWorkspace();
+        Utils.showToast(
+            this.wcDayOnlyFilter
+                ? `🔒 تم تفعيل عرض «يوم بيومه» — معروض الآن حالات يوم (${this.wcSelectedDate}) فقط`
+                : '📂 تم عرض كافة الأيام معاً — اضغط أي يوم من الشريط الجانبي للعودة لـ «يوم بيومه»',
+            'info'
+        );
     },
 
     setWcDateToday() {
         const today = new Date().toISOString().split('T')[0];
-        this.setCalendarValue('wc', 'wc-target-date', today);
-        this.renderWeeklyClinicsWorkspace();
+        this.selectExactDate(today);
     },
 
     clearWcDateOptional() {
+        this.wcDayOnlyFilter = false;
         this.setCalendarValue('wc', 'wc-target-date', '');
+        this.renderBookingPipeline();
+        this.renderAppointmentsTable();
         this.renderWeeklyClinicsWorkspace();
-        Utils.showToast('📅 تم ضبط التاريخ على (اختياري / مفتوح) — يظهر كل الحجوزات ويمكنك الحجز بدون تاريخ', 'info');
     },
 
     onModalCalendarChange(rebuildDays = false) {
@@ -1973,9 +2055,16 @@ const ReceptionistApp = {
 
     initWeeklyClinics() {
         if (typeof ClinicLists === 'undefined') return;
-        this.wcDayKey = ClinicLists.getTodayDayKey();
+        const today = new Date().toISOString().split('T')[0];
+        this.wcSelectedDate = today;
+        this.wcDayKey = this._dateToWeekDayKey(today);
+        this.wcDayOnlyFilter = true;
         this.initOptionalDatePickers();
+        this.setCalendarValue('wc', 'wc-target-date', today);
         this._populateQuickClinicProcedures();
+        this.setScheduleViewMode(this.wcScheduleMode || 'daily');
+        this.renderBookingPipeline();
+        this.renderAppointmentsTable();
         this.renderWeeklyClinicsWorkspace();
     },
 
@@ -2172,30 +2261,142 @@ const ReceptionistApp = {
         this.renderWeeklyClinicsWorkspace();
     },
 
+    _renderSidebarCalendar() {
+        const box = document.getElementById('wc-sidebar-calendar-box');
+        if (!box || typeof ClinicLists === 'undefined') return;
+        const selDate = this.wcSelectedDate || new Date().toISOString().split('T')[0];
+        const allAppts = (this.appointments || []).filter(a => a && a.status !== 'cancelled' && a.status !== 'voided');
+
+        // خريطة عدادات سريعة لكل تاريخ (حجز vs تأكيد)
+        const byDate = {};
+        allAppts.forEach(a => {
+            const d = String(a.date || '').slice(0, 10);
+            if (!d) return;
+            if (!byDate[d]) byDate[d] = { p: 0, c: 0 };
+            if (a.status === 'pending') byDate[d].p++;
+            else byDate[d].c++;
+        });
+
+        const baseDateObj = /^\d{4}-\d{2}-\d{2}$/.test(selDate) ? new Date(selDate + 'T12:00:00') : new Date();
+        const year = baseDateObj.getFullYear();
+        const monthIdx = baseDateObj.getMonth();
+        const monthPrefix = `${year}-${String(monthIdx + 1).padStart(2, '0')}`;
+
+        if (this.wcScheduleMode === 'daily') {
+            const monthDaysWithData = Object.entries(byDate)
+                .filter(([d]) => d.startsWith(monthPrefix))
+                .sort((a, b) => a[0].localeCompare(b[0]));
+            const curCounts = byDate[selDate] || { p: 0, c: 0 };
+            box.innerHTML = `
+                <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border-2 border-indigo-300 dark:border-indigo-700 space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <strong class="text-indigo-900 dark:text-indigo-200">📅 ${this._formatArDateLabel(selDate)}</strong>
+                        <span class="text-[10px] font-mono text-slate-400">عرض يومي</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 text-center text-[11px]">
+                        <div class="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 font-black text-amber-800 dark:text-amber-200">📅 ${curCounts.p} حجز</div>
+                        <div class="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 font-black text-emerald-800 dark:text-emerald-200">✅ ${curCounts.c} مؤكد</div>
+                    </div>
+                </div>
+                ${monthDaysWithData.length > 0 ? `
+                <div class="space-y-1">
+                    <div class="text-[10px] font-black text-slate-500">أيام بها حجوزات في (${monthPrefix}):</div>
+                    <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                        ${monthDaysWithData.map(([d, cnt]) => `
+                            <button type="button" onclick="ReceptionistApp.selectExactDate('${d}')" class="px-2 py-1 rounded-lg text-[10px] font-mono font-black border transition ${d === selDate ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 hover:border-indigo-400'}">
+                                ${d.slice(8)}/${d.slice(5, 7)} (${cnt.p + cnt.c})
+                            </button>`).join('')}
+                    </div>
+                </div>` : `<div class="text-[10px] text-slate-400 text-center">اختر أي يوم من القائمة بالأعلى أو اضغط «🗓️ أسبوعي» / «📆 شهري»</div>`}
+            `;
+        } else if (this.wcScheduleMode === 'weekly') {
+            // حساب بداية الأسبوع (السبت) الذي يحتوي على selDate
+            const dow = baseDateObj.getDay(); // 6=Sat, 0=Sun..4=Thu, 5=Fri
+            const offsetToSat = (dow + 1) % 7;
+            const satDate = new Date(baseDateObj);
+            satDate.setDate(baseDateObj.getDate() - offsetToSat);
+
+            const weekCards = ClinicLists.WEEK_DAYS.map((wd, i) => {
+                const dt = new Date(satDate);
+                dt.setDate(satDate.getDate() + i);
+                const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                const cnt = byDate[iso] || { p: 0, c: 0 };
+                const isSel = iso === selDate;
+                return `
+                    <button type="button" onclick="ReceptionistApp.selectExactDate('${iso}')" class="btn-press p-2 rounded-xl border text-right transition flex items-center justify-between gap-2 ${isSel ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-indigo-400'}">
+                        <div>
+                            <div class="text-xs font-black">${wd.label}</div>
+                            <div class="text-[10px] font-mono ${isSel ? 'text-indigo-100' : 'text-slate-400'}">${iso}</div>
+                        </div>
+                        <div class="flex items-center gap-1 text-[10px] font-mono font-black">
+                            <span class="px-1.5 py-0.5 rounded ${isSel ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}">📅${cnt.p}</span>
+                            <span class="px-1.5 py-0.5 rounded ${isSel ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'}">✅${cnt.c}</span>
+                        </div>
+                    </button>`;
+            }).join('');
+
+            box.innerHTML = `
+                <div class="flex items-center justify-between text-[11px] font-black text-slate-600 dark:text-slate-300">
+                    <button type="button" onclick="ReceptionistApp.shiftSelectedDate(-7)" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border hover:bg-slate-100">▶ أسبوع سابق</button>
+                    <span>🗓️ جدول الأسبوع</span>
+                    <button type="button" onclick="ReceptionistApp.shiftSelectedDate(7)" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border hover:bg-slate-100">أسبوع تالي ◀</button>
+                </div>
+                <div class="grid grid-cols-1 gap-1.5">${weekCards}</div>
+            `;
+        } else {
+            // شهري: شبكة أيام الشهر كاملة 1..31 مع عداد كل يوم
+            const daysInMonth = ClinicLists.getDaysInMonth(year, monthIdx + 1);
+            const mName = (ClinicLists.MONTHS_AR[monthIdx] && ClinicLists.MONTHS_AR[monthIdx].label) || (monthIdx + 1);
+            const cells = [];
+            for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+                const iso = `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                const cnt = byDate[iso] || { p: 0, c: 0 };
+                const total = cnt.p + cnt.c;
+                const isSel = iso === selDate;
+                cells.push(`
+                    <button type="button" onclick="ReceptionistApp.selectExactDate('${iso}')" title="${iso} — حجز: ${cnt.p} • مؤكد: ${cnt.c}" class="p-1.5 rounded-xl border text-center transition ${isSel ? 'bg-indigo-600 text-white border-indigo-600 shadow-md ring-2 ring-indigo-300' : (total > 0 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-slate-900 dark:text-white hover:border-indigo-400' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-indigo-300')}">
+                        <div class="text-[11px] font-mono font-black">${dayNum}</div>
+                        <div class="text-[9px] font-mono ${isSel ? 'text-indigo-100' : (total > 0 ? 'text-emerald-700 dark:text-emerald-300 font-black' : 'text-slate-300')}">${total > 0 ? `${cnt.p}/${cnt.c}` : '·'}</div>
+                    </button>
+                `);
+            }
+            box.innerHTML = `
+                <div class="flex items-center justify-between text-[11px] font-black text-indigo-900 dark:text-indigo-200">
+                    <span>📆 تقويم شهر ${mName} ${year}</span>
+                    <span class="text-[9px] text-slate-400">(حجز/مؤكد)</span>
+                </div>
+                <div class="grid grid-cols-7 gap-1">${cells.join('')}</div>
+            `;
+        }
+    },
+
     renderWeeklyClinicsWorkspace() {
         if (typeof ClinicLists === 'undefined') return;
         const allClinics = ClinicLists.getClinics();
-        const targetDate = document.getElementById('wc-target-date')?.value?.trim() || '';
-        const dateDisplayLabel = targetDate || 'كل التواريخ (اختياري)';
+        const targetDate = this.wcDayOnlyFilter
+            ? (this.wcSelectedDate || document.getElementById('wc-target-date')?.value?.trim() || new Date().toISOString().split('T')[0])
+            : '';
+        const dateDisplayLabel = targetDate ? this._formatArDateLabel(targetDate) : 'كافة الأيام (بدون تصفية يومية)';
         const typeInfo = ClinicLists.LIST_TYPES[this.wcListType] || ClinicLists.LIST_TYPES.exam_followup;
 
-        // 1. رسم شريط أيام الأسبوع (السبت ← الخميس)
-        const daysBar = document.getElementById('wc-days-bar');
-        if (daysBar) {
-            daysBar.innerHTML = ClinicLists.WEEK_DAYS.map(d => {
-                const dayClinics = allClinics.filter(c => c.listType === this.wcListType && c.dayKey === d.key);
-                const isSelected = d.key === this.wcDayKey;
-                const activeCls = this.wcListType === 'sessions'
-                    ? 'bg-teal-600 text-white border-teal-500 shadow-md'
-                    : 'bg-sky-600 text-white border-sky-500 shadow-md';
-                return `
-                    <button type="button" onclick="ReceptionistApp.selectWeeklyDay('${d.key}')" class="btn-press p-2.5 rounded-2xl border text-center transition ${isSelected ? activeCls : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-indigo-300'}">
-                        <div class="text-xs font-black">${d.label}</div>
-                        <div class="text-[10px] ${isSelected ? 'text-white/85' : 'text-slate-400'} mt-0.5">${dayClinics.length} عيادات</div>
-                    </button>
-                `;
-            }).join('');
+        // تحديث شريط اليوم المختار أعلى القسم
+        const lblEl = document.getElementById('rec-active-date-label');
+        const cntEl = document.getElementById('rec-active-date-counts');
+        const togBtn = document.getElementById('rec-day-scope-toggle');
+        const scoped = this.getScopedAppointmentsForActiveDate();
+        const scPend = scoped.filter(a => a.status === 'pending').length;
+        const scConf = scoped.filter(a => ['confirmed', 'in_progress', 'completed'].includes(a.status)).length;
+        if (lblEl) lblEl.textContent = this.wcDayOnlyFilter ? `اليوم المختار: ${this._formatArDateLabel(targetDate)}` : 'المعروض: كافة الأيام';
+        if (cntEl) cntEl.textContent = `📅 ${scPend} حجز • ✅ ${scConf} مؤكد`;
+        if (togBtn) {
+            togBtn.textContent = this.wcDayOnlyFilter ? '🔒 عرض اليوم المختار فقط' : '📂 عرض كل الأيام (اضغط لـ يوم بيومه)';
+            togBtn.className = this.wcDayOnlyFilter
+                ? 'btn-press px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black text-[11px]'
+                : 'btn-press px-3 py-1.5 rounded-xl bg-amber-500 text-white font-black text-[11px]';
         }
+
+        // 1. رسم الشريط الجانبي للتقويم (يومي / أسبوعي / شهري)
+        this._renderSidebarCalendar();
 
         // 2. رسم عيادات اليوم المختار
         const dayInfo = ClinicLists.getDayInfo(this.wcDayKey);

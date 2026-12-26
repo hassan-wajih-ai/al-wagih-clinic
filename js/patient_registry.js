@@ -795,7 +795,7 @@ const PatientRegistry = {
             reader.readAsText(file, 'UTF-8');
             return;
         }
-        // ملفات .xlsx / .xls عبر SheetJS (XLSX) مع حماية ضد الصفوف الفارغة والتعليق
+        // ملفات .xlsx / .xls عبر SheetJS (XLSX) — يدعم قراءة كل أوراق الشيت الشهري معاً بدون تعليق
         const parseWithXlsx = () => {
             const reader = new FileReader();
             reader.onload = (ev) => {
@@ -803,10 +803,22 @@ const PatientRegistry = {
                     try {
                         const data = new Uint8Array(ev.target.result);
                         const wb = window.XLSX.read(data, { type: 'array', cellDates: true, cellNF: false, cellStyles: false, sheetRows: 10000 });
-                        const sheet = wb.Sheets[wb.SheetNames[0]];
-                        const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', blankrows: false });
-                        const objs = this._matrixToObjects(matrix);
-                        this._setPreviewRows(objs);
+                        let combined = [];
+                        const target = this._pendingImportTarget || 'patients';
+                        const sheetNames = wb.SheetNames || [];
+                        // للشيت الشهري (الإيرادات والمصروفات) نقرأ كل الأوراق غير الفارغة في الملف (مثال: أسبوع 1، أسبوع 2...)
+                        const namesToRead = (target === 'revenues' || target === 'expenses') ? sheetNames : sheetNames.slice(0, 1);
+                        namesToRead.forEach(sName => {
+                            const sheet = wb.Sheets[sName];
+                            if (!sheet) return;
+                            const matrix = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', blankrows: false });
+                            const objs = this._matrixToObjects(matrix);
+                            objs.forEach(o => {
+                                if (!o.__sheetName) o.__sheetName = sName;
+                                combined.push(o);
+                            });
+                        });
+                        this._setPreviewRows(combined);
                     } catch (err) {
                         if (preview) preview.innerHTML = `<div class="py-6 text-rose-600 font-bold">⚠️ تعذر قراءة ملف إكسل (${err.message || ''}) — احفظه كـ CSV UTF-8 أو انسخ الصفوف والصقها بالأسفل</div>`;
                         if (status) status.textContent = '⚠️ تعذر قراءة الملف';
@@ -869,21 +881,23 @@ const PatientRegistry = {
         const refund = Math.max(0, this._parseFinanceNum(refRaw));
 
         let name = this._pickCol(r, ['اسم المريض', 'المريض', 'الاسم', 'اسم الحاله', 'الحاله', 'بيان الايراد', 'البيان', 'patient', 'name']);
-        const proc = this._pickCol(r, ['الاجراء', 'نوع الاجراء', 'الخدمه', 'الجلسه', 'النوع', 'الكشف', 'procedure', 'service', 'type']) || 'كشف / جلسة';
+        const proc = this._pickCol(r, ['الاجراء الطبي', 'الاجراء', 'نوع الاجراء', 'نوع الكشف', 'الخدمه', 'الجلسه', 'النوع', 'الكشف', 'procedure', 'service', 'type']) || 'كشف / جلسة';
         if (!name && amount <= 0) return null;
         if (!name) name = proc || 'حالة إيراد شهري';
 
         const payMethod = this._pickCol(r, ['طريقه الدفع', 'الدفع', 'السداد', 'نوع الدفع', 'التعاقد', 'payment', 'method']) || 'كاش';
         const company = this._pickCol(r, ['الشركه', 'اسم الشركه', 'جهه التعاقد', 'التامين', 'النقابه', 'company', 'contract', 'insurance']);
         const isCorporate = payMethod.includes('تعاقد') || payMethod.includes('شرك') || payMethod.includes('تأمين') || payMethod.includes('تامين') || payMethod.includes('نقاب') || payMethod.toLowerCase().includes('corp') || Boolean(company);
+        const docMain = this._pickCol(r, ['طبيب الكشف', 'الطبيب المعالج', 'دكتور الكشف', 'اسم الطبيب', 'اسم الدكتور', 'الطبيب', 'الدكتور', 'دكتور', 'اخصائي', 'doctor']) || 'غير محدد';
+        const docSup = this._pickCol(r, ['الطبيب المشرف', 'دكتور الجلسات', 'المشرف', 'supervising']) || docMain;
 
         return {
-            date: this._pickCol(r, ['التاريخ', 'تاريخ', 'اليوم', 'date']),
+            date: this._pickCol(r, ['التاريخ', 'تاريخ الزياره', 'تاريخ الكشف', 'تاريخ', 'اليوم', 'date']),
             booking_code: this._pickCol(r, ['كود الحجز', 'الكود', 'رقم الفاتوره', 'code', 'invoice']),
             patient_name: name,
             patient_phone: this._pickCol(r, ['الهاتف', 'الموبايل', 'تليفون', 'رقم الهاتف', 'phone', 'mobile']),
-            doctor_name: this._pickCol(r, ['طبيب الكشف', 'الطبيب', 'الدكتور', 'دكتور', 'doctor']) || 'د. مؤمن البحيري',
-            supervising_doctor: this._pickCol(r, ['الطبيب المشرف', 'المشرف', 'supervising']),
+            doctor_name: docMain,
+            supervising_doctor: docSup,
             procedure_name: proc,
             amount,
             paid: paidVal,
@@ -934,7 +948,19 @@ const PatientRegistry = {
             const skipped = list.length - parsed.length;
             effectiveCount = parsed.length;
             let netRevC = 0, colC = 0, corpC = 0;
+            let exCnt = 0, foCnt = 0, sesCnt = 0;
+            const daysFound = new Set();
+            const docsFound = new Set();
+            let lastDt = '';
             parsed.forEach(p => {
+                const normD = (typeof SheetsSync !== 'undefined' && SheetsSync.normalizeSheetDate) ? SheetsSync.normalizeSheetDate(p.date, p.date) : p.date;
+                if (/^\d{4}-\d{2}-\d{2}$/.test(normD)) { lastDt = normD; daysFound.add(normD); }
+                else if (lastDt) daysFound.add(lastDt);
+                if (p.doctor_name) docsFound.add(p.doctor_name);
+                if (typeof SheetsSync !== 'undefined' && SheetsSync.classifyCaseCategory) {
+                    const cat = SheetsSync.classifyCaseCategory(p.procedure_name);
+                    exCnt += cat.exam; foCnt += cat.followup; sesCnt += cat.session;
+                }
                 const aC = Math.round(p.amount * 100);
                 const dC = Math.round(Math.min(p.amount, p.discount) * 100);
                 const rC = Math.round(p.refund * 100);
@@ -946,11 +972,17 @@ const PatientRegistry = {
             finSummaryBanner = `
                 <div class="mb-3 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-right space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span class="font-black text-emerald-900 dark:text-emerald-200">🧮 المراجعة الحسابية الدقيقة قبل الحفظ (${parsed.length} حركة${skipped > 0 ? ` • تم تجاهل ${skipped} صف إجمالي/فارغ لمنع التكرار` : ''}):</span>
+                        <span class="font-black text-emerald-900 dark:text-emerald-200">🧮 المراجعة الحسابية الدقيقة للشيت الشهري (${parsed.length} حركة • ${daysFound.size} يوم • ${docsFound.size} طبيب${skipped > 0 ? ` • تم تجاهل ${skipped} صف إجمالي/فارغ` : ''}):</span>
                         <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 rounded-xl border border-amber-300">
                             <input type="checkbox" id="excel-replace-month-chk" class="rounded">
-                            <span>🔄 استبدال إيرادات نفس الشهر فقط (بدلاً من الإضافة)</span>
+                            <span>🔄 استبدال إيرادات نفس الشهر فقط</span>
                         </label>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-black">
+                        <span class="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800">🩺 كشف: ${exCnt}</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800">🔁 متابعة: ${foCnt}</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-teal-100 text-teal-800">⚡ جلسات: ${sesCnt}</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700">👨‍⚕️ أطباء: ${docsFound.size}</span>
                     </div>
                     <div class="grid grid-cols-3 gap-2 text-center">
                         <div class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200"><div class="text-[10px] text-slate-500">صافي الإيراد بالشيت</div><strong class="font-mono text-sm text-emerald-700">${(Math.round(netRevC) / 100).toLocaleString()} ج.م</strong></div>

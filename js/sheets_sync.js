@@ -130,6 +130,12 @@ const SheetsSync = {
     },
 
     normalizeSheetDate(rawVal, formattedVal) {
+        if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+            const y = rawVal.getFullYear();
+            const m = String(rawVal.getMonth() + 1).padStart(2, '0');
+            const d = String(rawVal.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
         if (typeof rawVal === 'string' && rawVal.startsWith('Date(')) {
             const nums = rawVal.match(/\d+/g);
             if (nums && nums.length >= 3) {
@@ -139,12 +145,38 @@ const SheetsSync = {
                 return `${y}-${m}-${d}`;
             }
         }
-        const str = String(formattedVal || rawVal || '').trim();
+        // دعم أرقام التواريخ المتسلسلة في إكسل (Excel Serial Date مثل 46380)
+        const numVal = (typeof rawVal === 'number') ? rawVal : (/^\d{5}(?:\.\d+)?$/.test(String(formattedVal || rawVal || '').trim()) ? parseFloat(String(formattedVal || rawVal).trim()) : NaN);
+        if (!isNaN(numVal) && numVal >= 25569 && numVal <= 73050) {
+            const dt = new Date(Math.round((numVal - 25569) * 86400 * 1000));
+            if (!isNaN(dt.getTime())) {
+                const y = dt.getUTCFullYear();
+                const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+                const d = String(dt.getUTCDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+        }
+
+        let str = String(formattedVal || rawVal || '').trim();
         if (!str) return '';
-        const isoMatch = str.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+        const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+        str = str.replace(/[٠-٩]/g, d => String(arabicDigits.indexOf(d)));
+
+        const isoMatch = str.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
         if (isoMatch) return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
-        const dmyMatch = str.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-        if (dmyMatch) return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`;
+        const dmyMatch = str.match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+        if (dmyMatch) {
+            let yr = dmyMatch[3];
+            if (yr.length === 2) yr = '20' + yr;
+            let p1 = parseInt(dmyMatch[1], 10);
+            let p2 = parseInt(dmyMatch[2], 10);
+            // في مصر والخليج الصيغة القياسية DD/MM/YYYY؛ لو الشهر > 12 نبدل تلقائياً
+            let day = p1, mon = p2;
+            if (mon > 12 && day <= 12) { const tmp = day; day = mon; mon = tmp; }
+            if (mon >= 1 && mon <= 12 && day >= 1 && day <= 31) {
+                return `${yr}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            }
+        }
         return str;
     },
 
@@ -2188,11 +2220,15 @@ function doPost(e) {
         const baseTs = Date.now();
         let totalAmountC = 0;
         let totalCollectedC = 0;
+        let lastSeenDate = '';
 
         for (let i = 0; i < records.length; i++) {
             const r = records[i];
             if (!r) continue;
-            const dateStr = this.normalizeSheetDate(r.date, r.date) || new Date().toISOString().split('T')[0];
+            const rawDateNorm = this.normalizeSheetDate(r.date, r.date);
+            const isValidIso = /^\d{4}-\d{2}-\d{2}$/.test(rawDateNorm);
+            if (isValidIso) lastSeenDate = rawDateNorm;
+            const dateStr = isValidIso ? rawDateNorm : (lastSeenDate || new Date().toISOString().split('T')[0]);
             const monthKey = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : new Date().toISOString().slice(0, 7);
             targetMonths.add(monthKey);
 
@@ -2467,6 +2503,411 @@ function doPost(e) {
         const note = document.getElementById('tr-opening-note')?.value || '';
         if (this.setOpeningTreasuryBalance(amt, note)) {
             this.openTreasurySettingsModal();
+        }
+    },
+
+    /**
+     * تصنيف نوع الإجراء بدقة (كشف / متابعة / جلسة / كشف وجلسة / متابعة وجلسة / أخرى)
+     */
+    classifyCaseCategory(procName = '', listType = '') {
+        const s = String(procName || '')
+            .replace(/[\u064B-\u065F\u0670]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/ة/g, 'ه')
+            .replace(/ى/g, 'ي')
+            .toLowerCase();
+        const hasExam = s.includes('كشف') || s.includes('استشار') || s.includes('exam') || s.includes('consult');
+        const hasFollowup = s.includes('متابع') || s.includes('اعاده') || s.includes('follow');
+        const hasSession = s.includes('جلس') || s.includes('ليزر') || s.includes('موجات') || s.includes('تاهيل') || s.includes('تنبيه') || s.includes('حجام') || s.includes('ابر') || s.includes('شد') || s.includes('session') || listType === 'sessions';
+
+        if (hasExam && hasSession) return { exam: 1, followup: 0, session: 1, other: 0, label: 'كشف وجلسة' };
+        if (hasFollowup && hasSession) return { exam: 0, followup: 1, session: 1, other: 0, label: 'متابعة وجلسة' };
+        if (hasFollowup) return { exam: 0, followup: 1, session: 0, other: 0, label: 'متابعة' };
+        if (hasSession) return { exam: 0, followup: 0, session: 1, other: 0, label: 'جلسة' };
+        if (hasExam) return { exam: 1, followup: 0, session: 0, other: 0, label: 'كشف' };
+        return { exam: 0, followup: 0, session: 0, other: 1, label: 'أخرى' };
+    },
+
+    /**
+     * تحليل «إجراءات اليوم بيومه» + «تجميع عدد حالات كل طبيب (كشف • متابعة • جلسات)» من البيانات الحية أو الشيت الشهري المرفوع
+     */
+    computeDailyProceduresAndDoctorSummary(casesInput = null, filterOpts = {}) {
+        const allCases = (Array.isArray(casesInput) ? casesInput : this.getAllRevenues())
+            .filter(c => c && c.status !== 'cancelled' && c.status !== 'voided');
+
+        const mode = filterOpts.mode || 'month'; // 'day' | 'month' | 'all'
+        const monthsSet = new Set();
+        const daysSet = new Set();
+
+        allCases.forEach(c => {
+            const d = String(c.date || '').slice(0, 10);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+                daysSet.add(d);
+                monthsSet.add(d.slice(0, 7));
+            }
+        });
+
+        const availableMonths = Array.from(monthsSet).sort((a, b) => b.localeCompare(a));
+        const availableDaysAll = Array.from(daysSet).sort((a, b) => b.localeCompare(a));
+
+        const targetMonth = filterOpts.month || availableMonths[0] || new Date().toISOString().slice(0, 7);
+        const daysInTargetMonth = availableDaysAll.filter(d => d.startsWith(targetMonth));
+        const targetDay = filterOpts.date || (mode === 'day' ? (daysInTargetMonth[0] || availableDaysAll[0] || new Date().toISOString().split('T')[0]) : (daysInTargetMonth[0] || availableDaysAll[0] || ''));
+
+        const scopedCases = allCases.filter(c => {
+            const d = String(c.date || '').slice(0, 10);
+            if (mode === 'day' && targetDay) return d === targetDay;
+            if (mode === 'month' && targetMonth) return d.startsWith(targetMonth);
+            return true;
+        });
+
+        // 1. تجميع الأيام وإجراءات كل يوم بيومه (Daily Procedures)
+        const dailyMap = {};
+        const docMap = {};
+        let gCases = 0, gExam = 0, gFollow = 0, gSes = 0, gOther = 0, gRevC = 0, gColC = 0;
+
+        for (let i = 0; i < scopedCases.length; i++) {
+            const c = scopedCases[i];
+            const d = String(c.date || 'بدون تاريخ').slice(0, 10);
+            const procRaw = String(c.procedure_name || c.procedure_notes || 'إجراء عيادة').split('|')[0].trim() || 'إجراء عيادة';
+            const cat = this.classifyCaseCategory(procRaw, c.list_type);
+            const docName = String(c.exam_doctor || c.doctor_name || c.supervising_doctor || 'غير محدد').trim() || 'غير محدد';
+
+            const grossC = Math.max(0, this._toCents(c.amount !== undefined ? c.amount : (c.gross_amount || 0)));
+            const discC = Math.max(0, Math.min(grossC, this._toCents(c.discount_amount || 0)));
+            const refC = Math.max(0, this._toCents(c.refund_amount || 0));
+            const netRevC = Math.max(0, grossC - discC - refC);
+            const isCorp = c.payment_type === 'corporate' || String(c.payment_method_label || '').includes('تعاقد');
+            const paidC = (c.patient_paid_amount !== undefined && c.patient_paid_amount !== null && c.patient_paid_amount !== '')
+                ? Math.max(0, this._toCents(c.patient_paid_amount) - refC)
+                : (isCorp ? 0 : netRevC);
+
+            gCases++;
+            gExam += cat.exam;
+            gFollow += cat.followup;
+            gSes += cat.session;
+            gOther += cat.other;
+            gRevC += netRevC;
+            gColC += paidC;
+
+            // تجميع اليوم
+            if (!dailyMap[d]) {
+                dailyMap[d] = { date: d, casesCount: 0, examCount: 0, followupCount: 0, sessionsCount: 0, otherCount: 0, revC: 0, colC: 0, procMap: {}, cases: [] };
+            }
+            const dr = dailyMap[d];
+            dr.casesCount++;
+            dr.examCount += cat.exam;
+            dr.followupCount += cat.followup;
+            dr.sessionsCount += cat.session;
+            dr.otherCount += cat.other;
+            dr.revC += netRevC;
+            dr.colC += paidC;
+            dr.cases.push({
+                code: c.booking_code || c.id,
+                date: d,
+                patient: c.patient_name || c.patient?.full_name || 'مريض',
+                doctor: docName,
+                procedure: procRaw,
+                categoryLabel: cat.label,
+                payment: c.payment_method_label || (isCorp ? 'تعاقد' : 'كاش'),
+                revenue: this._fromCents(netRevC),
+                collected: this._fromCents(paidC)
+            });
+            if (!dr.procMap[procRaw]) dr.procMap[procRaw] = { name: procRaw, count: 0, revC: 0, colC: 0 };
+            dr.procMap[procRaw].count++;
+            dr.procMap[procRaw].revC += netRevC;
+            dr.procMap[procRaw].colC += paidC;
+
+            // تجميع الطبيب (كشف / متابعة / جلسات)
+            if (!docMap[docName]) {
+                docMap[docName] = { doctorName: docName, examCount: 0, followupCount: 0, sessionsCount: 0, otherCount: 0, totalCases: 0, revC: 0, colC: 0 };
+            }
+            const dm = docMap[docName];
+            dm.examCount += cat.exam;
+            dm.followupCount += cat.followup;
+            dm.sessionsCount += cat.session;
+            dm.otherCount += cat.other;
+            dm.totalCases++;
+            dm.revC += netRevC;
+            dm.colC += paidC;
+        }
+
+        const dailyList = Object.values(dailyMap)
+            .map(d => ({
+                date: d.date,
+                casesCount: d.casesCount,
+                examCount: d.examCount,
+                followupCount: d.followupCount,
+                sessionsCount: d.sessionsCount,
+                otherCount: d.otherCount,
+                revenue: this._fromCents(d.revC),
+                collected: this._fromCents(d.colC),
+                procedures: Object.values(d.procMap).map(p => ({
+                    name: p.name, count: p.count, revenue: this._fromCents(p.revC), collected: this._fromCents(p.colC)
+                })).sort((a, b) => b.count - a.count),
+                cases: d.cases
+            }))
+            .sort((a, b) => b.date.localeCompare(a.date));
+
+        const doctorSummary = Object.values(docMap)
+            .map(d => ({
+                doctorName: d.doctorName,
+                examCount: d.examCount,
+                followupCount: d.followupCount,
+                sessionsCount: d.sessionsCount,
+                otherCount: d.otherCount,
+                totalCases: d.totalCases,
+                revenue: this._fromCents(d.revC),
+                collected: this._fromCents(d.colC)
+            }))
+            .sort((a, b) => b.totalCases - a.totalCases);
+
+        return {
+            mode,
+            targetMonth,
+            targetDay,
+            availableMonths,
+            availableDays: mode === 'month' ? daysInTargetMonth : availableDaysAll,
+            dailyList,
+            doctorSummary,
+            grandTotals: {
+                totalCases: gCases,
+                examCount: gExam,
+                followupCount: gFollow,
+                sessionsCount: gSes,
+                otherCount: gOther,
+                revenue: this._fromCents(gRevC),
+                collected: this._fromCents(gColC)
+            }
+        };
+    },
+
+    _dpTab: 'daily_procs',
+    _dpFilterMode: 'month',
+    _dpSelectedMonth: '',
+    _dpSelectedDay: '',
+
+    /**
+     * نافذة «إجراءات اليوم بيومه + مجمّع حالات كل طبيب (كشف / متابعة / جلسات)»
+     */
+    openDailyProceduresAndDoctorsModal(initialTab = 'daily_procs') {
+        this._dpTab = initialTab === 'doctors' ? 'doctors' : 'daily_procs';
+        const probe = this.computeDailyProceduresAndDoctorSummary(null, { mode: 'all' });
+        if (!this._dpSelectedMonth) this._dpSelectedMonth = probe.availableMonths[0] || new Date().toISOString().slice(0, 7);
+        if (!this._dpSelectedDay) this._dpSelectedDay = probe.availableDays[0] || new Date().toISOString().split('T')[0];
+
+        document.getElementById('alwagih-daily-procs-doctors-modal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'alwagih-daily-procs-doctors-modal';
+        m.dir = 'rtl';
+        m.className = 'fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto';
+        m.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-6xl w-full p-5 sm:p-6 border-2 border-indigo-300 dark:border-indigo-800 shadow-2xl flex flex-col max-h-[93vh] text-xs text-slate-800 dark:text-slate-100 space-y-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 shrink-0">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-amber-500 text-white flex items-center justify-center text-xl shadow">📊</span>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-black text-slate-900 dark:text-white">تحليل إجراءات اليوم بيومه + مجمّع حالات كل طبيب (كشف • متابعة • جلسات)</h3>
+                            <p class="text-[11px] text-slate-500">يقرأ مباشرة من الشيت الشهري المرفوع ومن حجوزات النظام بدقة حسابية 100% — مع طباعة وتصدير Excel</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="SheetsSync.printDailyProcsAndDoctorsReport()" class="btn-press px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black">🖨️ طباعة التقرير</button>
+                        <button type="button" onclick="SheetsSync.exportDoctorCasesCSV()" class="btn-press px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black">📗 تصدير Excel</button>
+                        <button type="button" onclick="document.getElementById('alwagih-daily-procs-doctors-modal')?.remove()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold">✕</button>
+                    </div>
+                </div>
+
+                <!-- التبويبات وفلاتر الفترة (يوم محدد / شهر كامل / الكل) -->
+                <div class="flex flex-wrap items-center justify-between gap-2 shrink-0 bg-slate-50 dark:bg-slate-950 p-2.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="dp-tab-daily_procs" onclick="SheetsSync._dpTab='daily_procs'; SheetsSync._renderDailyProcsModal();" class="btn-press px-3.5 py-2 rounded-xl font-black">📅 إجراءات اليوم بيومه</button>
+                        <button type="button" id="dp-tab-doctors" onclick="SheetsSync._dpTab='doctors'; SheetsSync._renderDailyProcsModal();" class="btn-press px-3.5 py-2 rounded-xl font-black">👨‍⚕️ مجمّع حالات الأطباء (كشف / متابعة / جلسات)</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <select id="dp-filter-mode" onchange="SheetsSync._dpFilterMode=this.value; SheetsSync._renderDailyProcsModal();" class="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold">
+                            <option value="day">📅 يوم محدد (يوم بيومه)</option>
+                            <option value="month">📆 شهر كامل</option>
+                            <option value="all">📋 كل الفترات</option>
+                        </select>
+                        <input type="month" id="dp-month-input" value="${this._dpSelectedMonth}" onchange="SheetsSync._dpSelectedMonth=this.value; SheetsSync._dpFilterMode='month'; SheetsSync._renderDailyProcsModal();" class="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold">
+                        <input type="date" id="dp-day-input" value="${this._dpSelectedDay}" onchange="SheetsSync._dpSelectedDay=this.value; SheetsSync._dpFilterMode='day'; SheetsSync._renderDailyProcsModal();" class="px-2.5 py-1.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 font-mono font-bold">
+                    </div>
+                </div>
+
+                <div id="dp-modal-kpis" class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center shrink-0"></div>
+                <div id="dp-modal-body" class="flex-1 overflow-y-auto space-y-3"></div>
+            </div>
+        `;
+        document.body.appendChild(m);
+        this._renderDailyProcsModal();
+    },
+
+    _renderDailyProcsModal() {
+        const modeSel = document.getElementById('dp-filter-mode');
+        if (modeSel) modeSel.value = this._dpFilterMode;
+        const mIn = document.getElementById('dp-month-input');
+        if (mIn && this._dpSelectedMonth) mIn.value = this._dpSelectedMonth;
+        const dIn = document.getElementById('dp-day-input');
+        if (dIn && this._dpSelectedDay) dIn.value = this._dpSelectedDay;
+
+        const data = this.computeDailyProceduresAndDoctorSummary(null, {
+            mode: this._dpFilterMode,
+            month: this._dpSelectedMonth,
+            date: this._dpSelectedDay
+        });
+        this._lastDpData = data;
+
+        const btn1 = document.getElementById('dp-tab-daily_procs');
+        const btn2 = document.getElementById('dp-tab-doctors');
+        if (btn1 && btn2) {
+            btn1.className = this._dpTab === 'daily_procs' ? 'btn-press px-3.5 py-2 rounded-xl font-black bg-indigo-600 text-white shadow' : 'btn-press px-3.5 py-2 rounded-xl font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700';
+            btn2.className = this._dpTab === 'doctors' ? 'btn-press px-3.5 py-2 rounded-xl font-black bg-teal-600 text-white shadow' : 'btn-press px-3.5 py-2 rounded-xl font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700';
+        }
+
+        const gt = data.grandTotals;
+        const kpiEl = document.getElementById('dp-modal-kpis');
+        if (kpiEl) {
+            kpiEl.innerHTML = `
+                <div class="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800"><div class="text-[10px] font-bold text-slate-500">📊 إجمالي الحالات</div><strong class="text-base font-mono font-black">${gt.totalCases}</strong></div>
+                <div class="p-2.5 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200"><div class="text-[10px] font-bold text-sky-700">🩺 كشف</div><strong class="text-base font-mono font-black text-sky-800 dark:text-sky-200">${gt.examCount}</strong></div>
+                <div class="p-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200"><div class="text-[10px] font-bold text-indigo-700">🔁 متابعة</div><strong class="text-base font-mono font-black text-indigo-800 dark:text-indigo-200">${gt.followupCount}</strong></div>
+                <div class="p-2.5 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200"><div class="text-[10px] font-bold text-teal-700">⚡ جلسات</div><strong class="text-base font-mono font-black text-teal-800 dark:text-teal-200">${gt.sessionsCount}</strong></div>
+                <div class="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200"><div class="text-[10px] font-bold text-emerald-700">💰 إجمالي الإيراد</div><strong class="text-sm font-mono font-black text-emerald-800 dark:text-emerald-200">${gt.revenue.toLocaleString()} ج.م</strong></div>
+                <div class="p-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200"><div class="text-[10px] font-bold text-amber-800">💵 المحصّل الفعلي</div><strong class="text-sm font-mono font-black text-amber-900 dark:text-amber-200">${gt.collected.toLocaleString()} ج.م</strong></div>
+            `;
+        }
+
+        const body = document.getElementById('dp-modal-body');
+        if (!body) return;
+
+        // أزرار اختيار يوم سريع من أيام الشهر
+        const allDaysInMonth = this.computeDailyProceduresAndDoctorSummary(null, { mode: 'month', month: this._dpSelectedMonth }).availableDays;
+        const quickDaysHtml = allDaysInMonth.length > 0 ? `
+            <div class="p-2.5 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center gap-1.5">
+                <span class="font-black text-indigo-900 dark:text-indigo-200 text-[11px]">📅 اختر يوماً بعينه (${this._dpSelectedMonth}):</span>
+                <button type="button" onclick="SheetsSync._dpFilterMode='month'; SheetsSync._renderDailyProcsModal();" class="px-2.5 py-1 rounded-lg font-black text-[10px] ${this._dpFilterMode === 'month' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border'}">الشهر كامل</button>
+                ${allDaysInMonth.slice().reverse().map(d => `
+                    <button type="button" onclick="SheetsSync._dpSelectedDay='${d}'; SheetsSync._dpFilterMode='day'; SheetsSync._renderDailyProcsModal();" class="px-2 py-1 rounded-lg font-mono font-black text-[10px] ${this._dpFilterMode === 'day' && this._dpSelectedDay === d ? 'bg-amber-500 text-white shadow' : 'bg-white dark:bg-slate-900 border border-slate-200 hover:border-indigo-400'}">${d.slice(8)}/${d.slice(5, 7)}</button>
+                `).join('')}
+            </div>` : '';
+
+        if (this._dpTab === 'daily_procs') {
+            if (data.dailyList.length === 0) {
+                body.innerHTML = quickDaysHtml + `<div class="p-8 text-center text-slate-400 rounded-2xl border border-dashed border-slate-300">لا توجد إجراءات مسجلة في الفترة المختارة — ارفع شيت شغل الشهر أو اختر يوماً آخر</div>`;
+                return;
+            }
+            body.innerHTML = quickDaysHtml + data.dailyList.map(day => `
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-950">
+                    <div class="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="px-2.5 py-1 rounded-xl bg-indigo-600 text-white font-mono font-black">${day.date}</span>
+                            <strong class="text-slate-900 dark:text-white">${day.casesCount} حالة</strong>
+                            <span class="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-800 font-bold text-[10px]">🩺 كشف: ${day.examCount}</span>
+                            <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 font-bold text-[10px]">🔁 متابعة: ${day.followupCount}</span>
+                            <span class="px-2 py-0.5 rounded-lg bg-teal-100 text-teal-800 font-bold text-[10px]">⚡ جلسات: ${day.sessionsCount}</span>
+                        </div>
+                        <div class="font-mono font-black text-emerald-700 dark:text-emerald-300">إيراد اليوم: ${day.revenue.toLocaleString()} ج.م (محصّل: ${day.collected.toLocaleString()} ج.م)</div>
+                    </div>
+                    <div class="p-3 bg-slate-50/60 dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-800 flex flex-wrap gap-1.5">
+                        ${day.procedures.map(p => `<span class="px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-[11px]">${p.name}: <strong class="font-mono text-indigo-700">${p.count}</strong> • <strong class="font-mono text-emerald-700">${p.revenue.toLocaleString()} ج.م</strong></span>`).join('')}
+                    </div>
+                    <div class="overflow-x-auto max-h-56 overflow-y-auto">
+                        <table class="w-full text-right text-[11px]">
+                            <thead class="bg-slate-50 dark:bg-slate-900 sticky top-0 border-b"><tr><th class="p-2">المريض</th><th class="p-2">الطبيب</th><th class="p-2">الإجراء</th><th class="p-2">التصنيف</th><th class="p-2">الدفع</th><th class="p-2 font-mono">الإيراد</th><th class="p-2 font-mono">المحصّل</th></tr></thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                ${day.cases.map(c => `<tr><td class="p-2 font-bold">${c.patient}</td><td class="p-2">${c.doctor}</td><td class="p-2 font-bold text-indigo-700 dark:text-indigo-300">${c.procedure}</td><td class="p-2">${c.categoryLabel}</td><td class="p-2">${c.payment}</td><td class="p-2 font-mono font-bold">${c.revenue.toLocaleString()}</td><td class="p-2 font-mono font-black text-emerald-700">${c.collected.toLocaleString()}</td></tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `).join('');
+        } else {
+            // تبويب مجمّع حالات كل طبيب (كشف / متابعة / جلسات)
+            const docs = data.doctorSummary;
+            body.innerHTML = quickDaysHtml + `
+                <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-teal-50 dark:bg-slate-800 text-teal-950 dark:text-white sticky top-0 border-b">
+                            <tr>
+                                <th class="p-3">#</th>
+                                <th class="p-3">اسم الطبيب</th>
+                                <th class="p-3 text-center">🩺 كشف</th>
+                                <th class="p-3 text-center">🔁 متابعة</th>
+                                <th class="p-3 text-center">⚡ جلسات</th>
+                                <th class="p-3 text-center">📋 أخرى</th>
+                                <th class="p-3 text-center">📊 إجمالي الحالات</th>
+                                <th class="p-3 font-mono">💰 إجمالي الإيراد</th>
+                                <th class="p-3 font-mono">💵 المحصّل الفعلي</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                            ${docs.map((d, i) => `
+                                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                    <td class="p-3 font-mono text-slate-400">${i + 1}</td>
+                                    <td class="p-3 font-black text-slate-900 dark:text-white">👨‍⚕️ ${d.doctorName}</td>
+                                    <td class="p-3 text-center font-mono font-black text-sky-700">${d.examCount}</td>
+                                    <td class="p-3 text-center font-mono font-black text-indigo-700">${d.followupCount}</td>
+                                    <td class="p-3 text-center font-mono font-black text-teal-700">${d.sessionsCount}</td>
+                                    <td class="p-3 text-center font-mono text-slate-500">${d.otherCount}</td>
+                                    <td class="p-3 text-center"><span class="px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-mono font-black">${d.totalCases}</span></td>
+                                    <td class="p-3 font-mono font-black text-emerald-700">${d.revenue.toLocaleString()} ج.م</td>
+                                    <td class="p-3 font-mono font-black text-amber-700">${d.collected.toLocaleString()} ج.م</td>
+                                </tr>
+                            `).join('') || `<tr><td colspan="9" class="py-8 text-center text-slate-400">لا توجد حالات أطباء في الفترة المختارة</td></tr>`}
+                        </tbody>
+                        ${docs.length > 0 ? `
+                        <tfoot class="bg-emerald-50 dark:bg-emerald-950/30 font-black border-t-2 border-emerald-300">
+                            <tr>
+                                <td colspan="2" class="p-3">الإجمالي الكلي (${docs.length} طبيب)</td>
+                                <td class="p-3 text-center font-mono text-sky-800">${gt.examCount}</td>
+                                <td class="p-3 text-center font-mono text-indigo-800">${gt.followupCount}</td>
+                                <td class="p-3 text-center font-mono text-teal-800">${gt.sessionsCount}</td>
+                                <td class="p-3 text-center font-mono">${gt.otherCount}</td>
+                                <td class="p-3 text-center font-mono">${gt.totalCases}</td>
+                                <td class="p-3 font-mono text-emerald-800">${gt.revenue.toLocaleString()} ج.م</td>
+                                <td class="p-3 font-mono text-amber-800">${gt.collected.toLocaleString()} ج.م</td>
+                            </tr>
+                        </tfoot>` : ''}
+                    </table>
+                </div>
+            `;
+        }
+    },
+
+    exportDoctorCasesCSV() {
+        const data = this._lastDpData || this.computeDailyProceduresAndDoctorSummary();
+        const header = ['اسم الطبيب', 'كشف', 'متابعة', 'جلسات', 'أخرى', 'إجمالي الحالات', 'إجمالي الإيراد (ج.م)', 'المحصّل الفعلي (ج.م)'];
+        const rows = data.doctorSummary.map(d => [d.doctorName, d.examCount, d.followupCount, d.sessionsCount, d.otherCount, d.totalCases, d.revenue, d.collected]);
+        rows.push(['الإجمالي الكلي', data.grandTotals.examCount, data.grandTotals.followupCount, data.grandTotals.sessionsCount, data.grandTotals.otherCount, data.grandTotals.totalCases, data.grandTotals.revenue, data.grandTotals.collected]);
+        const csv = '\uFEFF' + [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `doctors-cases-summary-${data.targetMonth || 'all'}.csv`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (typeof Utils !== 'undefined') Utils.showToast('📗 تم تصدير مجمّع حالات الأطباء (كشف / متابعة / جلسات) إلى Excel بنجاح!', 'success');
+    },
+
+    printDailyProcsAndDoctorsReport() {
+        const data = this._lastDpData || this.computeDailyProceduresAndDoctorSummary();
+        const periodLbl = data.mode === 'day' ? `يوم ${data.targetDay}` : (data.mode === 'month' ? `شهر ${data.targetMonth}` : 'كل الفترات');
+        const hdr = (typeof CenterBranding !== 'undefined' && CenterBranding.buildPrintHeaderHTML)
+            ? CenterBranding.buildPrintHeaderHTML(`تقرير إجراءات اليوم بيومه ومجمّع حالات الأطباء (${periodLbl})`, `إجمالي الحالات: ${data.grandTotals.totalCases} • كشف: ${data.grandTotals.examCount} • متابعة: ${data.grandTotals.followupCount} • جلسات: ${data.grandTotals.sessionsCount}`)
+            : `<h2>تقرير إجراءات اليوم ومجمّع الأطباء (${periodLbl})</h2>`;
+        const docsTable = `
+            <h3 style="margin:12px 0 6px;font-size:13px;">أولاً: مجمّع عدد حالات كل طبيب (كشف • متابعة • جلسات)</h3>
+            <table><thead><tr><th>الطبيب</th><th>كشف</th><th>متابعة</th><th>جلسات</th><th>أخرى</th><th>الإجمالي</th><th>الإيراد</th><th>المحصّل</th></tr></thead>
+            <tbody>${data.doctorSummary.map(d => `<tr><td><strong>${d.doctorName}</strong></td><td>${d.examCount}</td><td>${d.followupCount}</td><td>${d.sessionsCount}</td><td>${d.otherCount}</td><td><strong>${d.totalCases}</strong></td><td>${d.revenue.toLocaleString()} ج.م</td><td>${d.collected.toLocaleString()} ج.م</td></tr>`).join('')}</tbody>
+            <tfoot><tr style="background:#ecfdf5;font-weight:900;"><td>الإجمالي الكلي</td><td>${data.grandTotals.examCount}</td><td>${data.grandTotals.followupCount}</td><td>${data.grandTotals.sessionsCount}</td><td>${data.grandTotals.otherCount}</td><td>${data.grandTotals.totalCases}</td><td>${data.grandTotals.revenue.toLocaleString()} ج.م</td><td>${data.grandTotals.collected.toLocaleString()} ج.م</td></tr></tfoot></table>`;
+        const dailyTable = `
+            <h3 style="margin:14px 0 6px;font-size:13px;">ثانياً: ملخص إجراءات اليوم بيومه</h3>
+            <table><thead><tr><th>التاريخ</th><th>الحالات</th><th>كشف</th><th>متابعة</th><th>جلسات</th><th>تفصيل الإجراءات</th><th>الإيراد</th></tr></thead>
+            <tbody>${data.dailyList.map(day => `<tr><td style="font-family:monospace;">${day.date}</td><td>${day.casesCount}</td><td>${day.examCount}</td><td>${day.followupCount}</td><td>${day.sessionsCount}</td><td>${day.procedures.map(p => `${p.name} (${p.count})`).join(' • ')}</td><td><strong>${day.revenue.toLocaleString()} ج.م</strong></td></tr>`).join('')}</tbody></table>`;
+        if (typeof Utils !== 'undefined' && Utils.openPrintPreview) {
+            Utils.openPrintPreview(`إجراءات اليوم ومجمّع الأطباء — ${periodLbl}`, hdr + docsTable + dailyTable, '', 'A4');
         }
     },
 
