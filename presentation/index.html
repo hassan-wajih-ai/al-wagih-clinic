@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP</title>
+<title>العرض الفيديو التفاعلي الشامل | نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP v4.16</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <style>
   :root {
     --bg-main: #f6fbfb;
@@ -22,218 +23,211 @@
     --danger: #dc2626;
     --danger-soft: #fef2f2;
     --amber: #d97706;
+    --amber-soft: #fef3c7;
     --purple: #7c3aed;
+    --purple-soft: #f3e8ff;
+    --emerald: #059669;
+    --emerald-soft: #d1fae5;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: 100%; height: 100%;
     background: var(--bg-main);
     color: var(--navy);
-    font-family: 'Cairo', -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", sans-serif;
+    font-family: 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Subtle clinical grid & ambient medical glow matching uploaded WebM */
+  /* Bright Clinical Light Stage */
   .stage {
     position: relative;
     width: 1920px;
     height: 1080px;
     margin: 0 auto;
     background:
-      radial-gradient(circle at 88% 12%, rgba(13, 148, 136, 0.09), transparent 38%),
-      radial-gradient(circle at 12% 85%, rgba(2, 132, 199, 0.08), transparent 40%),
-      linear-gradient(180deg, #f8fcfc 0%, #f1f8f9 100%);
+      radial-gradient(circle at 88% 12%, rgba(13, 148, 136, 0.10), transparent 38%),
+      radial-gradient(circle at 12% 85%, rgba(2, 132, 199, 0.09), transparent 40%),
+      radial-gradient(circle at 50% 50%, rgba(124, 58, 237, 0.03), transparent 55%),
+      linear-gradient(180deg, #fafefe 0%, #f1f8fa 100%);
     overflow: hidden;
   }
   .stage::before {
     content: "";
     position: absolute; inset: 0;
     background-image:
-      linear-gradient(to right, rgba(13, 148, 136, 0.055) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(13, 148, 136, 0.055) 1px, transparent 1px);
+      linear-gradient(to right, rgba(13, 148, 136, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(13, 148, 136, 0.05) 1px, transparent 1px);
     background-size: 96px 96px;
     pointer-events: none;
   }
   .plus-deco {
     position: absolute;
-    color: rgba(13, 148, 136, 0.18);
+    color: rgba(13, 148, 136, 0.16);
     font-size: 32px;
     font-weight: 700;
     user-select: none;
     pointer-events: none;
   }
 
+  /* Animated Cinema Progress Line */
+  .cinema-progress-track {
+    position: absolute;
+    top: 0; right: 0; left: 0; height: 6px;
+    background: rgba(13, 148, 136, 0.12);
+    z-index: 40;
+  }
+  .cinema-progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--sky), var(--teal), var(--emerald));
+    transition: width 0.45s ease;
+  }
+
   /* Top Header Bar */
   .topbar {
     position: absolute;
-    top: 28px; right: 72px; left: 72px;
+    top: 26px; right: 72px; left: 72px;
     height: 64px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     z-index: 10;
   }
-  .brand-pill {
-    display: flex; align-items: center; gap: 14px;
-  }
+  .brand-pill { display: flex; align-items: center; gap: 14px; }
   .brand-cross {
-    width: 52px; height: 52px;
-    border-radius: 15px;
-    background: #ffffff;
-    border: 2.2px solid var(--teal);
+    width: 52px; height: 52px; border-radius: 15px;
+    background: #ffffff; border: 2.2px solid var(--teal);
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 6px 18px rgba(13, 148, 136, 0.12);
   }
   .brand-cross svg { width: 28px; height: 28px; }
-  .brand-name {
-    font-size: 27px; font-weight: 800; color: var(--navy); letter-spacing: -0.3px;
-  }
-  .ecg-divider {
-    flex: 0 0 460px;
-    display: flex; align-items: center; justify-content: center;
-    opacity: 0.55;
-  }
+  .brand-name { font-size: 26px; font-weight: 900; color: var(--navy); letter-spacing: -0.3px; }
+  .ecg-divider { flex: 0 0 420px; display: flex; align-items: center; justify-content: center; opacity: 0.55; }
   .chapter-top-label {
-    font-size: 21px; font-weight: 700; color: var(--slate);
-    background: rgba(255,255,255,0.82);
-    padding: 8px 20px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
+    font-size: 20px; font-weight: 800; color: var(--teal-dark);
+    background: rgba(255,255,255,0.92);
+    padding: 8px 22px; border-radius: 999px;
+    border: 1.5px solid rgba(13, 148, 136, 0.28);
+    box-shadow: 0 4px 12px rgba(13, 148, 136, 0.06);
   }
 
   /* Chapters Container */
   .chapter {
     display: none;
     position: absolute;
-    top: 108px; right: 72px; left: 72px; bottom: 170px;
+    top: 106px; right: 72px; left: 72px; bottom: 164px;
     z-index: 5;
   }
-  .chapter.active { display: flex; }
+  .chapter.active {
+    display: flex;
+    animation: chapterFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes chapterFadeIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.992); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
 
-  /* Centered Hero / Finale Layout */
+  /* Hero / Finale Layout */
   .hero-wrap {
     width: 100%; height: 100%;
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
     text-align: center;
   }
-  .hero-icon {
-    width: 96px; height: 96px;
-    border-radius: 26px;
-    background: #ffffff;
-    border: 2.8px solid var(--teal);
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 14px 34px rgba(13, 148, 136, 0.15);
-    margin-bottom: 18px;
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 8px 24px; border-radius: 999px;
+    background: #ffffff; border: 1.8px solid rgba(13, 148, 136, 0.35);
+    color: var(--teal-dark); font-size: 20px; font-weight: 800;
+    margin-bottom: 16px;
+    box-shadow: 0 6px 18px rgba(13, 148, 136, 0.08);
   }
-  .hero-icon svg { width: 50px; height: 50px; }
   .hero-title {
-    font-size: 66px; font-weight: 900; color: var(--navy);
+    font-size: 62px; font-weight: 900; color: var(--navy);
     line-height: 1.18; margin-bottom: 12px;
   }
   .hero-sub {
-    font-size: 26px; font-weight: 600; color: var(--slate);
-    margin-bottom: 34px; max-width: 1280px;
+    font-size: 25px; font-weight: 600; color: var(--slate);
+    margin-bottom: 28px; max-width: 1360px; line-height: 1.5;
   }
   .portal-grid {
     width: 100%;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 22px;
+    gap: 20px;
   }
   .portal-card {
     background: #ffffff;
     border: 1.8px solid var(--border);
     border-radius: 20px;
-    padding: 22px 26px;
+    padding: 20px 24px;
     text-align: right;
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
-    display: flex; align-items: flex-start; gap: 18px;
+    display: flex; align-items: flex-start; gap: 16px;
+    transition: all 0.35s ease;
   }
   .portal-card.hl {
     border: 2.4px solid var(--teal);
-    box-shadow: 0 12px 30px rgba(13, 148, 136, 0.13);
-    background: linear-gradient(180deg, #ffffff 0%, #f4fbfa 100%);
+    box-shadow: 0 12px 30px rgba(13, 148, 136, 0.14);
+    background: linear-gradient(180deg, #ffffff 0%, #f3fbfa 100%);
+    transform: translateY(-2px);
   }
   .p-ico {
-    width: 54px; height: 54px; flex-shrink: 0;
-    border-radius: 15px;
-    background: var(--teal-soft);
-    color: var(--teal);
+    width: 52px; height: 52px; flex-shrink: 0;
+    border-radius: 15px; background: var(--teal-soft); color: var(--teal);
     display: flex; align-items: center; justify-content: center;
     font-size: 26px; font-weight: 800;
   }
-  .portal-card h3 { font-size: 23px; font-weight: 800; color: var(--navy); margin-bottom: 5px; }
-  .portal-card p { font-size: 17px; font-weight: 600; color: var(--muted); line-height: 1.5; }
+  .portal-card h3 { font-size: 22px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
+  .portal-card p { font-size: 16.5px; font-weight: 600; color: var(--muted); line-height: 1.48; }
 
-  /* 2-Column Split Layout (Right = Narrative & Checkmarks, Left = 2 Stacked UI Mockup Cards) */
+  /* 2-Column Split Layout */
   .split-layout {
     width: 100%; height: 100%;
     display: grid;
-    grid-template-columns: 0.96fr 1.04fr;
-    gap: 48px;
+    grid-template-columns: 0.94fr 1.06fr;
+    gap: 44px;
     align-items: center;
   }
-  .right-narrative {
-    display: flex; flex-direction: column; justify-content: center;
-    min-width: 0;
-  }
-  .eyebrow {
-    font-size: 23px; font-weight: 800; color: var(--teal);
-    margin-bottom: 10px;
-  }
-  .chap-title {
-    font-size: 50px; font-weight: 900; color: var(--navy);
-    line-height: 1.22; margin-bottom: 14px;
-  }
-  .chap-desc {
-    font-size: 23px; font-weight: 600; color: var(--muted);
-    line-height: 1.55; margin-bottom: 26px;
-  }
-  .check-list {
-    display: flex; flex-direction: column; gap: 16px;
-  }
+  .right-narrative { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .eyebrow { font-size: 22px; font-weight: 800; color: var(--teal); margin-bottom: 8px; }
+  .chap-title { font-size: 46px; font-weight: 900; color: var(--navy); line-height: 1.22; margin-bottom: 12px; }
+  .chap-desc { font-size: 21.5px; font-weight: 600; color: var(--muted); line-height: 1.5; margin-bottom: 22px; }
+
+  .check-list { display: flex; flex-direction: column; gap: 14px; }
   .check-item {
-    background: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.9);
     border: 1.8px solid var(--border);
     border-radius: 18px;
-    padding: 18px 22px;
-    display: flex; align-items: center; gap: 16px;
+    padding: 16px 20px;
+    display: flex; align-items: center; gap: 15px;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+    transition: all 0.3s ease;
   }
   .check-item.active-step {
     background: #ffffff;
     border: 2.6px solid var(--teal);
-    box-shadow: 0 12px 28px rgba(13, 148, 136, 0.14);
+    box-shadow: 0 12px 28px rgba(13, 148, 136, 0.15);
+    transform: translateX(-6px);
   }
   .chk-badge {
-    width: 36px; height: 36px; flex-shrink: 0;
-    border-radius: 50%;
-    background: var(--teal-soft);
-    color: var(--teal);
+    width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%;
+    background: var(--teal-soft); color: var(--teal);
     display: flex; align-items: center; justify-content: center;
-    font-size: 19px; font-weight: 900;
+    font-size: 18px; font-weight: 900;
   }
-  .check-item.active-step .chk-badge {
-    background: var(--teal);
-    color: #ffffff;
-  }
-  .chk-text {
-    font-size: 21px; font-weight: 700; color: var(--navy); line-height: 1.45;
-  }
+  .check-item.active-step .chk-badge { background: var(--teal); color: #ffffff; }
+  .chk-text { font-size: 20px; font-weight: 700; color: var(--navy); line-height: 1.44; }
 
-  /* Left Column Stacked UI Mockup Cards */
-  .left-mockups {
-    display: flex; flex-direction: column; gap: 22px;
-    min-width: 0;
-  }
+  /* Left Stacked UI Mockup Cards */
+  .left-mockups { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
   .ui-card {
     background: #ffffff;
     border: 1.8px solid var(--border);
     border-radius: 22px;
-    padding: 22px 26px;
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+    padding: 20px 24px;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.045);
+    transition: all 0.35s ease;
   }
   .ui-card.card-hl {
     border: 2.6px solid var(--teal);
@@ -241,748 +235,760 @@
   }
   .ui-card-hdr {
     display: flex; align-items: center; justify-content: space-between;
-    padding-bottom: 14px; margin-bottom: 16px;
+    padding-bottom: 12px; margin-bottom: 14px;
     border-bottom: 1.5px solid #eef4f6;
   }
-  .ui-card-title {
-    display: flex; align-items: center; gap: 12px;
-    font-size: 21px; font-weight: 800; color: var(--navy);
-  }
-  .ui-pill-bar {
-    width: 48px; height: 8px; border-radius: 99px; background: var(--teal);
-  }
+  .ui-card-title { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; color: var(--navy); }
+  .ui-pill-bar { width: 46px; height: 7px; border-radius: 99px; background: var(--teal); }
   .ui-row {
-    display: flex; align-items: center; justify-content: space-between;
-    background: #f8fbfc;
-    border: 1.5px solid #e6eff2;
-    border-radius: 14px;
-    padding: 12px 18px;
-    margin-bottom: 10px;
-    font-size: 18px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: #f8fbfc; border: 1.5px solid #e6eff2;
+    border-radius: 13px; padding: 11px 16px; margin-bottom: 9px;
+    font-size: 17.5px; font-weight: 700;
   }
   .ui-row:last-child { margin-bottom: 0; }
-  .ui-row.row-hl {
-    background: #f0fdfa;
-    border-color: var(--teal);
-  }
-  .tag {
-    padding: 4px 14px; border-radius: 99px; font-size: 16px; font-weight: 800;
-  }
+  .ui-row.row-hl { background: #f0fdfa; border-color: var(--teal); }
+
+  .tag { padding: 4px 13px; border-radius: 99px; font-size: 15px; font-weight: 800; white-space: nowrap; }
   .tag-teal { background: var(--teal-soft); color: var(--teal-dark); }
   .tag-sky { background: var(--sky-soft); color: var(--sky); }
   .tag-red { background: var(--danger-soft); color: var(--danger); }
-  .tag-amber { background: #fef3c7; color: var(--amber); }
-  .tag-purple { background: #f3e8ff; color: var(--purple); }
+  .tag-amber { background: var(--amber-soft); color: var(--amber); }
+  .tag-purple { background: var(--purple-soft); color: var(--purple); }
+  .tag-emerald { background: var(--emerald-soft); color: var(--emerald); }
 
-  /* Queue Ticket & QR Box */
-  .queue-grid { display: grid; grid-template-columns: 1fr 185px; gap: 18px; align-items: stretch; }
-  .ticket-box {
-    background: linear-gradient(135deg, #f0fdfa 0%, #e6f7f5 100%);
-    border: 1.8px solid #99f6e4;
-    border-radius: 18px;
-    padding: 18px 24px;
-    display: flex; flex-direction: column; justify-content: center;
+  /* Comparison Table (Chapter 11) */
+  .comp-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; }
+  .comp-table {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    background: #ffffff; border: 2px solid var(--border);
+    border-radius: 22px; overflow: hidden;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.06);
   }
-  .ticket-num { font-size: 54px; font-weight: 900; color: var(--navy); letter-spacing: 2px; line-height: 1.1; margin: 6px 0; font-family: ui-monospace, SFMono-Regular, monospace; }
-  .qr-box {
-    background: #f8fafc; border: 1.5px solid var(--border); border-radius: 18px;
-    padding: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  .comp-table th, .comp-table td {
+    padding: 13px 16px; text-align: center; font-size: 17.5px; font-weight: 700;
+    border-bottom: 1.5px solid #eef4f6;
   }
+  .comp-table th:first-child, .comp-table td:first-child { text-align: right; padding-right: 22px; font-weight: 800; }
+  .comp-table thead th { background: #f1f8fa; color: var(--navy); font-size: 19px; font-weight: 900; padding: 16px; }
+  .comp-table th.col-win, .comp-table td.col-win {
+    background: linear-gradient(180deg, #ecfdf5 0%, #f0fdfa 100%);
+    color: var(--teal-dark); font-weight: 900;
+    border-right: 2.5px solid var(--teal); border-left: 2.5px solid var(--teal);
+  }
+  .comp-table thead th.col-win { background: var(--teal); color: #ffffff; }
+  .comp-table tr:last-child td { border-bottom: none; }
 
-  /* Dental Odontogram 32-Tooth Grid */
-  .jaw-grid {
-    display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-bottom: 10px;
+  /* Mini Calendar & Time Slots */
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 8px; }
+  .cal-cell {
+    background: #f8fbfc; border: 1.4px solid #e2edf0; border-radius: 10px;
+    padding: 6px 4px; text-align: center; font-size: 13.5px; font-weight: 800;
   }
-  .tooth {
-    background: #f8fafc; border: 1.6px solid #cbd5e1; border-radius: 10px;
-    padding: 8px 4px; text-align: center; font-size: 15px; font-weight: 800; color: var(--navy);
-  }
+  .cal-cell.cal-active { background: var(--teal); color: #fff; border-color: var(--teal-dark); box-shadow: 0 4px 12px rgba(13,148,136,0.25); }
+  .slot-pill { display: inline-block; padding: 5px 11px; border-radius: 9px; font-size: 14px; font-weight: 800; font-family: ui-monospace, monospace; }
+  .slot-free { background: #ecfdf5; color: #047857; border: 1.4px solid #6ee7b7; }
+  .slot-busy { background: #fef2f2; color: #b91c1c; border: 1.4px solid #fca5a5; text-decoration: line-through; }
+
+  /* Dental Grid */
+  .jaw-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-bottom: 10px; }
+  .tooth { background: #f8fafc; border: 1.6px solid #cbd5e1; border-radius: 10px; padding: 7px 4px; text-align: center; font-size: 15px; font-weight: 800; color: var(--navy); }
   .tooth.t-endo { background: #fef2f2; border-color: #ef4444; color: #b91c1c; }
   .tooth.t-fill { background: #eff6ff; border-color: #3b82f6; color: #1d4ed8; }
   .tooth.t-imp  { background: #f0fdfa; border-color: #0d9488; color: #0f766e; }
   .tooth.t-crn  { background: #fefce8; border-color: #eab308; color: #a16207; }
 
-  /* Lab Tubes & Barcode */
+  /* Lab Tubes */
   .tubes-grid { display: grid; grid-template-columns: repeat(3, 1fr) 150px; gap: 12px; margin-bottom: 12px; }
-  .tube-card {
-    background: #f8fbfc; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 12px; text-align: center;
-  }
-  .tube-cap { height: 7px; border-radius: 99px; margin-bottom: 8px; }
-  .alert-strip {
-    background: #fef2f2; border: 1.8px solid #fca5a5; border-radius: 14px;
-    padding: 12px 18px; text-align: center; color: #b91c1c; font-size: 18px; font-weight: 800;
-  }
+  .tube-card { background: #f8fbfc; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 11px; text-align: center; }
+  .tube-cap { height: 7px; border-radius: 99px; margin-bottom: 7px; }
+  .alert-strip { background: #fef2f2; border: 1.8px solid #fca5a5; border-radius: 14px; padding: 11px 16px; text-align: center; color: #b91c1c; font-size: 17px; font-weight: 800; }
 
-  /* Radiology Radar & Safety Gate */
-  .rad-split { display: grid; grid-template-columns: 1fr 165px; gap: 16px; align-items: center; }
-  .radar-box {
-    width: 165px; height: 155px; border-radius: 16px; background: #0f172a;
-    display: flex; align-items: center; justify-content: center; position: relative;
-  }
-
-  /* Bottom Synchronized Subtitle Pill Bar (matches uploaded WebM!) */
+  /* Bottom Synchronized Subtitle Pill Bar */
   .subtitle-bar {
     position: absolute;
-    bottom: 62px; right: 112px; left: 112px;
+    bottom: 62px; right: 110px; left: 110px;
     height: 82px;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1.8px solid rgba(13, 148, 136, 0.34);
+    background: rgba(255, 255, 255, 0.97);
+    border: 2px solid rgba(13, 148, 136, 0.34);
     border-radius: 20px;
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
     display: flex; align-items: center; justify-content: center;
-    padding: 0 36px;
+    padding: 0 34px;
     z-index: 20;
     text-align: center;
   }
-  .subtitle-text {
-    font-size: 25px; font-weight: 700; color: #334155;
-    line-height: 1.4;
-  }
-  .subtitle-lead {
-    color: var(--teal); font-weight: 900; margin-left: 6px;
-  }
+  .subtitle-text { font-size: 24px; font-weight: 700; color: #334155; line-height: 1.4; }
+  .subtitle-lead { color: var(--teal-dark); font-weight: 900; margin-left: 6px; }
 
-  /* Web Interactive Controls (hidden during ?seg= video frame capture & print) */
-  .web-nav {
-    position: fixed; top: 26px; left: 50%; transform: translateX(-50%);
-    z-index: 100; display: flex; gap: 10px;
-    background: rgba(15, 23, 42, 0.88); color: #fff;
-    padding: 8px 18px; border-radius: 999px; align-items: center;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+  /* Light Frosted Cinema Video Player Toolbar */
+  .cinema-hud {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    z-index: 200; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1.8px solid rgba(13, 148, 136, 0.35);
+    backdrop-filter: blur(12px);
+    padding: 7px 14px; border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+    font-family: inherit;
   }
-  .web-nav button, .web-nav a {
-    background: var(--teal); color: #fff; border: none;
-    padding: 6px 16px; border-radius: 999px; font-family: inherit;
-    font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none;
+  .hud-btn {
+    border: 1.4px solid #dbe7ea; background: #f8fbfc; color: var(--navy);
+    padding: 6px 13px; border-radius: 999px; font-family: inherit;
+    font-size: 13px; font-weight: 800; cursor: pointer; transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 5px; text-decoration: none;
   }
-  .web-nav span { font-size: 15px; font-weight: 700; padding: 0 8px; }
-  body.capture-mode .web-nav { display: none !important; }
+  .hud-btn:hover { background: var(--teal-soft); border-color: var(--teal); color: var(--teal-dark); }
+  .hud-btn.primary { background: var(--teal); color: #ffffff; border-color: var(--teal-dark); }
+  .hud-btn.primary:hover { background: var(--teal-dark); color: #ffffff; }
+  .hud-btn.active-voice { background: #e0f2fe; color: #0369a1; border-color: #38bdf8; }
+  .hud-select {
+    border: 1.4px solid #dbe7ea; background: #ffffff; color: var(--navy);
+    padding: 6px 10px; border-radius: 999px; font-family: inherit;
+    font-size: 12.5px; font-weight: 800; cursor: pointer;
+  }
+  .hud-counter { font-size: 13px; font-weight: 900; color: var(--teal-dark); padding: 0 6px; font-family: ui-monospace, monospace; }
 
+  /* Full Features Modal (Printable / Sales Deck Overview) */
+  .deck-modal {
+    position: fixed; inset: 0; z-index: 300;
+    background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .deck-modal.open { display: flex; }
+  .deck-sheet {
+    background: #ffffff; border-radius: 24px; max-width: 1120px; width: 100%; max-height: 90vh;
+    overflow-y: auto; padding: 28px 32px; border: 2px solid var(--teal);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  }
+  .deck-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 16px; }
+  .deck-card { background: #f8fbfc; border: 1.5px solid var(--border); border-radius: 16px; padding: 14px 16px; }
+  .deck-card h4 { font-size: 15px; font-weight: 900; color: var(--teal-dark); margin-bottom: 6px; }
+  .deck-card li { font-size: 13px; font-weight: 600; color: #334155; margin-right: 16px; line-height: 1.7; }
+
+  body.capture-mode .cinema-hud,
+  body.capture-mode .cinema-progress-track { display: none !important; }
   @media print {
-    @page { size: 1920px 1080px; margin: 0; }
-    html, body { width: 1920px; height: auto; overflow: visible !important; }
-    .web-nav { display: none !important; }
-    .stage { page-break-after: always; break-after: page; }
+    .cinema-hud, .stage { display: none !important; }
+    .deck-modal { position: static !important; display: block !important; background: #fff !important; padding: 0 !important; }
+    .deck-sheet { max-height: none !important; box-shadow: none !important; border: none !important; }
   }
 </style>
 </head>
 <body>
 
-<div class="web-nav" id="webNav">
-  <button onclick="stepChapter(-1)">السابق</button>
-  <span id="navCounter">1 / 10</span>
-  <button onclick="stepChapter(1)">التالي</button>
-  <a href="Al-Wagih-Live-Clinic-Journey.mp4" target="_blank" style="background:#059669">🎥 فيديو تجربة رحلة المريض لايف (1080p)</a>
-  <a href="Al-Wagih-Promo-Video.mp4" target="_blank">🎬 تشغيل الفيديو الكامل (1080p)</a>
-  <a href="Al-Wagih-Medical-Presentation.pdf" target="_blank" style="background:#0284c7">📄 تحميل PDF</a>
-</div>
-
 <div class="stage" id="stage">
-  <div class="plus-deco" style="top:145px;left:42px">+</div>
-  <div class="plus-deco" style="bottom:175px;right:44px">+</div>
-  <div class="plus-deco" style="top:420px;left:940px;opacity:0.45">+</div>
+  <div class="cinema-progress-track"><div class="cinema-progress-fill" id="progressFill"></div></div>
 
-  <!-- Top Header (hidden on Hero Ch1 & Finale Ch10 just like uploaded WebM) -->
-  <div class="topbar" id="topbar">
+  <!-- Subtle Medical Plus Accents -->
+  <div class="plus-deco" style="top:130px;left:54px">+</div>
+  <div class="plus-deco" style="top:460px;right:26px">+</div>
+  <div class="plus-deco" style="bottom:200px;left:42px">+</div>
+  <div class="plus-deco" style="bottom:230px;right:34px">+</div>
+
+  <!-- Top Header Bar (Chapters 2..11) -->
+  <header class="topbar" id="topbar">
     <div class="brand-pill">
       <div class="brand-cross">
-        <svg viewBox="0 0 32 32" fill="none"><path d="M16 6v20M6 16h20" stroke="#0d9488" stroke-width="4.5" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#0d9488" stroke-width="4.5" stroke-linecap="round"/></svg>
       </div>
-      <div class="brand-name">نظام الوجيه الطبي</div>
+      <div class="brand-name">نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP</div>
     </div>
     <div class="ecg-divider">
       <svg width="420" height="36" viewBox="0 0 420 36" fill="none">
-        <path d="M0 18 H165 L178 18 L186 6 L196 30 L206 10 L214 23 L222 18 H420" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M0 18 H135 L150 18 L158 5 L168 31 L177 10 L185 18 H420" stroke="#0d9488" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
-    <div class="chapter-top-label" id="topChapLabel">02. الريسبشن والحجوزات الذكية</div>
-  </div>
+    <div class="chapter-top-label" id="topChapLabel">02. الاستقبال وقوائم العيادات</div>
+  </header>
 
-  <!-- CHAPTER 01: HERO INTRO -->
-  <section class="chapter active" data-chapter="1" data-label="01. منظومة الوجيه الطبية المتكاملة">
+  <!-- ==================== CHAPTER 01: HERO & 3 MODES ==================== -->
+  <section class="chapter active" data-chapter="1" data-label="01. نظام الوجيه الطبي المتكامل">
     <div class="hero-wrap">
-      <div class="hero-icon">
-        <svg viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#0d9488" stroke-width="4.8" stroke-linecap="round"/></svg>
+      <div class="hero-badge">
+        <span>🏥</span>
+        <span>الإصدار الاحترافي v4.16 — جاهز للسوق المصري والخليجي والدولي (مصر • السعودية • الإمارات • الخليج)</span>
       </div>
       <h1 class="hero-title">نظام الوجيه الطبي المتكامل</h1>
-      <p class="hero-sub">منظومة ذكية سحابية وأوفلاين لإدارة المجمعات الطبية، العيادات، مراكز الأسنان، المعامل، ومراكز الأشعة بهوية مركزك</p>
+      <p class="hero-sub">منظومة طبية ومالية وإدارية شاملة بـ <strong>3 أوضاع تشغيل مرنة</strong> (عيادات ومراكز • مستشفى متكامل • معمل وأشعة مستقل) — جاهزة للتشغيل الفوري بهوية واسم وشعار منشأتك</p>
       <div class="portal-grid">
-        <div class="portal-card" data-pcard="0">
-          <div class="p-ico">🏥</div>
+        <div class="portal-card hl">
+          <div class="p-ico">🛎️</div>
           <div>
-            <h3>المراكز والمجمعات الطبية</h3>
-            <p>ريسبشن ذكي · تعدد فروع معزول 100% · تخصيص اسم وشعار مركزك في كل المطبوعات</p>
+            <h3>الاستقبال، العيادات، والانتظار</h3>
+            <p>قوائم يومية وأسبوعية وشهرية معزولة يوم بيومه، Time Slots لمنع التضارب، وتوقيع إلكتروني للمريض</p>
           </div>
         </div>
-        <div class="portal-card" data-pcard="1">
+        <div class="portal-card hl">
           <div class="p-ico">🩺</div>
           <div>
-            <h3>العيادات التخصصية و EMR 360°</h3>
-            <p>جداول الأطباء · 18 غرفة كشف · باقات الجلسات · روشتة +124 دواء و+82 إجراء</p>
+            <h3>الأطباء، الأسنان، و ICD-10</h3>
+            <p>ملف مريض 360°، أكواد ICD-10 و CPT لتأمينات الخليج، روشتة ثنائية اللغة، ومخطط 32 سن FDI</p>
           </div>
         </div>
-        <div class="portal-card" data-pcard="2">
-          <div class="p-ico">🦷</div>
+        <div class="portal-card hl">
+          <div class="p-ico">🔬</div>
           <div>
-            <h3>بوابة عيادات الأسنان المستقلة</h3>
-            <p>مخطط تفاعلي 32 سن (FDI) · طلبات أشعة بانوراما وCBCT · روشتة وتحاليل أسنان</p>
+            <h3>المعامل (LIS) والأشعة (RIS)</h3>
+            <p>200+ تحليل بباركود وDelta Check، 170+ فحص أشعة وبروتوكول الصبغة، وبوابة نتائج بالـ QR</p>
           </div>
         </div>
-        <div class="portal-card" data-pcard="3">
-          <div class="p-ico">🧪</div>
+        <div class="portal-card">
+          <div class="p-ico">🌍</div>
           <div>
-            <h3>معامل التحاليل الطبية (LIS Pro)</h3>
-            <p>+200 تحليل بقيم مرجعية · باركود عينات · Delta Check · قيم حرجة · تقرير A4 مجمّع</p>
+            <h3>فوترة خليجية (VAT &amp; ZATCA QR)</h3>
+            <p>8 عملات خليجية ودولية، ضريبة القيمة المضافة VAT، وباركود هيئة الزكاة السعودية Offline 100%</p>
           </div>
         </div>
-        <div class="portal-card" data-pcard="4">
-          <div class="p-ico">🩻</div>
-          <div>
-            <h3>مراكز الأشعة التشخيصية (RIS)</h3>
-            <p>+170 فحص CT وMRI وX-Ray وسونار · بروتوكول أمان الصبغة · قوالب تقارير جاهزة</p>
-          </div>
-        </div>
-        <div class="portal-card" data-pcard="5">
+        <div class="portal-card">
           <div class="p-ico">📊</div>
           <div>
-            <h3>الحسابات، HR، والمخازن الأربعة</h3>
-            <p>تعاقدات شركات وفصل الشهور · بصمة ونسب الأطباء · 4 مخازن FEFO · تشفير AES-256</p>
+            <h3>المحاسبة، الإكسل، والخزنة بالقرش</h3>
+            <p>استيراد شيت الإيرادات والمصروفات، إجراءات اليوم بيومه، مجمّع حالات كل طبيب، ومطالبات التأمين</p>
+          </div>
+        </div>
+        <div class="portal-card">
+          <div class="p-ico">🏢</div>
+          <div>
+            <h3>الموارد البشرية، المخازن، والفروع</h3>
+            <p>شيت البصمة والمرتبات، 4 مخازن FEFO، مشتريات وصيدلية، فروع معزولة 100%، وسجل تدقيق Audit Log</p>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CHAPTER 02: SMART RECEPTION & QUEUE -->
-  <section class="chapter" data-chapter="2" data-label="02. الريسبشن والحجوزات الذكية">
+  <!-- ==================== CHAPTER 02: RECEPTION, SIDEBAR SCHEDULES, SLOTS & CONSENT ==================== -->
+  <section class="chapter" data-chapter="2" data-label="02. الاستقبال، القوائم اليومية، والمواعيد الذكية">
     <div class="split-layout">
       <div class="right-narrative">
-        <div class="eyebrow">02. الريسبشن والحجوزات الذكية</div>
-        <h2 class="chap-title">إدارة الريسبشن، الحجوزات، وجداول الأطباء</h2>
-        <p class="chap-desc">تنظيم كامل لاستقبال المرضى وتوزيع الغرف وشاشة صالة الانتظار والنداء الصوتي</p>
+        <div class="eyebrow">02. الاستقبال وقوائم العيادات والمواعيد الذكية</div>
+        <h2 class="chap-title">قوائم حجز يومية وشهرية، منع تضارب المواعيد، وتوقيع إلكتروني</h2>
+        <p class="chap-desc">تنظيم فائق في ساعات الذروة بعزل تام لحالات كل يوم على حدة وسجل مرضى موحّد</p>
         <div class="check-list">
           <div class="check-item" data-step="0">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">جداول حجز أسبوعية وتوزيع ذكي لـ 18 غرفة كشف بدون أي تعارض</div>
+            <div class="chk-text">شريط جانبي للتاريخ (يومي • أسبوعي • شهري) يعرض عيادات وحجوزات وتأكيدات كل يوم بيومه فقط</div>
           </div>
           <div class="check-item" data-step="1">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">شاشة تلفزيون صالة الانتظار بنداء صوتي عربي وتذكرة QR للمريض</div>
+            <div class="chk-text">جدول مواعيد زمنية للأطباء (Time Slots: 15–60 دقيقة) مع مانع تلقائي لتضارب الحجز عند نفس الطبيب</div>
           </div>
           <div class="check-item" data-step="2">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">حجز باقات الجلسات المتكررة وقائمة انتظار ذكية وتأكيد واتساب بضغطة زر</div>
+            <div class="chk-text">إقرار موافقة المريض بالتوقيع الإلكتروني (Canvas باللمس) + سجل مرضى موحّد باستيراد Excel وشاشة انتظار TV</div>
           </div>
         </div>
       </div>
       <div class="left-mockups">
         <div class="ui-card" data-card="0">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">📅 بوابة الريسبشن وجداول الأطباء (السبت — الخميس)</div>
-            <div class="ui-pill-bar"></div>
-          </div>
-          <div class="ui-row">
-            <span>د. أحمد منصور · استشاري الباطنة والقلب (غرفة 01)</span>
-            <span>04:00 م &nbsp;<span class="tag tag-teal">تم التأكيد</span></span>
+            <div class="ui-card-title">🗓️ الشريط الجانبي للتقويم الشهري وعزل الحالات «يوم بيومه»</div>
+            <span class="tag tag-teal">يومي • أسبوعي • شهري</span>
           </div>
           <div class="ui-row row-hl">
-            <span>د. سارة محمود · الأشعة التشخيصية (وحدة CT/MRI)</span>
-            <span>04:30 م &nbsp;<span class="tag tag-sky">في غرفة الفحص</span></span>
+            <span>📅 يوم السبت 26 ديسمبر — عيادة الباطنة والجلسات</span>
+            <span><span class="tag tag-amber">حجز: 4</span> <span class="tag tag-emerald">مؤكد: 12</span></span>
           </div>
-          <div class="ui-row">
-            <span>د. كريم عبد الرحمن · عيادة طب الأسنان (غرفة 04)</span>
-            <span>05:00 م &nbsp;<span class="tag tag-teal">متاح للحجز</span></span>
-          </div>
-          <div class="ui-row">
-            <span>باقة جلسات علاج طبيعي · الجلسة 6 من 12</span>
-            <span><span class="tag tag-purple">تذكير واتساب جاهز</span></span>
+          <div class="cal-grid">
+            <div class="cal-cell">20</div><div class="cal-cell">21</div><div class="cal-cell">22</div><div class="cal-cell">23</div><div class="cal-cell">24</div><div class="cal-cell">25</div><div class="cal-cell cal-active">26 ✓</div>
           </div>
         </div>
         <div class="ui-card" data-card="1">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🔊 شاشة صالة الانتظار والنداء الصوتي + تذكرة QR</div>
-            <div class="ui-pill-bar"></div>
+            <div class="ui-card-title">⏱️ جدول المواعيد الزمنية (Time Slots) + ✍️ إقرار التوقيع الإلكتروني</div>
+            <span class="tag tag-sky">صفر تضارب</span>
           </div>
-          <div class="queue-grid">
-            <div class="ticket-box">
-              <div style="font-size:17px;font-weight:800;color:var(--teal)">النداء الصوتي الحالي — تفضل بالدخول للغرفة</div>
-              <div class="ticket-num" id="qTicketNum">A-104</div>
-              <div style="font-size:18px;font-weight:800;color:var(--slate)">عيادة الباطنة · غرفة رقم 01 · ملف EMR 360° جاهز</div>
-            </div>
-            <div class="qr-box">
-              <svg width="96" height="96" viewBox="0 0 60 60" fill="#0f172a">
-                <rect x="4" y="4" width="18" height="18" rx="2"/><rect x="8" y="8" width="10" height="10" fill="#fff"/><rect x="10" y="10" width="6" height="6"/>
-                <rect x="38" y="4" width="18" height="18" rx="2"/><rect x="42" y="8" width="10" height="10" fill="#fff"/><rect x="44" y="10" width="6" height="6"/>
-                <rect x="4" y="38" width="18" height="18" rx="2"/><rect x="8" y="42" width="10" height="10" fill="#fff"/><rect x="10" y="44" width="6" height="6"/>
-                <rect x="26" y="6" width="6" height="6"/><rect x="26" y="16" width="6" height="10"/><rect x="6" y="26" width="12" height="6"/>
-                <rect x="24" y="28" width="12" height="8"/><rect x="40" y="26" width="14" height="6"/><rect x="28" y="42" width="8" height="14"/>
-                <rect x="42" y="40" width="12" height="14"/>
-              </svg>
-              <div style="font-size:15px;font-weight:800;color:var(--slate);margin-top:8px">تابع دورك بالموبايل</div>
-            </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+            <span class="slot-pill slot-free">🟢 01:00 م</span>
+            <span class="slot-pill slot-busy">🔴 01:30 م (محجوز)</span>
+            <span class="slot-pill slot-free">🟢 02:00 م</span>
+            <span class="slot-pill slot-free">🟢 02:30 م</span>
+            <span class="slot-pill slot-busy">🔴 03:00 م (محجوز)</span>
+            <span class="slot-pill slot-free">🟢 03:30 م</span>
+          </div>
+          <div class="ui-row">
+            <span>✍️ إقرار موافقة المريض (5 قوالب AR/EN + توقيع باللمس + طباعة A4)</span>
+            <span class="tag tag-purple">مؤرشف ✓</span>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CHAPTER 03: EMR 360 & DOCTOR PORTAL -->
-  <section class="chapter" data-chapter="3" data-label="03. الملف الطبي EMR 360° وبوابة الطبيب">
+  <!-- ==================== CHAPTER 03: DOCTOR, ICD-10 & BILINGUAL RX ==================== -->
+  <section class="chapter" data-chapter="3" data-label="03. شاشة الطبيب، ICD-10، والروشتة ثنائية اللغة">
     <div class="split-layout">
       <div class="right-narrative">
-        <div class="eyebrow">03. الملف الطبي EMR 360° وبوابة الطبيب</div>
-        <h2 class="chap-title">ملف مريض موحّد 360° وروشتة إلكترونية ذكية</h2>
-        <p class="chap-desc">كل التاريخ المرضي والروشتات والتحاليل والأشعة والتقارير في شاشة الطبيب</p>
+        <div class="eyebrow">03. شاشة الطبيب والمعايير الطبية القياسية</div>
+        <h2 class="chap-title">ملف مريض 360°، تكويد ICD-10، وروشتة ثنائية اللغة</h2>
+        <p class="chap-desc">مصممة لسرعة الطبيب ومتوافقة مع معايير شركات التأمين في مصر والسعودية والإمارات</p>
         <div class="check-list">
           <div class="check-item" data-step="0">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">ملف طبي موحّد 360° يعرض التاريخ المرضي والعلامات الحيوية وتنبيهات الحساسية</div>
+            <div class="chk-text">قاموس مدمج لأكواد التشخيص ICD-10 وأكواد الخدمات CPT/SBS (نفيس NPHIES وملفي) باقتراح تلقائي فوري</div>
           </div>
           <div class="check-item" data-step="1">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">روشتة إلكترونية ذكية من +124 دواء بالجرعات الجاهزة و+82 إجراء تخصصي</div>
+            <div class="chk-text">روشتة إلكترونية ذكية ثنائية اللغة (عربي + English) بمقاس A4 وحراري 80mm وفاحص تداخلات دوائية</div>
           </div>
           <div class="check-item" data-step="2">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">إرسال طلبات المعمل والأشعة لحظياً وطباعة الروشتة والتقارير باسم مركزك</div>
+            <div class="chk-text">تحويل فوري لطلبات المعمل والأشعة والعمليات مع متابعة النتائج السابقة وطباعة التقارير الطبية الرسمية</div>
           </div>
         </div>
       </div>
       <div class="left-mockups">
         <div class="ui-card" data-card="0">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🩺 سجل المريض الموحّد (EMR 360°) والعلامات الحيوية</div>
-            <span class="tag tag-red">تنبيه: حساسية بنسلين</span>
+            <div class="ui-card-title">🧬 التكويد الطبي القياسي للتشخيص والخدمات (ICD-10 &amp; CPT)</div>
+            <span class="tag tag-purple">NPHIES Ready</span>
           </div>
-          <div class="ui-row row-hl">
-            <span>ملف المريض #PT-2048 · فصيلة الدم O+ · متابعة مزمنة</span>
-            <span class="tag tag-teal">سجل مكتمل</span>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px">
-            <div class="ui-row" style="margin:0;justify-content:center;gap:8px"><span>الضغط:</span><strong style="color:var(--teal)">120/80</strong></div>
-            <div class="ui-row" style="margin:0;justify-content:center;gap:8px"><span>النبض:</span><strong style="color:var(--sky)">74 bpm</strong></div>
-            <div class="ui-row" style="margin:0;justify-content:center;gap:8px"><span>الأكسجين:</span><strong style="color:var(--teal)">99%</strong></div>
-          </div>
+          <div class="ui-row row-hl"><span><strong style="font-family:monospace;color:var(--purple)">[M54.5]</strong> ألم أسفل الظهر — Low back pain</span><span class="tag tag-teal">مُدرج ✓</span></div>
+          <div class="ui-row"><span><strong style="font-family:monospace;color:var(--purple)">[I10]</strong> ارتفاع ضغط الدم — Essential hypertension</span><span class="tag tag-sky">ICD-10</span></div>
+          <div class="ui-row"><span><strong style="font-family:monospace;color:var(--teal)">[97110]</strong> جلسة تمارين علاجية وتأهيل حركي</span><span class="tag tag-emerald">CPT / SBS</span></div>
         </div>
         <div class="ui-card" data-card="1">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">💊 الروشتة الإلكترونية (+124 دواء) والتحويل الفوري للأقسام</div>
-            <div class="ui-pill-bar"></div>
+            <div class="ui-card-title">℞ الروشتة الطبية الرسمية ثنائية اللغة (عربي + English)</div>
+            <span class="tag tag-teal">A4 • 80mm • PDF • واتساب</span>
           </div>
-          <div class="ui-row">
-            <span>Augmentin 1g Tab — قرص كل 12 ساعة لمدة 7 أيام</span>
-            <span class="tag tag-sky">جرعة قياسية</span>
-          </div>
-          <div class="ui-row">
-            <span>تحويل إلكتروني فوري: صورة دم CBC + أشعة مقطعية بالصبغة</span>
-            <span class="tag tag-teal">وصل للمعمل والأشعة ✓</span>
-          </div>
-          <div class="ui-row row-hl">
-            <span>طباعة الروشتة والتقرير الطبي الرسمي A4 بهوية وشعار مركزك</span>
-            <span class="tag tag-purple">جاهز للطباعة</span>
-          </div>
+          <div class="ui-row"><span>1. Amlodipine 5mg — قرص واحد يومياً بعد الإفطار</span><span class="tag tag-emerald">آمن ✓</span></div>
+          <div class="ui-row"><span>2. Celecoxib 200mg — كبسولة مساءً لمدة 7 أيام</span><span class="tag tag-sky">فحص التداخلات</span></div>
+          <div class="ui-row row-hl"><span>تبديل فوري: 🌐 عربي + EN | عربي فقط | English Only</span><span class="tag tag-purple">بضغطة زر</span></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CHAPTER 04: STANDALONE DENTAL PORTAL -->
+  <!-- ==================== CHAPTER 04: DENTISTRY PORTAL ==================== -->
   <section class="chapter" data-chapter="4" data-label="04. بوابة عيادات ومراكز طب الأسنان">
     <div class="split-layout">
       <div class="right-narrative">
-        <div class="eyebrow">04. بوابة عيادات ومراكز طب الأسنان المستقلة</div>
-        <h2 class="chap-title">سيستم أسنان مستقل بمخطط تفاعلي للفكين</h2>
-        <p class="chap-desc">مصمّم خصيصاً لطبيب الأسنان لتوثيق كل سن وطلب الأشعة والروشتات بضغطة زر</p>
+        <div class="eyebrow">04. بوابة عيادات ومراكز طب الأسنان</div>
+        <h2 class="chap-title">مخطط 32 سن تفاعلي (FDI)، أشعة أسنان، وخطة علاج</h2>
+        <p class="chap-desc">بيئة متخصصة بالكامل لطبيب الأسنان تغنيك عن أي برنامج أسنان منفصل</p>
         <div class="check-list">
           <div class="check-item" data-step="0">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">بوابة أسنان مستقلة بمخطط تفاعلي لـ 32 سن لتوثيق الحشو والعصب والزراعة</div>
+            <div class="chk-text">مخطط أسنان رقمي لـ 32 سن (FDI) لتوثيق التسوس، الحشو التجميلي، علاج العصب، التركيبات، والزراعة</div>
           </div>
           <div class="check-item" data-step="1">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">طلب فوري لأشعة البانوراما (OPG) والمقطعية ثلاثية الأبعاد (CBCT)</div>
+            <div class="chk-text">طلب أشعة البانوراما (OPG) والمقطعية ثلاثية الأبعاد (CBCT) والأشعة الذروية بضغطة زر</div>
           </div>
           <div class="check-item" data-step="2">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">قوالب روشتات أسنان جاهزة وطلب تحاليل السيولة والسكر قبل الجراحة</div>
+            <div class="chk-text">خطة علاج وتسعير مفصلة لكل سن + روشتات أسنان جاهزة وطلبات تحاليل السيولة والسكر قبل الجراحة</div>
           </div>
         </div>
       </div>
       <div class="left-mockups">
         <div class="ui-card" data-card="0">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🦷 مخطط الأسنان التفاعلي 32 سن (FDI Odontogram)</div>
-            <span class="tag tag-teal">تحديث بصري فوري</span>
+            <div class="ui-card-title">🦷 مخطط الأسنان التفاعلي (FDI Odontogram — 32 سن)</div>
+            <div class="ui-pill-bar"></div>
           </div>
           <div class="jaw-grid">
-            <div class="tooth">18</div><div class="tooth">17</div><div class="tooth t-endo">16 عصب</div><div class="tooth">15</div>
-            <div class="tooth t-fill">14 حشو</div><div class="tooth">13</div><div class="tooth">12</div><div class="tooth t-crn">11 زيركون</div>
+            <div class="tooth">18</div><div class="tooth">17</div><div class="tooth t-endo">16 عصب</div><div class="tooth">15</div><div class="tooth t-fill">14 حشو</div><div class="tooth">13</div><div class="tooth">12</div><div class="tooth">11</div>
           </div>
           <div class="jaw-grid" style="margin-bottom:0">
-            <div class="tooth">48</div><div class="tooth">47</div><div class="tooth t-imp">46 زراعة</div><div class="tooth">45</div>
-            <div class="tooth">44</div><div class="tooth">43</div><div class="tooth">42</div><div class="tooth">41</div>
+            <div class="tooth">48</div><div class="tooth">47</div><div class="tooth t-imp">46 زراعة</div><div class="tooth">45</div><div class="tooth">44</div><div class="tooth t-crn">43 طربوش</div><div class="tooth">42</div><div class="tooth">41</div>
           </div>
         </div>
         <div class="ui-card" data-card="1">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🩻 طلبات أشعة الأسنان + روشتة وتحاليل ما قبل الزراعة</div>
-            <div class="ui-pill-bar"></div>
+            <div class="ui-card-title">🩻 أشعة الأسنان + تحاليل ما قبل الإجراء الجراحي</div>
+            <span class="tag tag-sky">ربط لحظي</span>
           </div>
-          <div class="ui-row row-hl">
-            <span>طلب أشعة بانوراما للفكين (OPG) + مقطعية مخروطية 3D (CBCT)</span>
-            <span class="tag tag-sky">إرسال للأشعة</span>
-          </div>
-          <div class="ui-row">
-            <span>قالب روشتة جراحة أسنان (مضاد حيوي + مسكن ومضاد تورم + مضمضة)</span>
-            <span class="tag tag-teal">طباعة فورية</span>
-          </div>
-          <div class="ui-row">
-            <span>تحاليل ما قبل الخلع والزراعة: صورة دم CBC · سيولة PT/INR · سكر تراكمي</span>
-            <span class="tag tag-purple">تحويل للمعمل</span>
-          </div>
+          <div class="ui-row row-hl"><span>طلب أشعة بانوراما (OPG) + مقطعية ثلاثية الأبعاد (CBCT)</span><span class="tag tag-teal">مُرسل للأشعة</span></div>
+          <div class="ui-row"><span>باقة تحاليل ما قبل الجراحة (CBC • PT/INR • HbA1c)</span><span class="tag tag-purple">مُرسل للمعمل</span></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CHAPTER 05: LAB LIS PRO -->
-  <section class="chapter" data-chapter="5" data-label="05. منظومة معامل التحاليل (LIS Pro)">
+  <!-- ==================== CHAPTER 05: LAB LIS PRO ==================== -->
+  <section class="chapter" data-chapter="5" data-label="05. منظومة المعامل المستقلة (LIS Pro)">
     <div class="split-layout">
       <div class="right-narrative">
-        <div class="eyebrow">05. منظومة معامل التحاليل الطبية المستقلة (LIS Pro)</div>
-        <h2 class="chap-title">سيستم معمل متكامل يضاهي كبرى المعامل المرجعية</h2>
-        <p class="chap-desc">من سحب العينة بالباركود وحتى اعتماد التقرير المجمّع ومتابعة التحاليل المحوّلة</p>
+        <div class="eyebrow">05. منظومة المعامل المستقلة (LIS Pro)</div>
+        <h2 class="chap-title">200+ تحليل، باركود حراري، Delta Check، وبوابة نتائج QR</h2>
+        <p class="chap-desc">دورة معمل كاملة من لحظة سحب العينة حتى اعتماد النتيجة وإرسالها للمريض</p>
         <div class="check-list">
           <div class="check-item" data-step="0">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">أكثر من +200 تحليل بقيم مرجعية آلية وباركود حراري وأكواد أنابيب السحب</div>
+            <div class="chk-text">أكتر من 200 تحليل بمعدلات مرجعية حسب السن والنوع، وباركود عينة وألوان أنابيب السحب لمنع الأخطاء</div>
           </div>
           <div class="check-item" data-step="1">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">مقارنة تلقائية بالنتائج السابقة (Delta Check) وإنذار القيم الحرجة وتقرير A4 مجمّع</div>
+            <div class="chk-text">تتبع مراحل العينة وزمن النتيجة (TAT) + مقارنة آلية بالنتائج السابقة (Delta Check) وإنذار القيم الحرجة</div>
           </div>
           <div class="check-item" data-step="2">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">إدارة التحاليل المحوّلة للمعامل المرجعية بحساب الربح وإرسال النتيجة عبر واتساب</div>
+            <div class="chk-text">طباعة كل تحاليل المريض في تقرير مجمّع واحد + رابط QR وإرسال فوري للمريض عبر واتساب</div>
           </div>
         </div>
       </div>
       <div class="left-mockups">
         <div class="ui-card" data-card="0">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🧪 باركود العينات وأكواد الأنابيب · إنذار Delta Check</div>
-            <div class="ui-pill-bar"></div>
+            <div class="ui-card-title">🧪 سحب العينات، ألوان الأنابيب، والباركود الحراري</div>
+            <span class="tag tag-teal">TAT: 42 دقيقة</span>
           </div>
           <div class="tubes-grid">
-            <div class="tube-card">
-              <div class="tube-cap" style="background:#8b5cf6"></div>
-              <div style="font-size:17px;font-weight:800">صورة دم · EDTA</div>
-              <div style="font-size:14px;color:var(--muted)">#LAB-904</div>
-            </div>
-            <div class="tube-card">
-              <div class="tube-cap" style="background:#f59e0b"></div>
-              <div style="font-size:17px;font-weight:800">كيمياء · Serum Gel</div>
-              <div style="font-size:14px;color:var(--muted)">#LAB-905</div>
-            </div>
-            <div class="tube-card">
-              <div class="tube-cap" style="background:#0284c7"></div>
-              <div style="font-size:17px;font-weight:800">سيولة · Citrate</div>
-              <div style="font-size:14px;color:var(--muted)">#LAB-906</div>
-            </div>
-            <div class="tube-card" style="display:flex;align-items:center;justify-content:center">
-              <svg width="118" height="54" viewBox="0 0 118 54">
-                <rect x="4" width="3" height="50" fill="#0f172a"/><rect x="10" width="2" height="50" fill="#0f172a"/>
-                <rect x="16" width="5" height="50" fill="#0f172a"/><rect x="24" width="2" height="50" fill="#ef4444"/>
-                <rect x="30" width="4" height="50" fill="#0f172a"/><rect x="38" width="2" height="50" fill="#0f172a"/>
-                <rect x="44" width="6" height="50" fill="#0f172a"/><rect x="54" width="3" height="50" fill="#0f172a"/>
-                <rect x="61" width="2" height="50" fill="#0f172a"/><rect x="67" width="5" height="50" fill="#0f172a"/>
-                <rect x="76" width="3" height="50" fill="#0f172a"/><rect x="83" width="4" height="50" fill="#0f172a"/>
-                <rect x="91" width="2" height="50" fill="#0f172a"/><rect x="97" width="6" height="50" fill="#0f172a"/>
-                <rect x="107" width="3" height="50" fill="#0f172a"/>
-              </svg>
-            </div>
+            <div class="tube-card"><div class="tube-cap" style="background:#7c3aed"></div><div style="font-weight:900;font-size:15px">EDTA بنفسجي</div><div style="font-size:13px;color:var(--muted)">CBC • HbA1c</div></div>
+            <div class="tube-card"><div class="tube-cap" style="background:#d97706"></div><div style="font-weight:900;font-size:15px">SST أصفر</div><div style="font-size:13px;color:var(--muted)">كبد وكلى ودهون</div></div>
+            <div class="tube-card"><div class="tube-cap" style="background:#0284c7"></div><div style="font-weight:900;font-size:15px">Citrate أزرق</div><div style="font-size:13px;color:var(--muted)">PT • PTT • INR</div></div>
+            <div class="tube-card" style="display:flex;flex-direction:column;justify-content:center;font-family:monospace;font-weight:900;color:var(--navy)"><div>||||||||||||</div><div style="font-size:12px;margin-top:4px">SMP-8492</div></div>
           </div>
-          <div class="alert-strip">إنذار قيمة حرجة (Critical PANIC Alert) · مقارنة تلقائية Delta Check بالزيارات السابقة</div>
+          <div class="alert-strip">🚨 تنبيه قيمة حرجة (Critical Value): البوتاسيوم 6.4 — يتطلب مراجعة واعتماد الطبيب</div>
         </div>
         <div class="ui-card" data-card="1">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">📄 التقرير المجمّع الموحد (Unified A4) + التحاليل المحوّلة (Outsource)</div>
-            <div class="ui-pill-bar"></div>
+            <div class="ui-card-title">📊 بوابة النتائج بالـ QR + إدارة المعامل المرجعية (Send-Out)</div>
+            <span class="tag tag-emerald">معتمد ✓</span>
           </div>
-          <div class="ui-row row-hl">
-            <span>طباعة جميع تحاليل المريض في تقرير A4 رسمي واحد بباركود التحقق</span>
-            <span class="tag tag-teal">معتمد للطباعة وواتساب</span>
-          </div>
-          <div class="ui-row">
-            <span>متابعة التحاليل المحوّلة للمعامل المرجعية (التكلفة · السعر · صافي ربح المعمل)</span>
-            <span class="tag tag-sky">تقرير أرباح تلقائي</span>
-          </div>
+          <div class="ui-row row-hl"><span>Delta Check: مقارنة آلية مع آخر نتيجتين للمريض</span><span class="tag tag-teal">دقة 100%</span></div>
+          <div class="ui-row"><span>تقرير مجمّع A4 + إرسال رابط QR والنتيجة على واتساب</span><span class="tag tag-sky">وصول فوري</span></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CHAPTER 06: RADIOLOGY RIS & CONTRAST SAFETY -->
-  <section class="chapter" data-chapter="6" data-label="06. منظومة مراكز الأشعة (Radiology RIS)">
+  <!-- ==================== CHAPTER 06: RADIOLOGY RIS ==================== -->
+  <section class="chapter" data-chapter="6" data-label="06. منظومة مراكز الأشعة التشخيصية (RIS)">
     <div class="split-layout">
       <div class="right-narrative">
-        <div class="eyebrow">06. منظومة مراكز الأشعة التشخيصية (Radiology RIS)</div>
-        <h2 class="chap-title">بوابة أشعة متكاملة مع بروتوكول أمان الصبغة</h2>
-        <p class="chap-desc">تدير جميع وحدات التصوير الإشعاعي من الحجز وفحص الأمان وحتى تسليم التقرير</p>
+        <div class="eyebrow">06. منظومة مراكز الأشعة التشخيصية (RIS)</div>
+        <h2 class="chap-title">170+ فحص أشعة، أمان الصبغة، وجدولة الأجهزة + DICOM</h2>
+        <p class="chap-desc">بوابة مستقلة لمراكز الأشعة أو كقسم متكامل داخل المستشفى والمجمع الطبي</p>
         <div class="check-list">
           <div class="check-item" data-step="0">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">تغطية +170 فحص للمقطعية CT والرنين MRI والأشعة X-Ray والسونار والدوبلر</div>
+            <div class="chk-text">جدولة أجهزة الرنين (MRI) والمقطعية (CT) والسونار والدوبلر والأشعة الرقمية لمنع تضارب المواعيد</div>
           </div>
           <div class="check-item" data-step="1">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">بروتوكول أمان الصبغة الإلزامي للتحقق من وظائف الكلى (Creatinine) والصيام</div>
+            <div class="chk-text">بروتوكول أمان الصبغة الإلزامي (فحص الكرياتينين، ساعات الصيام، وحساسية الصبغة قبل الإجراء)</div>
           </div>
           <div class="check-item" data-step="2">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">قوالب تقارير إشعاعية جاهزة مع إرفاق الصور وحسابات مستقلة لمركز الأشعة</div>
+            <div class="chk-text">قوالب تقارير إشعاعية جاهزة + دعم روابط عارض صور الأشعة (DICOM Viewer) وطباعة التقرير الرسمي</div>
           </div>
         </div>
       </div>
       <div class="left-mockups">
         <div class="ui-card" data-card="0">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🩻 وحدات التصوير التشخيصي (+170 فحص مصنّف بصبغة / بدون)</div>
-            <div class="ui-pill-bar"></div>
+            <div class="ui-card-title">🩻 جدولة أجهزة الأشعة وبروتوكول أمان الصبغة</div>
+            <span class="tag tag-teal">170+ فحص</span>
           </div>
-          <div class="rad-split">
+          <div class="ui-row row-hl"><span>جهاز الرنين المغناطيسي MRI 1.5T — جدول منتظم</span><span class="tag tag-sky">بدون تضارب</span></div>
+          <div class="ui-row"><span>فحص أمان الصبغة: Creatinine 0.9 • صيام 6 ساعات • لا توجد حساسية</span><span class="tag tag-emerald">آمن للفحص ✓</span></div>
+        </div>
+        <div class="ui-card" data-card="1">
+          <div class="ui-card-hdr">
+            <div class="ui-card-title">🖼️ التقارير الإشعاعية الجاهزة وربط DICOM Viewer</div>
+            <span class="tag tag-purple">RIS Pro</span>
+          </div>
+          <div class="ui-row"><span>قوالب تقارير طبية معتمدة (CT • MRI • US • Doppler • X-Ray)</span><span class="tag tag-teal">جاهز للطباعة</span></div>
+          <div class="ui-row row-hl"><span>إرفاق رابط DICOM Viewer وإرسال التقرير للمريض والطبيب</span><span class="tag tag-sky">رابط QR</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CHAPTER 07: GULF & INTERNATIONAL (VAT + ZATCA QR + 8 CURRENCIES) ==================== -->
+  <section class="chapter" data-chapter="7" data-label="07. الجاهزية الخليجية والدولية (VAT & ZATCA QR)">
+    <div class="split-layout">
+      <div class="right-narrative">
+        <div class="eyebrow">07. الجاهزية الكاملة للخليج والأسواق الدولية (جديد v4.15)</div>
+        <h2 class="chap-title">8 عملات، ضريبة VAT، فاتورة ZATCA QR، وطباعة ثنائية اللغة</h2>
+        <p class="chap-desc">مصمم للعمل الفوري في مصر والسعودية والإمارات والكويت وقطر وعُمان والبحرين بضغطة زر</p>
+        <div class="check-list">
+          <div class="check-item" data-step="0">
+            <div class="chk-badge">✓</div>
+            <div class="chk-text">تبديل فوري لكل فرع بين 8 دول وعملات (EGP • SAR • AED • KWD • QAR • OMR • BHD • USD)</div>
+          </div>
+          <div class="check-item" data-step="1">
+            <div class="chk-badge">✓</div>
+            <div class="chk-text">احتساب دقيق لضريبة القيمة المضافة VAT (شامل / غير شامل / إعفاء للمواطن والخدمات الطبية 0%)</div>
+          </div>
+          <div class="check-item" data-step="2">
+            <div class="chk-badge">✓</div>
+            <div class="chk-text">باركود هيئة الزكاة السعودية (ZATCA Phase-1 TLV QR) يعمل Offline 100% + ربط طابعات الشبكة الحرارية 80mm و A4</div>
+          </div>
+        </div>
+      </div>
+      <div class="left-mockups">
+        <div class="ui-card" data-card="0">
+          <div class="ui-card-hdr">
+            <div class="ui-card-title">🌍 تبديل السوق والعملة والضريبة بضغطة زر</div>
+            <span class="tag tag-emerald">مصر + الخليج + دولي</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px">
+            <div class="ui-row row-hl" style="margin:0;justify-content:center;padding:10px">🇸🇦 SAR • 15%</div>
+            <div class="ui-row" style="margin:0;justify-content:center;padding:10px">🇦🇪 AED • 5%</div>
+            <div class="ui-row" style="margin:0;justify-content:center;padding:10px">🇪🇬 EGP • 0%</div>
+            <div class="ui-row" style="margin:0;justify-content:center;padding:10px">🇰🇼 KWD • 0%</div>
+            <div class="ui-row" style="margin:0;justify-content:center;padding:10px">🇶🇦 QAR</div>
+            <div class="ui-row" style="margin:0;justify-content:center;padding:10px">🇴🇲 OMR • 5%</div>
+            <div class="ui-row" style="margin:0;justify-content:center;padding:10px">🇧🇭 BHD • 10%</div>
+            <div class="ui-row" style="margin:0;justify-content:center;padding:10px">🌍 USD ($)</div>
+          </div>
+        </div>
+        <div class="ui-card" data-card="1">
+          <div class="ui-card-hdr">
+            <div class="ui-card-title">🧾 فاتورة ضريبية مبسطة ثنائية اللغة / Simplified Tax Invoice</div>
+            <span class="tag tag-teal">ZATCA Phase-1 QR</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 132px;gap:16px;align-items:center">
             <div>
-              <div class="ui-row"><span>الأشعة المقطعية (CT) والرنين المغناطيسي (MRI)</span><span class="tag tag-sky">DICOM</span></div>
-              <div class="ui-row"><span>الأشعة الرقمية (X-Ray) والسونار والدوبلر الملون</span><span class="tag tag-teal">متاح</span></div>
-              <div class="ui-row" style="margin-bottom:0"><span>الماموجرام · هشاشة العظام DEXA · بانوراما الأسنان</span><span class="tag tag-purple">شامل</span></div>
+              <div class="ui-row"><span>المجموع قبل الضريبة / Subtotal</span><strong style="font-family:monospace">300.00 SAR</strong></div>
+              <div class="ui-row"><span>ضريبة القيمة المضافة / VAT (15%)</span><strong style="font-family:monospace;color:var(--sky)">45.00 SAR</strong></div>
+              <div class="ui-row row-hl"><span>الإجمالي شامل الضريبة / Grand Total</span><strong style="font-family:monospace;color:var(--teal-dark);font-size:20px">345.00 SAR</strong></div>
             </div>
-            <div class="radar-box">
-              <svg width="130" height="130" viewBox="0 0 120 120" fill="none">
-                <line x1="10" y1="14" x2="110" y2="14" stroke="#38bdf8" stroke-width="2.5"/>
-                <circle cx="60" cy="64" r="42" stroke="#0284c7" stroke-width="2"/>
-                <circle cx="60" cy="64" r="28" stroke="#38bdf8" stroke-width="2"/>
-                <circle cx="60" cy="64" r="14" stroke="#2dd4bf" stroke-width="2.2"/>
+            <div style="background:#f8fbfc;border:1.8px solid var(--teal);border-radius:16px;padding:10px;text-align:center">
+              <svg width="88" height="88" viewBox="0 0 21 21" shape-rendering="crispEdges">
+                <rect width="21" height="21" fill="#fff"/>
+                <path d="M1,1h6v6h-6zM2,2v4h4v-4zM3,3h2v2h-2zM14,1h6v6h-6zM15,2v4h4v-4zM16,3h2v2h-2zM1,14h6v6h-6zM2,15v4h4v-4zM3,16h2v2h-2zM9,2h2v2h-2zM9,6h3v2h-3zM2,9h4v2h-4zM8,10h5v3h-5zM15,9h5v2h-5zM10,15h4v2h-4zM16,14h3v5h-3zM9,18h2v2h-2z" fill="#0f172a"/>
               </svg>
+              <div style="font-size:11px;font-weight:900;color:var(--teal-dark);margin-top:4px">ZATCA TLV QR</div>
             </div>
           </div>
         </div>
-        <div class="ui-card" data-card="1">
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CHAPTER 08: FINANCE, EXCEL IMPORT, DAILY PROCS & TREASURY ==================== -->
+  <section class="chapter" data-chapter="8" data-label="08. المحاسبة، الإكسل الشهري، إجراءات اليوم، والخزنة">
+    <div class="split-layout">
+      <div class="right-narrative">
+        <div class="eyebrow">08. المركز المالي، قراءة الإكسل الشهري، والخزنة الدقيقة</div>
+        <h2 class="chap-title">استيراد شغل الشهر إكسل، إجراءات اليوم بيومه، ومعادلة الخزنة بالقرش</h2>
+        <p class="chap-desc">محاسبة مضبوطة 100% بدون أخطاء تقريب ومطابقة فورية بين الاستقبال والمحاسب والمدير</p>
+        <div class="check-list">
+          <div class="check-item" data-step="0">
+            <div class="chk-badge">✓</div>
+            <div class="chk-text">رفع شيت شغل الشهر (الإيرادات) وشيت المصروفات من Excel ليسمّع آلياً في كل أقسام النظام</div>
+          </div>
+          <div class="check-item" data-step="1">
+            <div class="chk-badge">✓</div>
+            <div class="chk-text">تقرير «إجراءات اليوم بيومه» + «مجمّع حالات كل طبيب (🩺 كشف • 🔁 متابعة • ⚡ جلسات)» مع تصدير Excel وطباعة</div>
+          </div>
+          <div class="check-item" data-step="2">
+            <div class="chk-badge">✓</div>
+            <div class="chk-text">معادلة الخزنة بالقرش (افتتاحي + محصّل فعلي − مصروفات) + تقفيل وردية تفصيلي ومطالبات شركات التأمين</div>
+          </div>
+        </div>
+      </div>
+      <div class="left-mockups">
+        <div class="ui-card" data-card="0">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🛡️ بوابة أمان الصبغة الإلزامية + القوالب التشخيصية الجاهزة</div>
-            <span class="tag tag-teal">آمن للفحص بالصبغة ✓</span>
+            <div class="ui-card-title">👨‍⚕️ مجمّع حالات كل طبيب من الشيت الشهري والنظام</div>
+            <span class="tag tag-teal">دقة حسابية 100%</span>
           </div>
           <div class="ui-row row-hl">
-            <span>تحليل الكرياتينين (Creatinine): 0.88 mg/dL · صيام 6 ساعات · لا توجد حساسية</span>
-            <span class="tag tag-teal">تم التحقق آلياً</span>
+            <span>د. أحمد الشناوي</span>
+            <span><span class="tag tag-sky">🩺 كشف: 42</span> <span class="tag tag-purple">🔁 متابعة: 18</span> <span class="tag tag-teal">⚡ جلسات: 64</span></span>
           </div>
           <div class="ui-row">
-            <span>قوالب تقارير جاهزة لكل جهاز + إرفاق صور الأشعة وطباعة A4 وإرسال واتساب</span>
-            <span class="tag tag-sky">اعتماد فوري</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- CHAPTER 07: FINANCIAL COMMAND, CONTRACTS & MONTHLY SEPARATION -->
-  <section class="chapter" data-chapter="7" data-label="07. الإدارة المالية، التعاقدات، وفصل الشهور">
-    <div class="split-layout">
-      <div class="right-narrative">
-        <div class="eyebrow">07. الإدارة المالية، التعاقدات، وفصل الشهور</div>
-        <h2 class="chap-title">ضبط مالي كامل، تعاقدات شركات، ومزامنة جوجل شيت</h2>
-        <p class="chap-desc">يقضي على التسرب المالي ويفصل حسابات كل شهر ويطبع مطالبات الشركات بضغطة زر</p>
-        <div class="check-list">
-          <div class="check-item" data-step="0">
-            <div class="chk-badge">✓</div>
-            <div class="chk-text">إدارة تعاقدات الشركات والتأمين بحساب آلي للخصم وحصة المريض ومطالبات التحصيل</div>
-          </div>
-          <div class="check-item" data-step="1">
-            <div class="chk-badge">✓</div>
-            <div class="chk-text">فصل مالي مستقل لكل شهر من شهور السنة (إيرادات، مصروفات، كشوفات، جلسات)</div>
-          </div>
-          <div class="check-item" data-step="2">
-            <div class="chk-badge">✓</div>
-            <div class="chk-text">مزامنة حية ثنائية الاتجاه مع Google Sheets لمتابعة الحجوزات والحسابات لحظياً</div>
-          </div>
-        </div>
-      </div>
-      <div class="left-mockups">
-        <div class="ui-card" data-card="0">
-          <div class="ui-card-hdr">
-            <div class="ui-card-title">💳 فواتير الكاش وتعاقدات الشركات ومطالبات التأمين</div>
-            <div class="ui-pill-bar"></div>
-          </div>
-          <div class="ui-row row-hl">
-            <span>تعاقد نقابة المهندسين · خصم تعاقد 20% · تحمل الشركة 80%</span>
-            <span class="tag tag-teal">مطالبة تحصيل جاهزة</span>
-          </div>
-          <div class="ui-row">
-            <span>فلترة وطباعة فاتورة تحصيل باسم المريض أو الشركة (كاش / تعاقدات)</span>
-            <span class="tag tag-sky">سند رسمي معتمد</span>
+            <span>د. سارة المنصور</span>
+            <span><span class="tag tag-sky">🩺 كشف: 35</span> <span class="tag tag-purple">🔁 متابعة: 21</span> <span class="tag tag-teal">⚡ جلسات: 48</span></span>
           </div>
         </div>
         <div class="ui-card" data-card="1">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">📊 فصل حسابات الـ 12 شهراً + ربط Google Sheets المزدوج</div>
-            <span class="tag tag-teal">Google Sheets متصل ✓</span>
+            <div class="ui-card-title">🏦 معادلة رصيد الخزنة الفعلي وتقفيل الوردية</div>
+            <span class="tag tag-amber">مطابق بالقرش ✓</span>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px">
-            <div class="ui-row row-hl" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px">
-              <span style="font-size:15px;color:var(--muted)">إيرادات الشهر</span>
-              <strong style="font-size:24px;color:var(--teal);font-family:monospace">EGP 184,500</strong>
-            </div>
-            <div class="ui-row" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px">
-              <span style="font-size:15px;color:var(--muted)">مصروفات التشغيل</span>
-              <strong style="font-size:24px;color:var(--amber);font-family:monospace">EGP 41,200</strong>
-            </div>
-            <div class="ui-row" style="margin:0;flex-direction:column;align-items:flex-start;gap:4px">
-              <span style="font-size:15px;color:var(--muted)">الكشوفات والجلسات</span>
-              <strong style="font-size:24px;color:var(--sky);font-family:monospace">642 حالة</strong>
-            </div>
-          </div>
-          <div class="ui-row">
-            <span>أرشيف مستقل لكل شهر (يناير — ديسمبر) + تقرير يومي وشهري مفصّل للطباعة</span>
-            <span class="tag tag-purple">دقة 100%</span>
-          </div>
+          <div class="ui-row"><span>الرصيد الافتتاحي + المحصّل (كاش + فيزا + محافظ)</span><span class="tag tag-emerald">تجميع آلي فوري</span></div>
+          <div class="ui-row row-hl"><span>تقفيل الوردية: أسماء الحالات + الإجراء + القيمة + جرد الدرج + إجمالي VAT</span><span class="tag tag-teal">تقرير معتمد</span></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CHAPTER 08: BIOMETRIC HR & DOCTOR COMMISSIONS (Matches uploaded WebM Chapter 06!) -->
-  <section class="chapter" data-chapter="8" data-label="08. الموارد البشرية وعمولات الأطباء">
+  <!-- ==================== CHAPTER 09: HR, FINGERPRINT EXCEL & DOCTOR COMMISSIONS ==================== -->
+  <section class="chapter" data-chapter="9" data-label="09. الموارد البشرية، البصمة، ونسب الأطباء">
     <div class="split-layout">
       <div class="right-narrative">
-        <div class="eyebrow">08. الموارد البشرية وعمولات الأطباء</div>
-        <h2 class="chap-title">إدارة الموارد البشرية بالبصمة ونظام نسب وعمولات الأطباء</h2>
-        <p class="chap-desc">حضور وانصراف، جزاءات ومكافآت، مسير رواتب تلقائي، وتسويات الأطباء المعتمدة</p>
+        <div class="eyebrow">09. الموارد البشرية (HR)، شيت البصمة، ومستحقات الأطباء</div>
+        <h2 class="chap-title">رفع شيت البصمة إكسل، مسير الرواتب، ونسب الأطباء الآلية</h2>
+        <p class="chap-desc">وداعاً لحساب الرواتب وعمولات الأطباء يدوياً كل نهاية شهر</p>
         <div class="check-list">
           <div class="check-item" data-step="0">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">تتبع الحضور والانصراف بالبصمة البيومترية والتأخيرات والجزاءات والمكافآت</div>
+            <div class="chk-text">رفع شيت جهاز البصمة من Excel مباشرة لحساب أيام الحضور والتأخيرات والإضافي والخصومات تلقائياً</div>
           </div>
           <div class="check-item" data-step="1">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">حساب مسير الرواتب الشهري آلياً وإصدار قسائم الرواتب وتصدير Excel بضغطة زر</div>
+            <div class="chk-text">إصدار مسير الرواتب الشهري وقسائم المرتبات لكل موظف مع تصدير Excel وطباعة فورية</div>
           </div>
           <div class="check-item" data-step="2">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">احتساب نسب وعمولات الأطباء من الكشوفات وتحويلات المعمل والأشعة بسند معتمد</div>
+            <div class="chk-text">احتساب دقيق لنسب ومستحقات كل طبيب (نسبة % أو مبلغ ثابت — كاش + تعاقد + تحويلات معمل وأشعة)</div>
           </div>
         </div>
       </div>
       <div class="left-mockups">
         <div class="ui-card" data-card="0">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🪪 نظام الموارد البشرية بالبصمة ومسير الرواتب الشهري</div>
-            <div class="ui-pill-bar"></div>
+            <div class="ui-card-title">👥 استيراد شيت البصمة Excel واحتساب المرتبات</div>
+            <span class="tag tag-teal">HR Payroll</span>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 145px;gap:16px;align-items:center">
-            <div>
-              <div class="ui-row"><span>الحضور والانصراف بالبصمة البيومترية</span><span class="tag tag-teal">42 / 42 موظف</span></div>
-              <div class="ui-row"><span>الورديات، التأخيرات، الجزاءات والمكافآت</span><span class="tag tag-sky">ربط تلقائي بالراتب</span></div>
-              <div class="ui-row" style="margin-bottom:0"><span>مسير الرواتب الشهري جاهز للتصدير</span><span class="tag tag-teal">معتمد Excel</span></div>
-            </div>
-            <div style="height:145px;border-radius:18px;background:#f0fdfa;border:1.8px solid #99f6e4;display:flex;align-items:center;justify-content:center">
-              <svg width="86" height="86" viewBox="0 0 80 80" fill="none">
-                <path d="M22 44 C22 28, 58 28, 58 44" stroke="#0d9488" stroke-width="3" stroke-linecap="round"/>
-                <path d="M16 48 C16 20, 64 20, 64 48" stroke="#0d9488" stroke-width="3" stroke-linecap="round"/>
-                <path d="M28 52 C28 36, 52 36, 52 52" stroke="#0d9488" stroke-width="3" stroke-linecap="round"/>
-                <path d="M35 56 C35 44, 45 44, 45 56" stroke="#0d9488" stroke-width="3" stroke-linecap="round"/>
-                <line x1="10" y1="40" x2="70" y2="40" stroke="#0284c7" stroke-width="2.5"/>
-              </svg>
-            </div>
-          </div>
+          <div class="ui-row row-hl"><span>رفع شيت البصمة الشهري (Excel / CSV)</span><span class="tag tag-emerald">قراءة وحفظ فوري ✓</span></div>
+          <div class="ui-row"><span>الحضور، التأخيرات، الإضافي، السلف والجزاءات</span><span class="tag tag-sky">ربط آلي بالراتب</span></div>
+          <div class="ui-row"><span>مسير الرواتب الشهري + قسيمة راتب لكل موظف</span><span class="tag tag-teal">تصدير Excel</span></div>
         </div>
         <div class="ui-card" data-card="1">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🩺 نظام نسب وعمولات الأطباء وكشف الحساب الرسمي</div>
-            <div class="ui-pill-bar"></div>
+            <div class="ui-card-title">🩺 كشف مستحقات ونسب الأطباء (كاش + تعاقد)</div>
+            <span class="tag tag-sky">بدون إكسل خارجي</span>
           </div>
-          <div class="ui-row"><span>نسبة كشوفات وجلسات العيادة التخصصية</span><span><strong style="color:var(--sky);margin-left:20px">45%</strong> <strong style="font-family:monospace">EGP 31,500</strong></span></div>
-          <div class="ui-row"><span>عمولة إحالات معمل التحاليل (LIS)</span><span><strong style="color:var(--sky);margin-left:20px">15%</strong> <strong style="font-family:monospace">EGP 8,400</strong></span></div>
-          <div class="ui-row"><span>عمولة إحالات مركز الأشعة (RIS)</span><span><strong style="color:var(--sky);margin-left:20px">15%</strong> <strong style="font-family:monospace">EGP 12,600</strong></span></div>
-          <div class="ui-row row-hl" style="background:#eff6ff;border-color:var(--sky)">
-            <span style="font-weight:900">صافي مستحقات الطبيب للصرف (سند معتمد)</span>
-            <strong style="font-size:23px;color:var(--sky);font-family:monospace">EGP 52,500</strong>
-          </div>
+          <div class="ui-row"><span>نسبة كشوفات وجلسات العيادة + عمولة إحالات المعمل والأشعة</span><span class="tag tag-teal">نسبة % أو ثابت</span></div>
+          <div class="ui-row row-hl"><span>سند صرف مستحقات الطبيب معتمد ومطابق لإيرادات النظام</span><span class="tag tag-purple">طباعة فورية</span></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CHAPTER 09: 4 WAREHOUSES, MULTI-BRANCH ISOLATION & FREE ENCRYPTED BACKUP -->
-  <section class="chapter" data-chapter="9" data-label="09. المخازن الأربعة، تعدد الفروع، والأمان">
+  <!-- ==================== CHAPTER 10: WAREHOUSE, PHARMACY, BRANCHES & SECURITY ==================== -->
+  <section class="chapter" data-chapter="10" data-label="10. المخازن، الصيدلية، الفروع المعزولة، والأمان">
     <div class="split-layout">
       <div class="right-narrative">
-        <div class="eyebrow">09. المخازن الأربعة، تعدد الفروع المعزول، والأمان</div>
-        <h2 class="chap-title">مخازن ذكية، فروع معزولة 100%، ونسخ احتياطي مشفّر</h2>
-        <p class="chap-desc">تحكم كامل في المستلزمات وتواريخ الصلاحية وتوسع بلا حدود بدون رسوم استضافة</p>
+        <div class="eyebrow">10. المخازن الأربعة، الصيدلية، المشتريات، والفروع المعزولة</div>
+        <h2 class="chap-title">رقابة كاملة على المخزون، فروع معزولة 100%، وسجل تدقيق</h2>
+        <p class="chap-desc">حماية كاملة للأموال والمستلزمات مع قائمة صلاحيات ذكية موحدة لكل مستخدم في الشريط العلوي</p>
         <div class="check-list">
           <div class="check-item" data-step="0">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">4 مخازن فرعية للمستهلكات والأسنان والمعمل والأشعة بتنبيهات النقص والصلاحية FEFO</div>
+            <div class="chk-text">4 مخازن فرعية (طبي، أسنان، كواشف معمل، أشعة) + صيدلية ومشتريات بسياسة الصلاحية FEFO ومنع الهالك</div>
           </div>
           <div class="check-item" data-step="1">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">إضافة وتفعيل فروع جديدة بسهولة مع عزل 100% لبيانات وحسابات وإيرادات كل فرع</div>
+            <div class="chk-text">تعدد فروع معزول 100% + أيقونة «🧭 صلاحياتي وأدواتي» العلوية المنظمة لكل دور + تعليمات تشغيل مرتبة</div>
           </div>
           <div class="check-item" data-step="2">
             <div class="chk-badge">✓</div>
-            <div class="chk-text">يعمل سحابياً وأوفلاين مجاناً بخزنة نسخ احتياطي مشفّر AES-256 ودعم عربي / English</div>
+            <div class="chk-text">سجل تدقيق ورقابة كامل (Audit Log) لكل تعديل أو حذف أو خصم + خزنة نسخ احتياطي مشفّر AES-256</div>
           </div>
         </div>
       </div>
       <div class="left-mockups">
         <div class="ui-card" data-card="0">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">📦 محرك المخازن الفرعية الأربعة + الصرف وتنبيهات الصلاحية (FEFO)</div>
-            <div class="ui-pill-bar"></div>
+            <div class="ui-card-title">📦 المخازن الأربعة (FEFO) + المشتريات + الصيدلية</div>
+            <span class="tag tag-teal">صفر هالك</span>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
             <div class="ui-row" style="margin:0"><span>1. المخزن الطبي الرئيسي</span><span class="tag tag-teal">GRN</span></div>
             <div class="ui-row" style="margin:0"><span>2. مستلزمات العيادات والأسنان</span><span class="tag tag-sky">متوازن</span></div>
-            <div class="ui-row" style="margin:0"><span>3. كواشف وأنابيب المعمل</span><span class="tag tag-amber">طلب شراء آلي</span></div>
-            <div class="ui-row" style="margin:0"><span>4. أفلام وصبغات الأشعة</span><span class="tag tag-teal">FEFO نشط</span></div>
+            <div class="ui-row" style="margin:0"><span>3. كواشف المعمل</span><span class="tag tag-amber">تنبيه نقص</span></div>
+            <div class="ui-row" style="margin:0"><span>4. الصيدلية وأفلام الأشعة</span><span class="tag tag-emerald">FEFO نشط</span></div>
           </div>
-          <div class="ui-row row-hl">
-            <span>أذون استلام موردين · صرف داخلي للأقسام · جرد فعلي وتسوية فروقات</span>
-            <span class="tag tag-teal">صفر هالك</span>
-          </div>
+          <div class="ui-row row-hl"><span>ربط مباشر بين أوامر الشراء والمصروفات والخزنة بدون أي أرصدة وهمية</span><span class="tag tag-teal">حقيقي 100%</span></div>
         </div>
         <div class="ui-card" data-card="1">
           <div class="ui-card-hdr">
-            <div class="ui-card-title">🏢 تعدد الفروع المعزول 100% + خزنة التشفير المجانية AES-256</div>
-            <span class="tag tag-purple">عربي / English</span>
+            <div class="ui-card-title">🛡️ الحوكمة والأمان (RBAC • Audit Log • AES-256 • Multi-Branch)</div>
+            <span class="tag tag-purple">مؤمّن بالكامل</span>
           </div>
-          <div class="ui-row row-hl">
-            <span>الفرع الرئيسي نشط · إمكانية إنشاء وتفعيل أي فرع جديد ببيانات وحسابات مستقلة تماماً</span>
-            <span class="tag tag-sky">عزل 100%</span>
-          </div>
-          <div class="ui-row">
-            <span>تخزين سحابي وأوفلاين آمن + نسخ احتياطي مشفّر AES-256 على جهازك بدون اشتراك شهري</span>
-            <span class="tag tag-teal">أمان كامل</span>
-          </div>
+          <div class="ui-row"><span>بداية نظيفة 0 (بدون بيانات وهمية) + تعدد فروع معزول تماماً</span><span class="tag tag-sky">Multi-Tenant</span></div>
+          <div class="ui-row row-hl"><span>توثيق كل عملية تعديل/حذف في سجل التدقيق + نسخ احتياطي مشفّر</span><span class="tag tag-emerald">AES-256 ✓</span></div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CHAPTER 10: GRAND FINALE CTA -->
-  <section class="chapter" data-chapter="10" data-label="10. نظام الوجيه الطبي المتكامل">
-    <div class="hero-wrap">
-      <div class="hero-icon">
-        <svg viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#0d9488" stroke-width="4.8" stroke-linecap="round"/></svg>
+  <!-- ==================== CHAPTER 11: COMPETITIVE COMPARISON (NAMED COMPETITORS!) ==================== -->
+  <section class="chapter" data-chapter="11" data-label="11. مقارنة نظام الوجيه بأشهر أنظمة السوق">
+    <div class="comp-wrap">
+      <div style="text-align:center;margin-bottom:18px">
+        <div class="eyebrow" style="margin-bottom:4px">11. مقارنة موضوعية وصريحة بأشهر الأنظمة في السوق المحلي والخليجي</div>
+        <h2 class="chap-title" style="font-size:44px;margin-bottom:6px">لماذا يختار أصحاب المراكز الطبية «نظام الوجيه»؟</h2>
       </div>
-      <div style="font-size:26px;font-weight:800;color:var(--teal);margin-bottom:8px">نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP</div>
-      <h2 class="hero-title" style="font-size:62px">كل تفاصيل منظومتك الطبية في نظام واحد ذكي ومتكامل</h2>
-      <p class="hero-sub" style="margin-bottom:34px">
-        ريسبشن وحجوزات و CRM &nbsp;·&nbsp; عيادات تخصصية وأسنان و EMR 360° &nbsp;·&nbsp; معامل LIS Pro وأشعة RIS &nbsp;·&nbsp; حسابات وتعاقدات وموارد بشرية ومخازن وفروع معزولة
+      <table class="comp-table">
+        <thead>
+          <tr>
+            <th style="width:28%">الميزة التشغيلية والمالية</th>
+            <th class="col-win" style="width:18%">🏆 نظام الوجيه (v4.16)</th>
+            <th style="width:14%">Odoo (أودو)</th>
+            <th style="width:14%">CodeZone (كود زون)</th>
+            <th style="width:13%">Vezeeta / Clinido</th>
+            <th style="width:13%">برامج سطح المكتب</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>جاهزية طبية فورية من اليوم الأول (عيادات + معمل + أشعة + أسنان + صيدلية)</td>
+            <td class="col-win">✅ جاهز في نفس اليوم</td>
+            <td>⚠️ يحتاج شهور تخصيص</td>
+            <td>✅ متوفر بتكلفة عالية</td>
+            <td>❌ حجوزات فقط</td>
+            <td>⚠️ موديولات متفرقة</td>
+          </tr>
+          <tr>
+            <td>تعدد العملات الخليجية (8 دول) + ضريبة VAT + باركود ZATCA QR + طباعة AR/EN</td>
+            <td class="col-win">✅ مدمج بضغطة زر</td>
+            <td>⚠️ إضافات مدفوعة</td>
+            <td>⚠️ حسب الباقة</td>
+            <td>❌ غير مكتمل</td>
+            <td>❌ غير مدعوم</td>
+          </tr>
+          <tr>
+            <td>أكواد ICD-10 &amp; CPT + إقرار التوقيع الإلكتروني (Canvas) + منع تضارب Time Slots</td>
+            <td class="col-win">✅ مدمج بالكامل</td>
+            <td>❌ غير طبي أصلاً</td>
+            <td>✅ متوفر للمستشفيات</td>
+            <td>⚠️ جزئي</td>
+            <td>❌ غير متوفر</td>
+          </tr>
+          <tr>
+            <td>استيراد شيت الإكسل الشهري + إجراءات اليوم بيومه + مجمّع حالات كل طبيب + الخزنة</td>
+            <td class="col-win">✅ تلقائي 100% بالقرش</td>
+            <td>❌ معقد ويحتاج مبرمج</td>
+            <td>⚠️ يدوي / تقارير ثابتة</td>
+            <td>❌ لا يوجد محاسبة كاملة</td>
+            <td>❌ يدوي بالكامل</td>
+          </tr>
+          <tr>
+            <td>الموارد البشرية (شيت البصمة والمرتبات) + 4 مخازن FEFO + نسب الأطباء</td>
+            <td class="col-win">✅ الكل في نظام واحد</td>
+            <td>⚠️ باقات إضافية غالية</td>
+            <td>✅ باقة Enterprise</td>
+            <td>❌ غير موجود</td>
+            <td>❌ برامج منفصلة</td>
+          </tr>
+          <tr>
+            <td>سهولة الاستخدام في زحمة الاستقبال + التكلفة السنوية للمركز</td>
+            <td class="col-win">🏆 الأسهل والأوفر (50–70%)</td>
+            <td>❌ معقد وتكلفة مرتفعة</td>
+            <td>⚠️ تكلفة تأسيس عالية</td>
+            <td>⚠️ عمولات واشتراكات</td>
+            <td>❌ مهدد بالفيروسات</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ==================== CHAPTER 12: GRAND FINALE CTA ==================== -->
+  <section class="chapter" data-chapter="12" data-label="12. ابدأ تجربتك المباشرة الآن">
+    <div class="hero-wrap">
+      <div class="hero-badge"><span>🚀</span><span>نظام طبي عربي عالمي — جاهز لمصر والسعودية والإمارات والكويت والخليج</span></div>
+      <h2 class="hero-title" style="font-size:60px">منظومتك الطبية بالكامل في نظام واحد سريع ومربح</h2>
+      <p class="hero-sub" style="margin-bottom:28px">
+        استقبال وقوائم يومية/شهرية &nbsp;·&nbsp; مواعيد Time Slots وتوقيع إلكتروني &nbsp;·&nbsp; أطباء وICD-10 وروشتة AR/EN &nbsp;·&nbsp; أسنان ومعمل وأشعة &nbsp;·&nbsp; فاتورة ZATCA QR وVAT &nbsp;·&nbsp; إكسل وخزنة بالقرش وHR ومخازن
       </p>
-      <div style="background:#ffffff;border:2.6px solid var(--teal);border-radius:26px;padding:34px 76px;box-shadow:0 18px 42px rgba(13,148,136,0.13);max-width:1040px;width:100%">
-        <div style="font-size:40px;font-weight:900;color:var(--navy);margin-bottom:10px">احجز عرض تجريبي مباشر لمركزك الآن</div>
-        <div style="font-size:25px;font-weight:800;color:var(--teal);margin-bottom:14px">جاهز للتشغيل الفوري بهوية واسم وشعار عيادتك أو مركزك الطبي</div>
-        <div style="font-size:22px;font-weight:700;color:var(--muted);font-family:ui-monospace,SFMono-Regular,monospace;direction:ltr">hassan-wajih-ai.github.io/al-wagih-clinic</div>
+      <div style="background:#ffffff;border:2.6px solid var(--teal);border-radius:28px;padding:34px 72px;box-shadow:0 18px 42px rgba(13,148,136,0.14);max-width:1080px;width:100%">
+        <div style="font-size:40px;font-weight:900;color:var(--navy);margin-bottom:10px">جرّب النظام الحي بنفسك الآن واحجز نسختك الخاصة</div>
+        <div style="font-size:24px;font-weight:800;color:var(--teal-dark);margin-bottom:16px">يُسلّم بهوية واسم وشعار مركزك مع دعم سحابي كامل وعزل فروع 100%</div>
+        <div style="display:inline-flex;align-items:center;gap:14px;padding:10px 28px;border-radius:999px;background:var(--teal-soft);border:1.8px solid var(--teal);font-size:24px;font-weight:900;color:var(--teal-dark);font-family:ui-monospace,monospace;direction:ltr">
+          https://al-wagih-clinic.vercel.app
+        </div>
       </div>
     </div>
   </section>
@@ -991,111 +997,293 @@
   <div class="subtitle-bar" id="subtitleBar">
     <div class="subtitle-text" id="subtitleText">
       <span class="subtitle-lead" id="subLead">أهلاً بيك</span>
-      <span id="subRest">في نظام الوجيه الطبي المتكامل — ست بوابات تشغيلية مستقلة بهوية واسم مركزك.</span>
+      <span id="subRest">في نظام الوجيه الطبي المتكامل — المنظومة العربية الأحدث لإدارة العيادات والمراكز والمستشفيات.</span>
     </div>
+  </div>
+</div>
+
+<!-- Light Interactive Cinema Video Control Bar -->
+<div class="cinema-hud" id="cinemaHud">
+  <button type="button" class="hud-btn primary" id="btnPlayPause" onclick="toggleAutoPlay()">▶️ تشغيل الفيديو تلقائياً</button>
+  <button type="button" class="hud-btn" id="btnVoice" onclick="toggleVoiceover()">🔇 تعليق صوتي عربي</button>
+  <button type="button" class="hud-btn" onclick="stepSegment(-1)">⏭️ السابق</button>
+  <span class="hud-counter" id="navCounter">1 / 35</span>
+  <button type="button" class="hud-btn" onclick="stepSegment(1)">التالي ⏮️</button>
+  <select class="hud-select" id="chapterJump" onchange="jumpToChapter(Number(this.value))" title="الانتقال لفصل محدد">
+    <option value="1">01. البداية و 3 أوضاع تشغيل</option>
+    <option value="2">02. الاستقبال والقوائم و Time Slots</option>
+    <option value="3">03. الطبيب و ICD-10 والروشتة AR/EN</option>
+    <option value="4">04. بوابة طب الأسنان (32 سن)</option>
+    <option value="5">05. المعامل (LIS Pro)</option>
+    <option value="6">06. الأشعة التشخيصية (RIS)</option>
+    <option value="7">07. الخليج: 8 عملات + VAT + ZATCA QR</option>
+    <option value="8">08. المحاسبة + الإكسل + مجمّع الأطباء</option>
+    <option value="9">09. الموارد البشرية والبصمة والنسب</option>
+    <option value="10">10. المخازن والفروع والأمان</option>
+    <option value="11">11. مقارنة: الوجيه vs Odoo &amp; CodeZone</option>
+    <option value="12">12. الختام والرابط الحي</option>
+  </select>
+  <button type="button" class="hud-btn" onclick="openFeaturesDeckModal()">📋 دليل كل المميزات (PDF)</button>
+  <button type="button" class="hud-btn" onclick="toggleFullscreen()">⛶ ملء الشاشة</button>
+  <a href="../index.html" class="hud-btn">🏠 فتح السيستم</a>
+</div>
+
+<!-- Printable Full Features & Sales Script Modal -->
+<div class="deck-modal" id="deckModal" onclick="if(event.target===this) closeFeaturesDeckModal()">
+  <div class="deck-sheet" dir="rtl">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid var(--border);padding-bottom:14px">
+      <div>
+        <h2 style="font-size:22px;font-weight:900;color:var(--navy)">📋 الدليل الكامل لعرض مميزات «نظام الوجيه الطبي v4.16» على الإدارات والمشترين</h2>
+        <p style="font-size:13px;color:var(--muted);font-weight:700">كل قسم وميزاته بالترتيب + مقارنة صريحة مع Odoo و CodeZone و Vezeeta و Clinido — جاهز للطباعة أو الحفظ كـ PDF</p>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="hud-btn primary" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+        <button type="button" class="hud-btn" onclick="closeFeaturesDeckModal()">✕ إغلاق</button>
+      </div>
+    </div>
+    <div class="deck-grid" id="deckGridBody"></div>
   </div>
 </div>
 
 <script>
 const SEGMENTS_META = [
-  { chap: 1, sub: 0, lead: "بتدير مركز طبي، أو مركز أشعة، أو معمل تحاليل، أو عيادة أسنان؟", rest: "وعايز سيستم ذكي يربط كل الأقسام في شاشة واحدة؟" },
-  { chap: 1, sub: 1, lead: "أهلاً بيك", rest: "في نظام الوجيه الطبي المتكامل — ست بوابات تشغيلية مستقلة بهوية واسم مركزك." },
+  // Ch 1
+  { chap: 1, sub: 0, dur: 6500, lead: "بتدير عيادة، مركز طبي، مستشفى، معمل تحاليل أو مركز أشعة؟", rest: "وعايز سيستم ذكي يجمع كل الأقسام في شاشة واحدة سريعة ومشرقة؟" },
+  { chap: 1, sub: 1, dur: 6500, lead: "أهلاً بيك في نظام الوجيه الطبي المتكامل v4.16:", rest: "3 أوضاع تشغيل مرنة، و6 بوابات مستقلة، وجاهز للسوق المصري والخليجي والدولي بهوية مركزك." },
 
-  { chap: 2, sub: 0, lead: "البداية من الريسبشن والحجوزات:", rest: "جداول أسبوعية لكل الأطباء، وتوزيع ذكي لتمنتاشر غرفة كشف بدون أي تعارض." },
-  { chap: 2, sub: 1, lead: "أول ما المريض يوصل", rest: "بتطلعله تذكرة انتظار على شاشة التلفزيون بنداء صوتي عربي، ومتابعة دوره بالكيو آر كود." },
-  { chap: 2, sub: 2, lead: "وكمان حجز باقات الجلسات المتكررة", rest: "وقائمة انتظار ذكية وتأكيد فوري عبر واتساب بضغطة زر للقضاء على الغياب." },
+  // Ch 2
+  { chap: 2, sub: 0, dur: 6500, lead: "في الاستقبال وقوائم العيادات:", rest: "شريط جانبي للتاريخ بعرض يومي وأسبوعي وشهري يعزل حالات الحجز والتأكيد كل يوم بيومه بدون أي لخبطة." },
+  { chap: 2, sub: 1, dur: 6500, lead: "مع جدول المواعيد الزمنية للأطباء Time Slots:", rest: "توزيع المواعيد كل 15 أو 30 دقيقة ومنع تلقائي لتضارب حجز مريضين في نفس الوقت عند نفس الطبيب." },
+  { chap: 2, sub: 2, dur: 6500, lead: "وإقرار موافقة المريض بالتوقيع الإلكتروني:", rest: "يوقّع المريض على التابلت أو بالماوس وتنطبع نسخته A4 ثنائية اللغة، مع سجل مرضى موحّد باستيراد إكسل." },
 
-  { chap: 3, sub: 0, lead: "جوه غرفة الطبيب:", rest: "ملف طبي موحّد تلتماية وستين درجة بيعرض التاريخ المرضي، العلامات الحيوية، وتنبيهات الحساسية." },
-  { chap: 3, sub: 1, lead: "روشتة إلكترونية ذكية", rest: "فيها أكتر من مية وأربعة وعشرين دواء بالجرعات الجاهزة، واتنين وتمانين إجراء عيادات تخصصي." },
-  { chap: 3, sub: 2, lead: "وطلب فحوصات المعمل والأشعة إلكترونياً", rest: "بتسمّع في نفس اللحظة، مع طباعة الروشتة والتقارير الطبية الرسمية باسم مركزك." },
+  // Ch 3
+  { chap: 3, sub: 0, dur: 6500, lead: "داخل غرفة الطبيب:", rest: "ملف طبي 360 درجة مدمج فيه قاموس أكواد التشخيص القياسية ICD-10 وأكواد الخدمات CPT المعتمدة في تأمينات الخليج." },
+  { chap: 3, sub: 1, dur: 6500, lead: "روشتة إلكترونية ذكية ثنائية اللغة (عربي + English):", rest: "مع فاحص التداخلات الدوائية وطباعة فورية بمقاس A4 أو حراري 80mm أو إرسال مباشر على واتساب." },
+  { chap: 3, sub: 2, dur: 6000, lead: "وطلبات المعمل والأشعة والعمليات:", rest: "تسمّع في نفس اللحظة في قسمها مع متابعة كاملة لنتائج المريض السابقة." },
 
-  { chap: 4, sub: 0, lead: "ولعيادات ومراكز طب الأسنان:", rest: "بوابة مستقلة تماماً بمخطط تفاعلي لاتنين وتلاتين سنة لتوثيق التسوس والحشو والعصب والزراعة." },
-  { chap: 4, sub: 1, lead: "طلبات أشعة الأسنان بضغطة زر", rest: "زي أشعة البانوراما والمقطعية ثلاثية الأبعاد سي بي سي تي والأشعة الذروية." },
-  { chap: 4, sub: 2, lead: "مع قوالب روشتات أسنان سريعة", rest: "وطلب تحاليل السيولة والسكر قبل الجراحة، ومتابعة خطة علاج المريض بالكامل." },
+  // Ch 4
+  { chap: 4, sub: 0, dur: 6000, lead: "ولعيادات ومراكز طب الأسنان:", rest: "بوابة مستقلة تماماً بمخطط تفاعلي لـ 32 سن بنظام FDI لتوثيق التسوس والحشو والعصب والتركيبات والزراعة." },
+  { chap: 4, sub: 1, dur: 6000, lead: "طلبات أشعة البانوراما والـ CBCT بضغطة زر:", rest: "مع خطة علاج وتسعير مفصل لكل سن، وطلب تحاليل السيولة والسكر قبل الجراحة." },
+  { chap: 4, sub: 2, dur: 5500, lead: "وروشتات أسنان جاهزة وسريعة:", rest: "تغني عيادة الأسنان عن شراء أي برنامج منفصل." },
 
-  { chap: 5, sub: 0, lead: "وفي منظومة المعامل المستقلة:", rest: "أكتر من ميتين تحليل بقيم مرجعية آلية، وباركود حراري وألوان أنابيب السحب لمنع أي خطأ." },
-  { chap: 5, sub: 1, lead: "مقارنة تلقائية بالنتائج السابقة دلتا تشيك", rest: "وإنذار فوري للقيم الحرجة، وطباعة كل تحاليل المريض في تقرير مجمّع أنيق واحد." },
-  { chap: 5, sub: 2, lead: "وإدارة كاملة للتحاليل المحوّلة للمعامل المرجعية", rest: "بحساب التكلفة وصافي الربح، وإرسال النتيجة المعتمدة للمريض فوراً على واتساب." },
+  // Ch 5
+  { chap: 5, sub: 0, dur: 6500, lead: "وفي منظومة المعامل المستقلة LIS Pro:", rest: "أكتر من 200 تحليل بمعدلات مرجعية حسب السن والنوع، وباركود حراري وألوان أنابيب السحب لمنع الأخطاء." },
+  { chap: 5, sub: 1, dur: 6500, lead: "مقارنة تلقائية بالنتائج السابقة Delta Check:", rest: "وإنذار فوري للقيم الحرجة، وحساب زمن إخراج النتيجة TAT بدقة." },
+  { chap: 5, sub: 2, dur: 6000, lead: "وبوابة نتائج المريض بالـ QR والواتساب:", rest: "تقرير مجمّع أنيق لكل تحاليل المريض، وإدارة كاملة للتحاليل المحوّلة للمعامل المرجعية." },
 
-  { chap: 6, sub: 0, lead: "ولمراكز الأشعة التشخيصية:", rest: "بوابة متكاملة فيها مية وسبعين فحص للمقطعية والرنين والأشعة الرقمية والسونار والدوبلر." },
-  { chap: 6, sub: 1, lead: "بروتوكول أمان الصبغة الإلزامي", rest: "بيتحقق آلياً من وظايف الكلى الكرياتينين وساعات الصيام والحساسية قبل أي فحص بالصبغة." },
-  { chap: 6, sub: 2, lead: "مع قوالب تقارير إشعاعية جاهزة", rest: "وإرفاق صور الفحص وطباعة التقرير الرسمي وإيصالات حسابات مستقلة لمركز الأشعة." },
+  // Ch 6
+  { chap: 6, sub: 0, dur: 6000, lead: "ولمراكز الأشعة التشخيصية RIS:", rest: "170 فحص للمقطعية والرنين والسونار والدوبلر والأشعة الرقمية مع جدولة الأجهزة لمنع التضارب." },
+  { chap: 6, sub: 1, dur: 6000, lead: "بروتوكول أمان الصبغة الإلزامي:", rest: "يتحقق آلياً من وظائف الكلى الكرياتينين وساعات الصيام والحساسية قبل أي فحص بالصبغة." },
+  { chap: 6, sub: 2, dur: 6000, lead: "مع قوالب تقارير إشعاعية معتمدة:", rest: "ودعم روابط عارض صور الأشعة DICOM Viewer وطباعة التقرير الرسمي بضغطة زر." },
 
-  { chap: 7, sub: 0, lead: "وفي المركز المالي وحسابات الشركات:", rest: "إدارة تعاقدات التأمين والنقابات بحساب آلي لنسبة الخصم وحصة المريض ومطالبات التحصيل." },
-  { chap: 7, sub: 1, lead: "فصل مالي كامل لكل شهر من شهور السنة", rest: "يعرض إيرادات ومصروفات وكشوفات وجلسات ومتابعات كل شهر لوحده بتقارير يومية وشهرية." },
-  { chap: 7, sub: 2, lead: "ومزامنة حية ثنائية الاتجاه مع شيتات جوجل", rest: "لمتابعة الحجوزات وتأكيد الكشوفات والإيرادات لحظة بلحظة من أي مكان." },
+  // Ch 7
+  { chap: 7, sub: 0, dur: 6500, lead: "والأقوى للبيع في مصر والسعودية والإمارات والخليج:", rest: "تبديل فوري لكل فرع بين 8 دول وعملات (جنيه، ريال سعودي، درهم، دينار كويتي، ريال قطري، عُماني، بحريني، ودولار)." },
+  { chap: 7, sub: 1, dur: 6500, lead: "محرّك ضريبة القيمة المضافة VAT الدقيق:", rest: "يدعم شامل الضريبة، غير شامل الضريبة، والإعفاء الضريبي للمواطن السعودي أو الخدمات الطبية المعفاة." },
+  { chap: 7, sub: 2, dur: 7000, lead: "وباركود هيئة الزكاة السعودية ZATCA Phase-1 QR:", rest: "مطبوع على الفاتورة الضريبية المبسطة ثنائية اللغة ويعمل أوفلاين 100% على طابعات الشبكة الحرارية و A4." },
 
-  { chap: 8, sub: 0, lead: "ومش بس كده — في الموارد البشرية:", rest: "متابعة الحضور والانصراف بالبصمة، والورديات، والتأخيرات، والجزاءات، والمكافآت لكل الموظفين." },
-  { chap: 8, sub: 1, lead: "إصدار مسير الرواتب الشهري آلياً", rest: "وقسائم رواتب رسمية وتصدير فوري لملف إكسل بضغطة زر." },
-  { chap: 8, sub: 2, lead: "والسيستم بيحسب نسب وعمولات الأطباء تلقائياً", rest: "من الكشوفات والجلسات وتحويلات المعمل والأشعة ويطلّع سند صرف معتمد لكل طبيب." },
+  // Ch 8
+  { chap: 8, sub: 0, dur: 6500, lead: "في المركز المالي والمحاسبة:", rest: "ارفع شيت شغل الشهر للإيرادات وشيت المصروفات من إكسل فيسمّع في كل أقسام النظام بدون أي خطأ حسابي." },
+  { chap: 8, sub: 1, dur: 7000, lead: "وتقرير «إجراءات اليوم بيومه» و«مجمّع حالات الأطباء»:", rest: "يطلعلك إجراءات كل يوم وعدد حالات كل طبيب مفصّلة (كشف • متابعة • جلسات) مع تصدير Excel وطباعة." },
+  { chap: 8, sub: 2, dur: 6500, lead: "ومعادلة رصيد الخزنة بالقرش وتقفيل الوردية:", rest: "رصيد افتتاحي + محصّل فعلي ناقص مصروفات، وتقفيل وردية بأسماء الحالات والإجراءات ومطالبات شركات التأمين." },
 
-  { chap: 9, sub: 0, lead: "وفي المخازن والصيدلية وتعدد الفروع:", rest: "أربع مخازن فرعية للمستهلكات والأسنان وكواشف المعمل والأشعة بتنبيهات النقص والصلاحية." },
-  { chap: 9, sub: 1, lead: "إضافة وتفعيل أي فرع جديد بسهولة تامة", rest: "مع عزل مية في المية لبيانات وحسابات وإيرادات ومخازن كل فرع بشكل مستقل." },
-  { chap: 9, sub: 2, lead: "ويشتغل سحابي وأوفلاين بدون اشتراكات استضافة", rest: "مع خزنة نسخ احتياطي محلي مشفّر، وتحكم كامل في الأسعار وصلاحيات المستخدمين واللغتين العربية والإنجليزية." },
+  // Ch 9
+  { chap: 9, sub: 0, dur: 6000, lead: "في الموارد البشرية والرواتب HR:", rest: "ارفع شيت جهاز البصمة من إكسل ليحسب الحضور والتأخيرات والإضافي والجزاءات تلقائياً." },
+  { chap: 9, sub: 1, dur: 6000, lead: "مسير الرواتب الشهري بضغطة زر:", rest: "قسائم رواتب رسمية وتصدير إكسل معتمد للموظفين." },
+  { chap: 9, sub: 2, dur: 6500, lead: "ونظام نسب ومستحقات الأطباء:", rest: "يحسب صافي دخل كل طبيب (نسبة مئوية أو مبلغ ثابت — كاش وتعاقد وتحويلات) من غير إكسل خارجي." },
 
-  { chap: 10, sub: 0, lead: "كل تفاصيل منظومتك الطبية", rest: "من ريسبشن وعيادات وأسنان ومعمل وأشعة وحسابات وموارد بشرية ومخازن — في نظام واحد سريع وسهل." },
-  { chap: 10, sub: 1, lead: "نظام الوجيه الطبي المتكامل:", rest: "احجز نسختك وتجربتك المباشرة لمركزك النهاردة، وانقل إدارتك الطبية لمستوى عالمي!" }
+  // Ch 10
+  { chap: 10, sub: 0, dur: 6500, lead: "في المخازن والصيدلية والمشتريات:", rest: "4 مخازن فرعية للمستهلكات والأسنان والمعمل والأشعة بتنبيهات النقص والصلاحية FEFO وربط مباشر بالخزنة." },
+  { chap: 10, sub: 1, dur: 6500, lead: "تعدد فروع معزول 100% وقائمة صلاحيات موحدة:", rest: "أيقونة واحدة في الشريط العلوي لكل يوزر فيها كل صلاحياته وتعليمات التشغيل المرتبة." },
+  { chap: 10, sub: 2, dur: 6500, lead: "وحوكمة وأمان كامل:", rest: "بداية نظيفة صفرية، سجل تدقيق Audit Log لكل تعديل أو حذف، وخزنة نسخ احتياطي مشفّر AES-256." },
+
+  // Ch 11
+  { chap: 11, sub: 0, dur: 7500, lead: "ليه نظام الوجيه يتفوّق على Odoo و CodeZone و Vezeeta؟", rest: "أودو نظام عام معقد يحتاج شهور تخصيص، وفيزيتا وكلينيدو للحجوزات فقط بدون محاسبة ومخازن ومعمل وأشعة." },
+  { chap: 11, sub: 1, dur: 7500, lead: "وبالمقارنة مع CodeZone وبرامج سطح المكتب:", rest: "الوجيه أسرع في الاستخدام اليومي، جاهز للخليج بـ 8 عملات و VAT و ZATCA QR واستيراد إكسل، وبسعر أوفر بنسبة 50 إلى 70%!" },
+
+  // Ch 12
+  { chap: 12, sub: 0, dur: 6500, lead: "كل تفاصيل منظومتك الطبية والمالية والإدارية", rest: "في نظام واحد عصري، مشرق، وسهل الاستخدام لكل موظف وطبيب ومدير." },
+  { chap: 12, sub: 1, dur: 7000, lead: "نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP:", rest: "جرّب النسخة الحية الآن على al-wagih-clinic.vercel.app وانقل مركزك لمستوى عالمي!" }
 ];
 
-let curChap = 1;
+let curSegIdx = 0;
+let autoPlaying = false;
+let autoTimer = null;
+let voiceEnabled = false;
 
-function showState(chapNum, subStep, leadText, restText) {
-  curChap = chapNum;
+function renderSegment(idx) {
+  curSegIdx = ((idx % SEGMENTS_META.length) + SEGMENTS_META.length) % SEGMENTS_META.length;
+  const m = SEGMENTS_META[curSegIdx];
+  const chapNum = m.chap;
+
   document.querySelectorAll('.chapter').forEach(sec => {
     const c = Number(sec.dataset.chapter);
-    sec.classList.toggle('active', c === chapNum);
-    if (c === chapNum) {
+    const active = c === chapNum;
+    sec.classList.toggle('active', active);
+    if (active) {
       document.getElementById('topChapLabel').textContent = sec.dataset.label;
       sec.querySelectorAll('.check-item').forEach(ci => {
-        ci.classList.toggle('active-step', Number(ci.dataset.step) === subStep);
+        ci.classList.toggle('active-step', Number(ci.dataset.step) === m.sub);
       });
       sec.querySelectorAll('.ui-card').forEach(uc => {
-        const idx = Number(uc.dataset.card);
-        uc.classList.toggle('card-hl', subStep === 0 ? idx === 0 : idx === 1);
+        const cardIdx = Number(uc.dataset.card);
+        uc.classList.toggle('card-hl', m.sub === 0 ? cardIdx === 0 : cardIdx === 1);
       });
       if (c === 1) {
-        sec.querySelectorAll('.portal-card').forEach((pc, idx) => {
-          pc.classList.toggle('hl', subStep === 0 ? idx < 3 : true);
+        sec.querySelectorAll('.portal-card').forEach((pc, i) => {
+          pc.classList.toggle('hl', m.sub === 0 ? i < 3 : true);
         });
-      }
-      if (c === 2) {
-        const qEl = document.getElementById('qTicketNum');
-        if (qEl) qEl.textContent = subStep === 0 ? 'A-104' : 'A-105';
       }
     }
   });
-  // Hide topbar on Hero (1) & Finale (10) just like uploaded WebM
-  document.getElementById('topbar').style.display = (chapNum === 1 || chapNum === 10) ? 'none' : 'flex';
-  document.getElementById('subLead').textContent = leadText;
-  document.getElementById('subRest').textContent = restText;
-  document.getElementById('navCounter').textContent = `${chapNum} / 10`;
+
+  document.getElementById('topbar').style.display = (chapNum === 1 || chapNum === 12) ? 'none' : 'flex';
+  document.getElementById('subLead').textContent = m.lead;
+  document.getElementById('subRest').textContent = m.rest;
+  document.getElementById('navCounter').textContent = `${curSegIdx + 1} / ${SEGMENTS_META.length}`;
+  const sel = document.getElementById('chapterJump');
+  if (sel) sel.value = String(chapNum);
+
+  const pct = ((curSegIdx + 1) / SEGMENTS_META.length) * 100;
+  const fill = document.getElementById('progressFill');
+  if (fill) fill.style.width = `${pct}%`;
+
+  if (voiceEnabled && !document.body.classList.contains('capture-mode')) {
+    speakArabic(`${m.lead} ${m.rest}`, () => {
+      if (autoPlaying) {
+        clearTimeout(autoTimer);
+        autoTimer = setTimeout(() => advanceOrStop(), 700);
+      }
+    });
+  } else if (autoPlaying) {
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(() => advanceOrStop(), m.dur || 6200);
+  }
 }
 
-function showChapterDefault(c) {
-  const found = SEGMENTS_META.find(s => s.chap === c) || SEGMENTS_META[0];
-  showState(c, found.sub, found.lead, found.rest);
+function advanceOrStop() {
+  if (curSegIdx + 1 < SEGMENTS_META.length) {
+    renderSegment(curSegIdx + 1);
+  } else {
+    stopAutoPlay();
+  }
 }
 
-function stepChapter(delta) {
-  let next = curChap + delta;
-  if (next < 1) next = 10;
-  if (next > 10) next = 1;
-  showChapterDefault(next);
+function stepSegment(delta) {
+  clearTimeout(autoTimer);
+  renderSegment(curSegIdx + delta);
 }
 
-// Responsive scale when viewed in normal browser window (not 1920x1080 capture)
+function jumpToChapter(ch) {
+  clearTimeout(autoTimer);
+  const i = SEGMENTS_META.findIndex(s => s.chap === ch);
+  renderSegment(i >= 0 ? i : 0);
+}
+
+function toggleAutoPlay() {
+  if (autoPlaying) {
+    stopAutoPlay();
+  } else {
+    autoPlaying = true;
+    const btn = document.getElementById('btnPlayPause');
+    if (btn) btn.textContent = '⏸️ إيقاف مؤقت';
+    if (curSegIdx === SEGMENTS_META.length - 1) curSegIdx = 0;
+    renderSegment(curSegIdx);
+  }
+}
+
+function stopAutoPlay() {
+  autoPlaying = false;
+  clearTimeout(autoTimer);
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  const btn = document.getElementById('btnPlayPause');
+  if (btn) btn.textContent = '▶️ تشغيل الفيديو تلقائياً';
+}
+
+function toggleVoiceover() {
+  voiceEnabled = !voiceEnabled;
+  const btn = document.getElementById('btnVoice');
+  if (btn) {
+    btn.textContent = voiceEnabled ? '🔊 التعليق الصوتي شغّال' : '🔇 تعليق صوتي عربي';
+    btn.classList.toggle('active-voice', voiceEnabled);
+  }
+  if (!voiceEnabled) {
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  } else {
+    const m = SEGMENTS_META[curSegIdx];
+    speakArabic(`${m.lead} ${m.rest}`);
+  }
+}
+
+function speakArabic(text, onDone) {
+  try {
+    if (!('speechSynthesis' in window)) {
+      if (onDone) setTimeout(onDone, 5500);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ar-SA';
+    u.rate = 1.0;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const arVoice = voices.find(v => /^ar/i.test(v.lang));
+    if (arVoice) u.voice = arVoice;
+    if (onDone) u.onend = onDone;
+    window.speechSynthesis.speak(u);
+  } catch (e) {
+    if (onDone) setTimeout(onDone, 5500);
+  }
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+function openFeaturesDeckModal() {
+  stopAutoPlay();
+  const grid = document.getElementById('deckGridBody');
+  const sections = [
+    { t: '1. الاستقبال وقوائم العيادات والمواعيد الذكية', pts: ['شريط جانبي للتاريخ (يومي / أسبوعي / شهري) وعزل الحالات يوم بيومه', 'فصل تام بين حالات الحجز وحالات التأكيد داخل كل عيادة', 'جدول مواعيد زمنية Time Slots (15–60 دقيقة) ومنع تضارب الحجز', 'إقرار موافقة المريض بالتوقيع الإلكتروني باللمس والماوس + طباعة A4', 'سجل مرضى موحّد لمنع التكرار واستيراد Excel + شاشة انتظار TV'] },
+    { t: '2. شاشة الطبيب والأسنان والتكويد القياسي', pts: ['ملف مريض 360° بالتاريخ المرضي والحساسيات والأمراض المزمنة', 'قاموس أكواد التشخيص ICD-10 وأكواد الخدمات CPT/SBS لتأمينات الخليج', 'روشتة إلكترونية ثنائية اللغة (AR/EN) بمقاس A4 وحراري 80mm وفاحص تداخلات', 'بوابة طب أسنان مستقلة بمخطط 32 سن FDI وطلبات OPG / CBCT'] },
+    { t: '3. المعامل (LIS) والأشعة التشخيصية (RIS)', pts: ['200+ تحليل بمعدلات مرجعية، باركود حراري، ألوان أنابيب، وTAT', 'Delta Check وإنذار القيم الحرجة وتقرير مجمّع + بوابة نتائج QR وواتساب', '170+ فحص أشعة، جدولة أجهزة، بروتوكول أمان الصبغة، وروابط DICOM'] },
+    { t: '4. الجاهزية الخليجية والدولية (v4.15)', pts: ['تبديل فوري بين 8 دول وعملات (مصر، السعودية، الإمارات، الكويت، قطر، عُمان، البحرين، USD)', 'احتساب دقيق لضريبة القيمة المضافة VAT (شامل / غير شامل / معفى 0%)', 'باركود هيئة الزكاة السعودية ZATCA Phase-1 TLV QR (يعمل Offline 100%)', 'فاتورة ضريبية مبسطة ثنائية اللغة + دعم طابعات الشبكة الحرارية 80mm و A4'] },
+    { t: '5. المحاسبة، قراءة الإكسل الشهري، والخزنة', pts: ['استيراد شيت شغل الشهر (الإيرادات) وشيت المصروفات من Excel لكل الأوراق', 'شاشة «إجراءات اليوم بيومه» + «مجمّع حالات كل طبيب (كشف / متابعة / جلسات)»', 'معادلة رصيد الخزنة بالقرش (افتتاحي + محصّل − مصروفات) + إجمالي VAT', 'تقفيل وردية تفصيلي بأسماء الحالات ومطالبات شركات التأمين والمرفوضات'] },
+    { t: '6. الموارد البشرية، المخازن، الفروع، والأمان', pts: ['رفع شيت البصمة إكسل واحتساب الحضور والتأخيرات ومسير الرواتب', 'احتساب نسب وعمولات الأطباء (كاش + تعاقد + تحويلات) بدون إكسل', '4 مخازن فرعية بسياسة FEFO + مشتريات وصيدلية + تعدد فروع معزول 100%', 'أيقونة «صلاحياتي» العلوية لكل يوزر + Audit Log + خزنة تشفير AES-256'] },
+    { t: '7. التفوق على Odoo و CodeZone و Vezeeta و Clinido', pts: ['مقابل Odoo: متخصص طبياً وجاهز من أول يوم بدون شهور تخصيص أو تعقيد', 'مقابل CodeZone: أسرع وأمرن للخليج (8 عملات + ZATCA + إكسل) وبسعر أقل 50–70%', 'مقابل Vezeeta / Clinido: نظام ERP كامل (محاسبة، خزنة، معمل، أشعة، مخازن، HR)', 'مقابل برامج سطح المكتب: سحابي/ويب عصري، مؤمّن، بدون فيروسات أو تقييد جهاز واحد'] }
+  ];
+  if (grid) {
+    grid.innerHTML = sections.map(s => `
+      <div class="deck-card">
+        <h4>${s.t}</h4>
+        <ul>${s.pts.map(p => `<li>${p}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+  }
+  document.getElementById('deckModal')?.classList.add('open');
+}
+
+function closeFeaturesDeckModal() {
+  document.getElementById('deckModal')?.classList.remove('open');
+}
+
 function fitStage() {
   const params = new URLSearchParams(window.location.search);
   if (params.has('seg') || params.has('renderSlide')) return;
   const stage = document.getElementById('stage');
-  const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  const scale = Math.min(window.innerWidth / 1920, (window.innerHeight - 54) / 1080);
   stage.style.transformOrigin = 'top center';
-  stage.style.transform = `scale(${scale})`;
+  stage.style.transform = `scale(${Math.max(0.2, scale)})`;
 }
+
 window.addEventListener('resize', fitStage);
 window.addEventListener('keydown', e => {
-  if (e.key === 'ArrowLeft') stepChapter(1);
-  if (e.key === 'ArrowRight') stepChapter(-1);
+  if (e.key === 'ArrowLeft') stepSegment(1);
+  if (e.key === 'ArrowRight') stepSegment(-1);
+  if (e.key === ' ') { e.preventDefault(); toggleAutoPlay(); }
+  if (e.key === 'Escape') closeFeaturesDeckModal();
 });
 
 (function init() {
@@ -1103,17 +1291,15 @@ window.addEventListener('keydown', e => {
   if (params.has('seg')) {
     document.body.classList.add('capture-mode');
     const segIdx = Math.max(1, Math.min(SEGMENTS_META.length, Number(params.get('seg')))) - 1;
-    const m = SEGMENTS_META[segIdx];
-    showState(m.chap, m.sub, m.lead, m.rest);
+    renderSegment(segIdx);
   } else if (params.has('renderSlide')) {
     document.body.classList.add('capture-mode');
-    const ch = Math.max(1, Math.min(10, Number(params.get('renderSlide'))));
-    // Highlight middle/main state for PDF/PPTX static slide
-    const list = SEGMENTS_META.filter(s => s.chap === ch);
-    const m = list[list.length - 1];
-    showState(ch, m.sub, m.lead, m.rest);
+    const ch = Math.max(1, Math.min(12, Number(params.get('renderSlide'))));
+    const list = SEGMENTS_META.map((s, i) => ({ s, i })).filter(x => x.s.chap === ch);
+    const last = list[list.length - 1];
+    renderSegment(last ? last.i : 0);
   } else {
-    showChapterDefault(1);
+    renderSegment(0);
     fitStage();
   }
 })();
