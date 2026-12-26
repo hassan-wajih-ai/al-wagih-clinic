@@ -96,6 +96,9 @@ const Utils = {
      * @param {string} currency 
      */
     formatCurrency(amount, currency = null) {
+        if (typeof RegionalTax !== 'undefined' && typeof RegionalTax.formatCurrency === 'function') {
+            return RegionalTax.formatCurrency(amount, currency);
+        }
         const val = Number(amount) || 0;
         const isEnglish = (typeof I18n !== 'undefined' && I18n.currentLang === 'en');
         const curr = currency || (isEnglish ? 'EGP' : 'ج.م');

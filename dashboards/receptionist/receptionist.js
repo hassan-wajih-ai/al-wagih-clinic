@@ -912,46 +912,53 @@ const ReceptionistApp = {
         const apt = this.appointments.find(a => a.id === apptId);
         if (!apt) return;
         const patientName = apt.patient ? apt.patient.full_name : apt.patient_name;
-        const paid = apt.patient_paid_amount !== undefined ? Number(apt.patient_paid_amount) : Number(apt.amount || 0);
-        const rem = Number(apt.remaining_balance || 0);
-        const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
-        const timeNow = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-        const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
-        const maxW = format === 'a4' ? '680px' : '380px';
+        const staffName = this.currentStaff?.full_name || 'الاستقبال';
 
-        const html = `
-        <div dir="rtl" style="max-width: ${maxW}; margin: 0 auto; padding: ${format === 'a4' ? '28px' : '18px'}; background: white; color: #0f172a; border: 2px solid #0d9488; border-radius: 14px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; font-size: ${format === 'a4' ? '13px' : '12px'};">
-            <div style="text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 12px; margin-bottom: 12px;">
-                <img src="../../assets/logo-mark.svg" style="width: 52px; height: 52px; margin: 0 auto 6px; border-radius: 10px;" alt="شعار المركز">
-                <h2 style="margin: 0; font-size: ${format === 'a4' ? '18px' : '15px'}; color: #0f766e;">${clinic.name}</h2>
-                <div style="font-size: 10px; color: #475569; margin-top: 2px;">📍 ${clinic.address} • 📞 ${clinic.phone}</div>
-                <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-top: 6px; background: #f0fdfa; display: inline-block; padding: 3px 12px; border-radius: 8px; border: 1px solid #99f6e4;">إيصال سداد ومحاسبة مريض رسمي</div>
-                <div style="font-family: monospace; font-weight: bold; margin-top: 5px; color: #0369a1;">كود الحجز: ${apt.booking_code || apt.id}${apt.patient_id ? ' • ID المريض: ' + apt.patient_id : ''}</div>
-            </div>
-            <div style="line-height: 1.95;">
-                <div><strong>تاريخ الإيصال:</strong> ${dateStr} — ${timeNow}</div>
-                <div><strong>اسم المريض:</strong> ${patientName}</div>
-                ${apt.patient_id ? `<div><strong>رقم ملف المريض (Patient ID):</strong> <span style="font-family:monospace;font-weight:bold;">${apt.patient_id}</span></div>` : ''}
-                ${apt.clinic_title ? `<div><strong>العيادة / القائمة:</strong> ${apt.clinic_title} (${apt.clinic_day_label || ''})</div>` : ''}
-                <div><strong>الهاتف / واتساب:</strong> ${apt.patient_phone || '—'}</div>
-                <div><strong>طبيب الكشف:</strong> ${apt.exam_doctor || apt.doctor_name || '—'}</div>
-                <div><strong>الطبيب المشرف:</strong> ${apt.supervising_doctor || '—'}</div>
-                <div><strong>نوع الإجراء / الجلسة:</strong> ${apt.procedure_name || apt.procedure_notes || 'جلسة'}</div>
-                <div><strong>طريقة السداد:</strong> ${apt.payment_type === 'corporate' ? ('تعاقد - ' + (apt.contract_name || '')) : (apt.payment_method_label || 'كاش')}</div>
-            </div>
-            <div style="margin-top: 14px; padding: 12px; background: #f0fdfa; border: 1.5px solid #14b8a6; border-radius: 10px; font-family: monospace;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;"><span>إجمالي قيمة الإجراء:</span><strong>${Utils.formatCurrency(apt.amount)}</strong></div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 4px; color: #047857; font-size: 13px;"><span>المبلغ المدفوع الآن:</span><strong>${Utils.formatCurrency(paid)}</strong></div>
-                <div style="display: flex; justify-content: space-between; color: ${rem > 0 ? '#be123c' : '#475569'};"><span>المتبقي على المريض:</span><strong>${rem > 0 ? Utils.formatCurrency(rem) : '0 ج.م (خالص السداد ✓)'}</strong></div>
-            </div>
-            <div style="text-align: center; margin-top: 14px; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 10px; color: #64748b;">
-                أصدر بواسطة: ${this.currentStaff?.full_name || 'الاستقبال'} • نتمنى لكم دوام الصحة والعافية
-            </div>
-        </div>`;
+        let html = '';
+        if (typeof RegionalTax !== 'undefined' && typeof RegionalTax.buildBilingualReceiptHTML === 'function') {
+            html = RegionalTax.buildBilingualReceiptHTML(apt, format, staffName);
+        } else {
+            const paid = apt.patient_paid_amount !== undefined ? Number(apt.patient_paid_amount) : Number(apt.amount || 0);
+            const rem = Number(apt.remaining_balance || 0);
+            const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+            const timeNow = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+            const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مجمع الوجيه الطبي التخصصي', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
+            const maxW = format === 'a4' ? '680px' : '380px';
+
+            html = `
+            <div dir="rtl" style="max-width: ${maxW}; margin: 0 auto; padding: ${format === 'a4' ? '28px' : '18px'}; background: white; color: #0f172a; border: 2px solid #0d9488; border-radius: 14px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; font-size: ${format === 'a4' ? '13px' : '12px'};">
+                <div style="text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 12px; margin-bottom: 12px;">
+                    <img src="../../assets/logo-mark.svg" style="width: 52px; height: 52px; margin: 0 auto 6px; border-radius: 10px;" alt="شعار المركز">
+                    <h2 style="margin: 0; font-size: ${format === 'a4' ? '18px' : '15px'}; color: #0f766e;">${clinic.name}</h2>
+                    <div style="font-size: 10px; color: #475569; margin-top: 2px;">📍 ${clinic.address} • 📞 ${clinic.phone}</div>
+                    <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-top: 6px; background: #f0fdfa; display: inline-block; padding: 3px 12px; border-radius: 8px; border: 1px solid #99f6e4;">إيصال سداد ومحاسبة مريض رسمي</div>
+                    <div style="font-family: monospace; font-weight: bold; margin-top: 5px; color: #0369a1;">كود الحجز: ${apt.booking_code || apt.id}${apt.patient_id ? ' • ID المريض: ' + apt.patient_id : ''}</div>
+                </div>
+                <div style="line-height: 1.95;">
+                    <div><strong>تاريخ الإيصال:</strong> ${dateStr} — ${timeNow}</div>
+                    <div><strong>اسم المريض:</strong> ${patientName}</div>
+                    ${apt.patient_id ? `<div><strong>رقم ملف المريض (Patient ID):</strong> <span style="font-family:monospace;font-weight:bold;">${apt.patient_id}</span></div>` : ''}
+                    ${apt.clinic_title ? `<div><strong>العيادة / القائمة:</strong> ${apt.clinic_title} (${apt.clinic_day_label || ''})</div>` : ''}
+                    <div><strong>الهاتف / واتساب:</strong> ${apt.patient_phone || '—'}</div>
+                    <div><strong>طبيب الكشف:</strong> ${apt.exam_doctor || apt.doctor_name || '—'}</div>
+                    <div><strong>الطبيب المشرف:</strong> ${apt.supervising_doctor || '—'}</div>
+                    <div><strong>نوع الإجراء / الجلسة:</strong> ${apt.procedure_name || apt.procedure_notes || 'جلسة'}</div>
+                    <div><strong>طريقة السداد:</strong> ${apt.payment_type === 'corporate' ? ('تعاقد - ' + (apt.contract_name || '')) : (apt.payment_method_label || 'كاش')}</div>
+                </div>
+                <div style="margin-top: 14px; padding: 12px; background: #f0fdfa; border: 1.5px solid #14b8a6; border-radius: 10px; font-family: monospace;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;"><span>إجمالي قيمة الإجراء:</span><strong>${Utils.formatCurrency(apt.amount)}</strong></div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px; color: #047857; font-size: 13px;"><span>المبلغ المدفوع الآن:</span><strong>${Utils.formatCurrency(paid)}</strong></div>
+                    <div style="display: flex; justify-content: space-between; color: ${rem > 0 ? '#be123c' : '#475569'};"><span>المتبقي على المريض:</span><strong>${rem > 0 ? Utils.formatCurrency(rem) : '0 (خالص السداد ✓)'}</strong></div>
+                </div>
+                <div style="text-align: center; margin-top: 14px; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 10px; color: #64748b;">
+                    أصدر بواسطة: ${staffName} • نتمنى لكم دوام الصحة والعافية
+                </div>
+            </div>`;
+        }
 
         if (typeof Utils !== 'undefined' && typeof Utils.openPrintPreview === 'function') {
             const pMode = format === 'a4' ? 'A4' : ((typeof PrinterManager !== 'undefined' && PrinterManager.getConfig().thermal.width) || '80mm');
-            Utils.openPrintPreview(`إيصال سداد — ${patientName}`, html, '', pMode);
+            Utils.openPrintPreview(`فاتورة / إيصال — ${patientName}`, html, '', pMode);
             return;
         }
         const area = document.getElementById('rec-print-area');
@@ -959,6 +966,24 @@ const ReceptionistApp = {
             area.innerHTML = html;
             window.print();
         }
+    },
+
+    updateModalVatPreview() {
+        const box = document.getElementById('modal-vat-box');
+        const sumEl = document.getElementById('modal-vat-summary');
+        if (!box || !sumEl || typeof RegionalTax === 'undefined') return;
+        const cfg = RegionalTax.getConfig();
+        if (!cfg.vatEnabled || Number(cfg.vatRate || 0) <= 0) {
+            box.classList.add('hidden');
+            return;
+        }
+        box.classList.remove('hidden');
+        const rawAmt = parseFloat(document.getElementById('modal-amount')?.value || '0') || 0;
+        const vatExempt = Boolean(document.getElementById('modal-vat-exempt')?.checked);
+        const tax = RegionalTax.computeTaxBreakdown(rawAmt, { vatExempt });
+        sumEl.textContent = vatExempt
+            ? `معفى 0% • الإجمالي: ${RegionalTax.formatCurrency(tax.grandTotal)}`
+            : `قبل الضريبة: ${RegionalTax.formatCurrency(tax.subtotal)} + VAT (${tax.vatRate}%): ${RegionalTax.formatCurrency(tax.vatAmount)} = ${RegionalTax.formatCurrency(tax.grandTotal)}`;
     },
 
     printReceiptOnly(apptId) {
@@ -1489,6 +1514,7 @@ const ReceptionistApp = {
                 if (this.wcSelectedDate) this.setCalendarValue('modal', 'modal-date', this.wcSelectedDate);
                 this.populateModalClinicSelector(this.wcListType, this.wcSelectedClinicId);
                 this._recalcPatientBalance();
+                this.updateModalVatPreview();
                 modal.classList.remove('hidden');
             };
         }
@@ -1544,12 +1570,17 @@ const ReceptionistApp = {
                 const payType = payTypeSelect ? payTypeSelect.value : 'cash';
 
                 const payLabelMap = { cash: 'كاش', vodafone: 'فودافون كاش / إنستاباي', visa: 'فيزا', corporate: 'تعاقد' };
+                const vatExempt = Boolean(document.getElementById('modal-vat-exempt')?.checked);
+                const taxBreak = (typeof RegionalTax !== 'undefined')
+                    ? RegionalTax.computeTaxBreakdown(amount, { vatExempt })
+                    : { subtotal: amount, vatRate: 0, vatAmount: 0, grandTotal: amount, vatExempt: false, currencyCode: 'EGP' };
+                const finalAmountWithVat = taxBreak.grandTotal;
                 let contractName = null;
                 let discRate = 0;
                 let discAmount = 0;
                 let companyClaim = 0;
-                let patientPaid = parseFloat(paidInput?.value || amount);
-                let remainingBalance = Math.max(0, amount - patientPaid);
+                let patientPaid = (paidInput && paidInput.value !== '') ? parseFloat(paidInput.value) : finalAmountWithVat;
+                let remainingBalance = Math.max(0, finalAmountWithVat - patientPaid);
 
                 if (payType === 'corporate' && contractSelect && contractSelect.selectedIndex > 0) {
                     const opt = contractSelect.options[contractSelect.selectedIndex];
@@ -1557,8 +1588,8 @@ const ReceptionistApp = {
                     discRate = Number(opt.getAttribute('data-discount') || 0);
                     const copayRate = Number(opt.getAttribute('data-copay') || 0);
                     const split = (typeof CatalogManager !== 'undefined')
-                        ? CatalogManager.calculateContractSplit(amount, { discount_percentage: discRate, patient_copay_percentage: copayRate })
-                        : { discount: Math.round((amount * discRate) / 100), patientPay: 0, companyClaim: amount - Math.round((amount * discRate) / 100) };
+                        ? CatalogManager.calculateContractSplit(finalAmountWithVat, { discount_percentage: discRate, patient_copay_percentage: copayRate })
+                        : { discount: Math.round((finalAmountWithVat * discRate) / 100), patientPay: 0, companyClaim: finalAmountWithVat - Math.round((finalAmountWithVat * discRate) / 100) };
                     discAmount = split.discount;
                     patientPaid = split.patientPay;
                     companyClaim = split.companyClaim;
@@ -1640,7 +1671,12 @@ const ReceptionistApp = {
                     procedure_name: procName,
                     procedure_notes: procNotes ? `${procName} | ${procNotes}` : procName,
                     time_slot: time,
-                    amount,
+                    amount: finalAmountWithVat,
+                    subtotal_amount: taxBreak.subtotal,
+                    vat_rate: taxBreak.vatRate,
+                    vat_amount: taxBreak.vatAmount,
+                    vat_exempt: taxBreak.vatExempt,
+                    currency_code: taxBreak.currencyCode,
                     payment_type: payType === 'corporate' ? 'corporate' : 'cash',
                     payment_method_label: payLabelMap[payType] || 'كاش',
                     contract_name: contractName,

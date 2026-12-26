@@ -1589,13 +1589,31 @@ const DoctorApp = {
     // محرك طباعة الروشتة الطبية الرسمية والإيصال الحراري (Prescription Printing Engine)
     // =========================================================================
     currentRxPrintFormat: 'a4',
+    currentRxPrintLang: 'bilingual',
 
     openPrintPrescriptionModal(format) {
         this.ensureActivePatient();
+        if (typeof RegionalTax !== 'undefined') {
+            this.currentRxPrintLang = RegionalTax.getConfig().printLang || 'bilingual';
+        }
         this.currentRxPrintFormat = format || 'a4';
+        this.switchRxPrintLang(this.currentRxPrintLang);
         this.switchRxPrintFormat(this.currentRxPrintFormat);
         const modal = document.getElementById('doctor-prescription-print-modal');
         if (modal) modal.classList.remove('hidden');
+    },
+
+    switchRxPrintLang(lang) {
+        this.currentRxPrintLang = ['bilingual', 'ar', 'en'].includes(lang) ? lang : 'bilingual';
+        ['bilingual', 'ar', 'en'].forEach(k => {
+            const b = document.getElementById(`rx-lang-btn-${k}`);
+            if (!b) return;
+            b.className = (k === this.currentRxPrintLang)
+                ? 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-sm transition'
+                : 'px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 transition';
+        });
+        const box = document.getElementById('rx-live-preview-box');
+        if (box) box.innerHTML = this.renderRxPreviewHTML(this.currentRxPrintFormat || 'a4');
     },
 
     closePrintPrescriptionModal() {
@@ -1667,6 +1685,23 @@ const DoctorApp = {
         const rxNumber = 'RX-' + Math.floor(100000 + Math.random() * 900000);
 
         const items = this.currentPrescriptionItems || [];
+
+        if (typeof RegionalTax !== 'undefined' && typeof RegionalTax.buildBilingualPrescriptionHTML === 'function') {
+            return RegionalTax.buildBilingualPrescriptionHTML({
+                format: format || 'a4',
+                langMode: this.currentRxPrintLang || RegionalTax.getConfig().printLang || 'bilingual',
+                patientName,
+                patientId: this.getActivePatientId(apt),
+                patientPhone,
+                doctorName: docName,
+                clinicName,
+                diagnosis,
+                items,
+                freeRxText,
+                notes,
+                rxNumber
+            });
+        }
 
         const centerInfo = (typeof CenterBranding !== 'undefined') ? CenterBranding.getIdentity() : { centerName: 'مجمع الوجيه الطبي التخصصي', centerNameEn: 'Al Wagih Medical Center', address: 'الإسكندرية، سموحة', phone: '01000402463 - 034299727' };
         const centerPrintName = centerInfo.centerName || 'مجمع الوجيه الطبي التخصصي';

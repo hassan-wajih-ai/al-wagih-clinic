@@ -2040,6 +2040,7 @@ function doPost(e) {
         let walletPaidC = 0;
         let remC = 0;
         let corpClaimC = 0;
+        let vatC = 0;
         let activeCount = 0;
         let confirmedCount = 0;
 
@@ -2103,6 +2104,9 @@ function doPost(e) {
             discC += dC;
             corpClaimC += claimC;
             remC += caseRemC;
+            if (c.vat_amount !== undefined && c.vat_amount !== null) {
+                vatC += Math.max(0, this._toCents(c.vat_amount));
+            }
 
             const payLbl = String(c.payment_method_label || 'كاش').toLowerCase();
             if (payLbl.includes('فيزا') || payLbl.includes('visa') || payLbl.includes('بطاق') || payLbl.includes('بنك') || payLbl.includes('تحويل')) {
@@ -2182,6 +2186,7 @@ function doPost(e) {
             grossRevenue: this._fromCents(grossC),
             totalDiscounts: this._fromCents(discC),
             totalRefunds: this._fromCents(refC),
+            totalVat: this._fromCents(vatC),
             totalRevenue: this._fromCents(netRevC),
             cashCollected: this._fromCents(cashPaidC),
             visaCollected: this._fromCents(visaPaidC),
