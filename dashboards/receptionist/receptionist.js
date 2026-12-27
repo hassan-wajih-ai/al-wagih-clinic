@@ -1004,7 +1004,14 @@ const ReceptionistApp = {
         this.printReceipt(apptId, fmt);
     },
 
-    printDailySchedule() {
+    printDailySchedule(defaultScope = 'confirmed_only') {
+        if (typeof DailyReportCenter !== 'undefined' && typeof DailyReportCenter.openModal === 'function') {
+            DailyReportCenter.openModal({
+                defaultScope,
+                defaultDate: this.wcSelectedDate || new Date().toISOString().split('T')[0]
+            });
+            return;
+        }
         const list = this.getFilteredAppointments();
         const dateStr = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
         const totalAmt = list.filter(a => a.status !== 'cancelled').reduce((s, a) => s + Number(a.amount || 0), 0);

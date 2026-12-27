@@ -463,6 +463,20 @@ const RoleCommandMenu = {
         }
 
         // =====================================================================
+        // طباعة التقرير اليومي والإحصائية اليومية (تأكيد فقط / حجز جلسات اليوم / الكل) — متاح لكل يوزر!
+        // =====================================================================
+        if (page !== 'patient' && page !== 'queue') {
+            sections.unshift({
+                title: '🖨️ طباعة التقرير اليومي والإحصائية اليومية',
+                color: 'emerald',
+                items: [
+                    { icon: '✅', label: 'التقرير اليومي الشامل (حالات التأكيد فقط)', desc: 'اختيار وطباعة التقرير والإحصائية اليومية للحالات المؤكدة فقط (A4 / حراري 80mm / Excel)', badge: 'التأكيد فقط', badgeColor: 'emerald', action: () => this._openDailyReportCenter('confirmed_only') },
+                    { icon: '⚡', label: 'طباعة تقرير حجز جلسات اليوم', desc: 'كشف وإحصائية جلسات اليوم فقط (محجوز + مؤكد) بالاسم والعيادة والطبيب والمبلغ', badge: 'جلسات اليوم', badgeColor: 'sky', action: () => this._openDailyReportCenter('sessions_today') }
+                ]
+            });
+        }
+
+        // =====================================================================
         // سجل المرضى الموحد واستيراد إكسل (مشترك ومتاح في كل شاشة بالنظام!)
         // =====================================================================
         if (page !== 'queue') {
@@ -937,7 +951,7 @@ const RoleCommandMenu = {
                                 const idx = this._boundActions.push(it.action) - 1;
                                 const badgeCls = it.badgeColor === 'rose'
                                     ? 'bg-rose-500 text-white'
-                                    : (it.badgeColor === 'emerald' ? 'bg-emerald-600 text-white' : 'bg-amber-400 text-slate-950');
+                                    : (it.badgeColor === 'emerald' ? 'bg-emerald-600 text-white' : (it.badgeColor === 'sky' ? 'bg-sky-600 text-white' : 'bg-amber-400 text-slate-950'));
                                 return `
                                     <button type="button" onclick="RoleCommandMenu._exec(${idx})"
                                         class="btn-press group text-right p-3 rounded-2xl border transition flex items-start gap-3 shadow-sm ${cardCls}">
@@ -959,6 +973,29 @@ const RoleCommandMenu = {
         });
 
         box.innerHTML = html || `<div class="py-10 text-center text-xs text-slate-400 font-bold">لا توجد نتائج مطابقة للبحث "${q}"</div>`;
+    },
+
+    _openDailyReportCenter(defaultScope = 'confirmed_only') {
+        const launch = () => {
+            if (typeof DailyReportCenter !== 'undefined' && typeof DailyReportCenter.openModal === 'function') {
+                DailyReportCenter.openModal({ defaultScope });
+            } else if (typeof Utils !== 'undefined') {
+                Utils.showToast('⚠️ جاري تحميل محرك التقارير اليومية...', 'warning');
+            }
+        };
+        if (typeof DailyReportCenter !== 'undefined') {
+            launch();
+            return;
+        }
+        if (!document.getElementById('alwagih-drc-auto-script')) {
+            const sc = document.createElement('script');
+            sc.id = 'alwagih-drc-auto-script';
+            sc.src = this._rel('js/daily_report_center.js?v=20261224v22');
+            sc.onload = launch;
+            document.body.appendChild(sc);
+        } else {
+            setTimeout(launch, 200);
+        }
     },
 
     _exec(idx) {

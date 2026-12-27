@@ -6749,7 +6749,11 @@ const ClinicAdminApp = {
         this.loadLiveGoogleSheetPanel(false);
     },
 
-    printDailyFinancialReport() {
+    printDailyFinancialReport(defaultScope = 'confirmed_only') {
+        if (typeof DailyReportCenter !== 'undefined' && typeof DailyReportCenter.openModal === 'function') {
+            DailyReportCenter.openModal({ defaultScope });
+            return;
+        }
         const rows = (this.adminSheetBundle && this.adminSheetBundle.dailyBreakdown) || [];
         const clinic = typeof SheetsSync !== 'undefined' ? SheetsSync.getCachedClinicInfo() : { name: 'مجمع الوجيه الطبي التخصصي' };
         const totRev = rows.reduce((s, r) => s + r.revenue, 0);

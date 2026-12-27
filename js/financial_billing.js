@@ -869,6 +869,17 @@ const FinancialBilling = {
                         </div>
                     </div>
 
+                    <!-- Scope Selection (حالات التأكيد فقط | حجز جلسات اليوم | الكل) -->
+                    <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                        <div class="text-[11px] font-black text-slate-700 dark:text-slate-200">🎯 نطاق الحالات في التقرير والإحصائية:</div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="fb-rep-scope-confirmed_only" onclick="FinancialBilling._switchReportScope('confirmed_only')" class="btn-press px-3.5 py-2 rounded-xl font-black text-xs bg-emerald-600 text-white shadow-sm">✅ التقرير الشامل (حالات التأكيد فقط)</button>
+                            <button type="button" id="fb-rep-scope-sessions_only" onclick="FinancialBilling._switchReportScope('sessions_only')" class="btn-press px-3.5 py-2 rounded-xl font-black text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">⚡ تقرير حجز جلسات اليوم فقط</button>
+                            <button type="button" id="fb-rep-scope-all_cases" onclick="FinancialBilling._switchReportScope('all_cases')" class="btn-press px-3.5 py-2 rounded-xl font-black text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">📋 الكل (حجز + تأكيد)</button>
+                        </div>
+                        <input type="hidden" id="fb-rep-scope-mode" value="confirmed_only">
+                    </div>
+
                     <!-- Checkboxes (اختيارات محتوى التقرير) -->
                     <div class="pt-2 border-t border-slate-200 dark:border-slate-800">
                         <div class="text-[11px] font-black text-slate-700 dark:text-slate-200 mb-2">☑️ اختر العناصر المطلوب طباعتها في التقرير:</div>
@@ -931,8 +942,24 @@ const FinancialBilling = {
         this._refreshCustomReportPreview();
     },
 
+    _switchReportScope(scope) {
+        const el = document.getElementById('fb-rep-scope-mode');
+        if (el) el.value = scope;
+        ['confirmed_only', 'sessions_only', 'all_cases'].forEach(sc => {
+            const btn = document.getElementById(`fb-rep-scope-${sc}`);
+            if (btn) {
+                const activeColor = sc === 'confirmed_only' ? 'bg-emerald-600' : (sc === 'sessions_only' ? 'bg-sky-600' : 'bg-indigo-600');
+                btn.className = sc === scope
+                    ? `btn-press px-3.5 py-2 rounded-xl font-black text-xs ${activeColor} text-white shadow-sm`
+                    : 'btn-press px-3.5 py-2 rounded-xl font-black text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700';
+            }
+        });
+        this._refreshCustomReportPreview();
+    },
+
     _computeCustomReportData() {
         const mode = document.getElementById('fb-rep-period-mode')?.value || 'monthly';
+        const scope = document.getElementById('fb-rep-scope-mode')?.value || 'confirmed_only';
         const day = document.getElementById('fb-rep-day')?.value || '';
         const month = document.getElementById('fb-rep-month')?.value || '';
         const from = document.getElementById('fb-rep-from')?.value || '';
@@ -947,7 +974,61 @@ const FinancialBilling = {
             return true;
         };
 
-        const cases = this._cachedCases.filter(c => c.status !== 'voided' && c.status !== 'cancelled' && matchDate(c.date));
+        // دمج حجوزات الاستقبال المعلّقة والمؤكدة مع سجلات الإيرادات بدون تكرار
+        const merged = [];
+        const seenCodes = new Set();
+        const isConfirmedStatus = (c) => {
+            const st = String(c.status || '').toLowerCase();
+            if (['pending', 'booked', 'scheduled', 'online_pending', 'unconfirmed', 'حجز', 'معلق'].includes(st) && !c.is_confirmed) return false;
+            return true;
+        };
+
+        this._cachedCases.forEach(c => {
+            if (c.status === 'voided' || c.status === 'cancelled') return;
+            if (!matchDate(c.date)) return;
+            const code = String(c.booking_code || c.id || '').trim().toLowerCase();
+            if (code) seenCodes.add(code);
+            merged.push({ ...c, _confirmed: isConfirmedStatus(c) });
+        });
+
+        try {
+            const apptKey = (typeof BranchManager !== 'undefined' && BranchManager.storageKey) ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
+            const appts = JSON.parse(localStorage.getItem(apptKey) || '[]') || [];
+            appts.forEach(a => {
+                const st = String(a.status || 'pending').toLowerCase();
+                if (st === 'cancelled' || st === 'voided' || st === 'deleted') return;
+                const dStr = String(a.appointment_date || a.date || '').slice(0, 10);
+                if (!matchDate(dStr)) return;
+                const code = String(a.booking_code || a.id || '').trim().toLowerCase();
+                if (code && seenCodes.has(code)) return;
+                if (code) seenCodes.add(code);
+                const conf = ['confirmed', 'completed', 'in_progress', 'paid', 'checked_in', 'مؤكد', 'مكتمل'].includes(st) || a.is_confirmed === true;
+                merged.push({
+                    booking_code: a.booking_code || a.id,
+                    date: dStr,
+                    patient_name: a.patient_name || 'مريض',
+                    patient_phone: a.patient_phone || '',
+                    doctor_name: a.exam_doctor || a.doctor_name || 'الطبيب',
+                    procedure_name: a.procedure_name || a.procedure_notes || (a.list_type === 'sessions' ? 'جلسة' : 'كشف'),
+                    gross_amount: Number(a.amount || 0),
+                    patient_paid: Number(a.patient_paid_amount ?? (conf ? (a.amount || 0) : 0)),
+                    company_claim: Number(a.company_claim_amount || 0),
+                    status: a.status || 'pending',
+                    list_type: a.list_type || '',
+                    _confirmed: conf
+                });
+            });
+        } catch (e) {}
+
+        let cases = merged;
+        if (scope === 'confirmed_only') {
+            cases = cases.filter(c => c._confirmed);
+        } else if (scope === 'sessions_only') {
+            cases = cases.filter(c => {
+                const k = this._classifyProcedure(c.procedure_name);
+                return c.list_type === 'sessions' || k === 'session' || k === 'exam_and_session' || k === 'followup_and_session';
+            });
+        }
         const expenses = this._cachedExpenses.filter(e => matchDate(e.date));
 
         // إحصاءات الجلسات والكشوفات والمتابعات والاستشارات
@@ -982,9 +1063,13 @@ const FinancialBilling = {
         const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
         const netProfit = totalRevenue - totalExpenses;
 
-        const periodLabel = mode === 'daily'
+        const scopeTag = scope === 'confirmed_only'
+            ? ' — (حالات التأكيد فقط)'
+            : (scope === 'sessions_only' ? ' — (تقرير حجز الجلسات فقط)' : ' — (الكل: حجز + تأكيد)');
+
+        const periodLabel = (mode === 'daily'
             ? `التقرير اليومي ليوم ${day}`
-            : (mode === 'monthly' ? `التقرير الشهري لشهر ${month}` : (mode === 'range' ? `تقرير الفترة من ${from} إلى ${to}` : 'التقرير المالي والتشغيلي الشامل'));
+            : (mode === 'monthly' ? `التقرير الشهري لشهر ${month}` : (mode === 'range' ? `تقرير الفترة من ${from} إلى ${to}` : 'التقرير المالي والتشغيلي الشامل'))) + scopeTag;
 
         return {
             mode, periodLabel, cases, expenses, counts,
