@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>احجز موعدك أونلاين | نظام الوجيه الطبي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+</head>
+<body class="bg-gradient-to-b from-teal-50 via-sky-50/40 to-white min-h-screen text-slate-800">
+    <div class="max-w-2xl mx-auto px-4 py-6 sm:py-10 space-y-5">
+        <!-- Clinic Header -->
+        <header class="bg-white rounded-3xl border-2 border-teal-200 shadow-lg p-5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <img src="assets/logo-mark.svg" alt="شعار المركز" class="w-12 h-12 rounded-2xl shadow object-contain">
+                <div>
+                    <h1 id="ob-center-name" class="text-base sm:text-lg font-black text-teal-800 live-center-name">مجمع الوجيه الطبي التخصصي</h1>
+                    <p id="ob-center-meta" class="text-xs text-slate-500">🌐 بوابة الحجز الأونلاين المباشر للمرضى — اختر العيادة والوقت المتاح فوراً</p>
+                </div>
+            </div>
+            <a href="index.html" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 shrink-0">دخول الإدارة</a>
+        </header>
+
+        <!-- Booking Form Card -->
+        <main id="ob-form-card" class="bg-white rounded-3xl border border-slate-200 shadow-xl p-5 sm:p-6 space-y-5">
+            <div class="border-b border-slate-100 pb-3">
+                <span class="inline-block px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-black mb-1.5">⚡ حجز فوري بدون انتظار</span>
+                <h2 class="text-lg font-black text-slate-900">احجز موعدك الطبي في 30 ثانية</h2>
+                <p class="text-xs text-slate-500">يصل طلبك فوراً لمكتب الاستقبال مع تأكيد الموعد عبر واتساب</p>
+            </div>
+
+            <form id="ob-booking-form" onsubmit="OnlineBookingPage.submit(event)" class="space-y-4 text-xs">
+                <!-- 1. نوع الخدمة والعيادة -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-black text-slate-700 mb-1">1️⃣ نوع الزيارة *</label>
+                        <select id="ob-list-type" onchange="OnlineBookingPage.populateClinics()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 font-bold">
+                            <option value="exam_followup">🩺 كشف أو متابعة طبية</option>
+                            <option value="sessions">⚡ جلسات علاج طبيعي / تجميل / تأهيل</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-black text-slate-700 mb-1">2️⃣ العيادة / الطبيب *</label>
+                        <select id="ob-clinic-select" onchange="OnlineBookingPage.renderSlots()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 font-bold"></select>
+                    </div>
+                </div>
+
+                <!-- 2. التاريخ والمواعيد المتاحة (Time Slots) -->
+                <div class="space-y-2.5">
+                    <div>
+                        <label class="block font-black text-slate-700 mb-1">3️⃣ اختر التاريخ المناسب *</label>
+                        <input type="date" id="ob-date" required onchange="OnlineBookingPage.renderSlots()" class="w-full px-3.5 py-2.5 rounded-xl border border-teal-300 bg-white font-mono font-black">
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-black text-sky-900">4️⃣ اختر الوقت المتاح (Time Slot) *:</span>
+                            <span id="ob-selected-time-badge" class="px-2.5 py-0.5 rounded-full bg-sky-600 text-white font-mono font-black text-[11px]">لم يُختر بعد</span>
+                        </div>
+                        <div id="ob-slots-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto"></div>
+                        <input type="hidden" id="ob-time" value="">
+                    </div>
+                </div>
+
+                <!-- 3. بيانات المريض -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                        <label class="block font-black text-slate-700 mb-1">الاسم الكامل للمريض *</label>
+                        <input type="text" id="ob-name" required placeholder="مثال: محمد أحمد علي" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-black text-slate-700 mb-1">رقم الموبايل / واتساب *</label>
+                        <input type="tel" id="ob-phone" required placeholder="010... / 05..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">السن (اختياري)</label>
+                        <input type="number" id="ob-age" min="1" max="120" placeholder="مثال: 35" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">ملاحظات أو سبب الزيارة (اختياري)</label>
+                        <input type="text" id="ob-notes" placeholder="مثال: ألم بالظهر / كشف أول مرة..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-l from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-black text-sm shadow-lg transition">
+                    ✅ تأكيد طلب الحجز الأونلاين الآن
+                </button>
+            </form>
+        </main>
+
+        <!-- Success Ticket -->
+        <section id="ob-success-card" class="hidden bg-white rounded-3xl border-2 border-emerald-400 shadow-2xl p-6 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-3xl font-black">✓</div>
+            <h2 class="text-xl font-black text-emerald-800">تم استلام طلب حجزك الأونلاين بنجاح!</h2>
+            <p class="text-xs text-slate-600">ظهر حجزك الآن فوراً على شاشة مكتب الاستقبال — احتفظ برقم الحجز التالي:</p>
+            <div id="ob-ticket-details" class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-right text-xs space-y-1.5"></div>
+            <div class="flex flex-wrap justify-center gap-2 pt-2">
+                <button type="button" onclick="OnlineBookingPage.resetForm()" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs">📅 حجز موعد آخر</button>
+                <a href="index.html" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white font-black text-xs">🏠 العودة للصفحة الرئيسية</a>
+            </div>
+        </section>
+    </div>
+
+    <script src="js/branch_manager.js?v=20261224v19"></script>
+    <script src="js/center_branding.js?v=20261224v19"></script>
+    <script src="js/utils.js?v=20261224v19"></script>
+    <script src="js/regional_tax_engine.js?v=20261224v19"></script>
+    <script src="js/patient_registry.js?v=20261224v19"></script>
+    <script src="js/clinic_lists.js?v=20261224v19"></script>
+    <script src="js/clinical_standards.js?v=20261224v19"></script>
+    <script>
+        const OnlineBookingPage = {
+            init() {
+                const today = new Date().toISOString().split('T')[0];
+                const dIn = document.getElementById('ob-date');
+                if (dIn) { dIn.value = today; dIn.min = today; }
+                if (typeof CenterBranding !== 'undefined' && CenterBranding.getIdentity) {
+                    const id = CenterBranding.getIdentity();
+                    const nEl = document.getElementById('ob-center-name');
+                    const mEl = document.getElementById('ob-center-meta');
+                    if (nEl && id.centerName) nEl.textContent = id.centerName;
+                    if (mEl) mEl.textContent = `📍 ${id.address || 'المركز الرئيسي'} • 📞 ${id.phone || '—'} — بوابة الحجز الأونلاين المباشر`;
+                }
+                this.populateClinics();
+            },
+
+            populateClinics() {
+                const sel = document.getElementById('ob-clinic-select');
+                const type = document.getElementById('ob-list-type')?.value || 'exam_followup';
+                if (!sel) return;
+                const allCl = (typeof ClinicLists !== 'undefined') ? ClinicLists.getClinics() : [];
+                const matched = allCl.filter(c => c.listType === type);
+                const list = matched.length ? matched : allCl;
+                if (list.length > 0) {
+                    sel.innerHTML = list.map(c => `<option value="${c.id}" data-doc="${c.doctorName}">${c.clinicTitle} — ${c.doctorName}</option>`).join('');
+                } else {
+                    sel.innerHTML = `<option value="" data-doc="الطبيب المناوب">${type === 'sessions' ? 'قسم الجلسات والتأهيل' : 'العيادة العامة — الكشف والمتابعة'}</option>`;
+                }
+                this.renderSlots();
+            },
+
+            renderSlots() {
+                const grid = document.getElementById('ob-slots-grid');
+                const sel = document.getElementById('ob-clinic-select');
+                const date = document.getElementById('ob-date')?.value || new Date().toISOString().split('T')[0];
+                if (!grid || typeof ClinicalStandards === 'undefined') return;
+                const opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+                const doc = opt ? (opt.getAttribute('data-doc') || '') : '';
+                const slots = ClinicalStandards.getDoctorDaySlotStatus({ doctorName: doc, date });
+                const curTime = document.getElementById('ob-time')?.value || '';
+
+                grid.innerHTML = slots.map(s => {
+                    if (!s.available) {
+                        return `<div class="p-2 rounded-xl bg-rose-50 text-rose-400 border border-rose-200 text-center font-mono text-[11px] line-through cursor-not-allowed">🔴 ${s.labelAr}</div>`;
+                    }
+                    const active = curTime === s.time;
+                    return `<button type="button" onclick="OnlineBookingPage.pickSlot('${s.time}', '${s.labelAr}')" class="p-2 rounded-xl border text-center font-mono font-black text-[11px] transition ${active ? 'bg-sky-600 text-white border-sky-700 shadow' : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-600 hover:text-white'}">🟢 ${s.labelAr}</button>`;
+                }).join('');
+
+                // Auto-select first available slot if none selected
+                if (!curTime || !slots.some(s => s.time === curTime && s.available)) {
+                    const firstFree = slots.find(s => s.available);
+                    if (firstFree) this.pickSlot(firstFree.time, firstFree.labelAr, true);
+                }
+            },
+
+            pickSlot(time, labelAr, silent = false) {
+                const tIn = document.getElementById('ob-time');
+                const badge = document.getElementById('ob-selected-time-badge');
+                if (tIn) tIn.value = time;
+                if (badge) badge.textContent = labelAr || time;
+                if (!silent) this.renderSlots();
+            },
+
+            async submit(e) {
+                if (e) e.preventDefault();
+                const name = document.getElementById('ob-name')?.value?.trim() || '';
+                const phone = document.getElementById('ob-phone')?.value?.trim() || '';
+                const age = document.getElementById('ob-age')?.value?.trim() || '';
+                const notes = document.getElementById('ob-notes')?.value?.trim() || '';
+                const date = document.getElementById('ob-date')?.value || new Date().toISOString().split('T')[0];
+                const time = document.getElementById('ob-time')?.value || '14:00';
+                const listType = document.getElementById('ob-list-type')?.value || 'exam_followup';
+                const sel = document.getElementById('ob-clinic-select');
+                const clinicId = sel?.value || '';
+                const opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+                const doctorName = opt ? (opt.getAttribute('data-doc') || 'الطبيب المناوب') : 'الطبيب المناوب';
+                if (!name || !phone) return;
+
+                let booking = null;
+                if (clinicId && typeof ClinicLists !== 'undefined' && ClinicLists.bookPatientIntoClinic) {
+                    const res = await ClinicLists.bookPatientIntoClinic(clinicId, {
+                        date,
+                        time_slot: time,
+                        patient_name: name,
+                        patient_phone: phone,
+                        patient_age: age,
+                        procedure_name: listType === 'sessions' ? 'جلسة (حجز أونلاين)' : 'كشف (حجز أونلاين)',
+                        amount: 0,
+                        patient_paid_amount: 0,
+                        notes: notes ? `🌐 حجز أونلاين | ${notes}` : '🌐 حجز أونلاين مباشر',
+                        status: 'pending'
+                    });
+                    booking = res?.booking || null;
+                    if (booking) {
+                        const all = ClinicLists.getAllAppointments();
+                        const idx = all.findIndex(x => x.id === booking.id);
+                        if (idx >= 0) {
+                            all[idx].booked_via = '🌐 حجز أونلاين';
+                            ClinicLists.saveAllAppointments(all);
+                            booking = all[idx];
+                        }
+                    }
+                } else {
+                    const key = (typeof BranchManager !== 'undefined' && BranchManager.storageKey) ? BranchManager.storageKey('alwagih_appointments') : 'alwagih_appointments';
+                    let all = [];
+                    try { all = JSON.parse(localStorage.getItem(key) || '[]') || []; } catch (err) {}
+                    booking = {
+                        id: 'onl_' + Date.now(),
+                        booking_code: 'ONL-' + String(Math.floor(1000 + Math.random() * 9000)),
+                        date,
+                        time_slot: time,
+                        patient_name: name,
+                        patient_phone: phone,
+                        patient_age: age,
+                        doctor_name: doctorName,
+                        exam_doctor: doctorName,
+                        supervising_doctor: doctorName,
+                        list_type: listType,
+                        procedure_name: listType === 'sessions' ? 'جلسة (حجز أونلاين)' : 'كشف (حجز أونلاين)',
+                        amount: 0,
+                        patient_paid_amount: 0,
+                        remaining_balance: 0,
+                        status: 'pending',
+                        booked_via: '🌐 حجز أونلاين',
+                        admin_notes: notes || 'حجز ذاتي عبر الرابط الأونلاين'
+                    };
+                    all.unshift(booking);
+                    localStorage.setItem(key, JSON.stringify(all));
+                    if (typeof PatientRegistry !== 'undefined' && PatientRegistry.upsertPatient) {
+                        try { PatientRegistry.upsertPatient({ name, phone, age }); } catch (err) {}
+                    }
+                }
+
+                document.getElementById('ob-form-card')?.classList.add('hidden');
+                const succ = document.getElementById('ob-success-card');
+                const det = document.getElementById('ob-ticket-details');
+                if (det && booking) {
+                    det.innerHTML = `
+                        <div><strong>رقم الحجز:</strong> <span class="font-mono font-black text-teal-800">${booking.booking_code}</span></div>
+                        <div><strong>المريض:</strong> ${booking.patient_name} (${booking.patient_phone})</div>
+                        <div><strong>الطبيب / العيادة:</strong> ${booking.clinic_title || booking.doctor_name}</div>
+                        <div><strong>التاريخ والوقت:</strong> <span class="font-mono font-bold">${booking.date} — ${booking.time_slot}</span></div>
+                        <div><strong>الحالة:</strong> <span class="text-amber-700 font-black">🌐 تم الإرسال للاستقبال — بانتظار التأكيد</span></div>
+                    `;
+                }
+                if (succ) succ.classList.remove('hidden');
+            },
+
+            resetForm() {
+                document.getElementById('ob-booking-form')?.reset();
+                document.getElementById('ob-success-card')?.classList.add('hidden');
+                document.getElementById('ob-form-card')?.classList.remove('hidden');
+                this.init();
+            }
+        };
+        document.addEventListener('DOMContentLoaded', () => OnlineBookingPage.init());
+    </script>
+</body>
+</html>
