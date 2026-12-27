@@ -204,10 +204,10 @@
       </div>
     </div>
     <div class="hdr-actions">
-      <button type="button" class="btn btn-download" onclick="VideoStudio.exportDownloadableVideo('720p')" title="تحميل ملف فيديو جاهز للإرسال على واتساب والموبايل">⬇️ تحميل الفيديو (واتساب 720p)</button>
-      <button type="button" class="btn btn-hd" onclick="VideoStudio.exportDownloadableVideo('1080p')" title="تحميل فيديو فائق الجودة للشاشات والاجتماعات">🎬 تحميل Full HD (1080p)</button>
+      <button type="button" class="btn btn-download" onclick="VideoStudio.exportDownloadableVideo('720p')" title="تحميل ملف فيديو بالصوت العربي جاهز للإرسال على واتساب والموبايل">⬇️ تحميل الفيديو بالصوت (720p)</button>
+      <button type="button" class="btn btn-hd" onclick="VideoStudio.exportDownloadableVideo('1080p')" title="تحميل فيديو Full HD بالصوت العربي للشاشات والاجتماعات">🎬 تحميل Full HD (1080p)</button>
+      <a href="brochure.html" class="btn" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7" title="كتيّب المميزات وشرح النظام القابل للطباعة والتحميل كـ PDF">📘 كتيّب المميزات (PDF)</a>
       <a href="proposal.html" class="btn" style="background:#fef3c7;color:#92400e;border-color:#fcd34d" title="إنشاء عرض سعر PDF مخصّص باسم المركز الطبي وإرساله واتساب">📄 مولّد عرض السعر PDF</a>
-      <button type="button" class="btn" onclick="openFeaturesDeckModal()">📋 دليل المميزات (PDF)</button>
       <a href="../index.html" class="btn">🏠 فتح السيستم الحي</a>
     </div>
   </header>
@@ -223,9 +223,9 @@
       <div class="center-overlay" id="vs-center-overlay">
         <button type="button" class="big-play-btn" onclick="VideoStudio.play()">
           <span>▶️</span>
-          <span>تشغيل الفيديو التعريفي HD (78 ثانية)</span>
+          <span>تشغيل الفيديو التعريفي بالشرح الصوتي العربي (03:34)</span>
         </button>
-        <div class="center-hint">✨ يمكنك تشغيله مع موسيقى هادئة أو تعليق عربي أو تحميله كملف فيديو مباشر للأجهزة والواتساب</div>
+        <div class="center-hint">🎙️ شرح صوتي عربي واضح ومتزامن تماماً مع كل مشهد + موسيقى استوديو هادئة + تحميل مباشر MP4 بالصوت</div>
       </div>
 
       <!-- Video Export Progress Overlay -->
@@ -244,17 +244,18 @@
     <!-- Player Timeline & Controls -->
     <div class="controls-bar">
       <div class="scrubber-row">
-        <span class="time-lbl" id="vs-time-label">00:00 / 01:18</span>
+        <span class="time-lbl" id="vs-time-label">00:00 / 03:34</span>
         <input type="range" id="vs-scrubber" class="scrubber" min="0" max="1000" value="0" oninput="VideoStudio.seekToPercent(this.value / 1000)">
       </div>
       <div class="ctrl-buttons">
         <div class="ctrl-group">
-          <button type="button" class="btn btn-primary" id="vs-btn-play" onclick="VideoStudio.togglePlay()">▶️ تشغيل الفيديو</button>
+          <button type="button" class="btn btn-primary" id="vs-btn-play" onclick="VideoStudio.togglePlay()">▶️ تشغيل الفيديو بالصوت</button>
+          <button type="button" class="btn active-pill" id="vs-btn-voice" onclick="VideoStudio.toggleVoice()">🎙️ شرح صوتي عربي: شغّال</button>
           <button type="button" class="btn active-pill" id="vs-btn-music" onclick="VideoStudio.toggleMusic()">🎵 موسيقى هادئة: شغّالة</button>
-          <button type="button" class="btn" id="vs-btn-voice" onclick="VideoStudio.toggleVoice()">🎙️ تعليق عربي: صامت</button>
         </div>
         <div class="ctrl-group">
-          <button type="button" class="btn btn-download" onclick="VideoStudio.exportDownloadableVideo('720p')">⬇️ تحميل ملف الفيديو</button>
+          <a href="Al-Wagih-Medical-ERP-Brochure.pdf" download="Al-Wagih-Medical-ERP-Brochure-v4.19.pdf" class="btn" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7">⬇️ تحميل ملف PDF المميزات</a>
+          <button type="button" class="btn btn-download" onclick="VideoStudio.exportDownloadableVideo('720p')">⬇️ تحميل الفيديو بالصوت</button>
           <button type="button" class="btn" onclick="togglePlayerFullscreen()">⛶ ملء الشاشة</button>
         </div>
       </div>
@@ -289,7 +290,7 @@
   </div>
 </div>
 
-<script src="video_engine.js?v=20261224v20"></script>
+<script src="video_engine.js?v=20261224v21"></script>
 <script>
 function buildChapterButtons() {
   const grid = document.getElementById('vs-chapters-grid');
