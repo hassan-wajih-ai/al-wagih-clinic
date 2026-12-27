@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مولّد عرض السعر التجاري الرسمي PDF | نظام الوجيه الطبي v4.19</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+<style>
+  :root {
+    --bg: #f4fafb;
+    --teal: #0d9488;
+    --teal-dark: #0f766e;
+    --teal-soft: #e6f7f5;
+    --sky: #0284c7;
+    --navy: #0f172a;
+    --slate: #475569;
+    --border: #dce8ec;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--navy);
+    font-family: 'Cairo', "Segoe UI", Tahoma, sans-serif;
+    padding: 16px;
+  }
+  .layout { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 390px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 1020px) { .layout { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: #ffffff; border: 1.8px solid var(--border); border-radius: 22px;
+    padding: 18px 20px; box-shadow: 0 10px 28px rgba(15,23,42,0.05);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .panel h2 { font-size: 16px; font-weight: 900; color: var(--teal-dark); border-bottom: 1.5px solid #eef4f6; padding-bottom: 10px; }
+  .field label { display: block; font-size: 12px; font-weight: 800; color: var(--slate); margin-bottom: 4px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 8px 12px; border-radius: 11px; border: 1.5px solid #cbd5e1;
+    font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--navy); background: #f8fbfc;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .chk-row { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 0; }
+  .btn {
+    border: none; padding: 10px 16px; border-radius: 13px; font-family: inherit;
+    font-size: 13px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
+  }
+  .btn-print { background: linear-gradient(135deg, #0d9488, #0284c7); color: #fff; box-shadow: 0 6px 18px rgba(13,148,136,0.24); }
+  .btn-wa { background: #16a34a; color: #fff; }
+  .btn-back { background: #f1f5f9; color: var(--navy); border: 1.4px solid #cbd5e1; }
+
+  /* A4 Proposal Sheet */
+  .sheet {
+    background: #ffffff; border: 2px solid var(--teal); border-radius: 24px;
+    padding: 34px 38px; box-shadow: 0 18px 46px rgba(15,23,42,0.08);
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .sheet-hdr {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    border-bottom: 2.5px solid var(--teal); padding-bottom: 16px;
+  }
+  .sheet-badge {
+    display: inline-block; padding: 5px 14px; border-radius: 99px;
+    background: var(--teal-soft); color: var(--teal-dark); font-size: 12px; font-weight: 900; border: 1.4px solid #99f6e4;
+  }
+  .client-box {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px;
+    background: #f8fbfc; border: 1.5px solid var(--border); border-radius: 16px; padding: 14px 18px; font-size: 13px;
+  }
+  .sec-title { font-size: 15.5px; font-weight: 900; color: var(--teal-dark); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .feat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .feat-item { background: #fafefe; border: 1.3px solid #e2eef1; border-radius: 14px; padding: 10px 14px; font-size: 12px; line-height: 1.65; }
+  .feat-item strong { display: block; color: var(--navy); font-size: 13px; margin-bottom: 2px; }
+
+  table.price-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.price-tbl th, table.price-tbl td { padding: 10px 12px; border: 1.3px solid #dce8ec; text-align: right; }
+  table.price-tbl thead th { background: #f0fdfa; color: var(--teal-dark); font-weight: 900; }
+  table.price-tbl tfoot td { background: #ecfdf5; font-weight: 900; font-size: 14px; color: #065f46; }
+
+  .timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tl-step { background: #f8fbfc; border: 1.4px solid #dce8ec; border-radius: 14px; padding: 10px 12px; text-align: center; font-size: 12px; }
+  .tl-step strong { display: block; color: var(--sky); font-size: 13px; margin-bottom: 3px; }
+
+  .sheet-ftr {
+    display: flex; justify-content: space-between; align-items: center; gap: 14px;
+    border-top: 2px dashed #cbd5e1; padding-top: 14px; font-size: 12px; color: var(--slate);
+  }
+
+  @media print {
+    body { background: #ffffff !important; padding: 0 !important; }
+    .no-print { display: none !important; }
+    .layout { display: block !important; max-width: 100% !important; }
+    .sheet { border: 1.5px solid #0d9488 !important; box-shadow: none !important; border-radius: 12px !important; padding: 20px 24px !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- Right Controls Panel (Hidden on Print) -->
+  <aside class="panel no-print">
+    <h2>📄 إعداد عرض السعر التجاري الرسمي (PDF)</h2>
+    <div class="field">
+      <label>اسم مركز / مستشفى العميل *</label>
+      <input type="text" id="pr-client" value="مجمع النخبة الطبي التخصصي" oninput="ProposalBuilder.render()">
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>المسؤول / الطبيب المخاطَب</label>
+        <input type="text" id="pr-contact" value="د. عبد الله العتيبي — المدير الطبي" oninput="ProposalBuilder.render()">
+      </div>
+      <div class="field">
+        <label>المدينة / الدولة</label>
+        <input type="text" id="pr-city" value="الرياض — المملكة العربية السعودية" oninput="ProposalBuilder.render()">
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>نوع المنظومة / الباقة</label>
+        <select id="pr-pkg" onchange="ProposalBuilder.render()">
+          <option value="مجمع عيادات ومراكز طبية متكامل">🩺 مجمع عيادات ومراكز طبية</option>
+          <option value="مستشفى شامل (عيادات + معمل + أشعة + صيدلية)">🏥 مستشفى شامل متكامل</option>
+          <option value="منظومة معمل تحاليل (LIS Pro) وأشعة (RIS)">🔬 معمل تحاليل وأشعة مستقل</option>
+          <option value="باقة عيادات ومراكز طب الأسنان">🦷 عيادات ومراكز طب الأسنان</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>العملة</label>
+        <select id="pr-curr" onchange="ProposalBuilder.render()">
+          <option value="ر.س (SAR)">🇸🇦 ريال سعودي (SAR)</option>
+          <option value="ج.م (EGP)">🇪🇬 جنيه مصري (EGP)</option>
+          <option value="د.إ (AED)">🇦🇪 درهم إماراتي (AED)</option>
+          <option value="د.ك (KWD)">🇰🇼 دينار كويتي (KWD)</option>
+          <option value="ر.ق (QAR)">🇶🇦 ريال قطري (QAR)</option>
+          <option value="USD ($)">🌍 دولار أمريكي (USD)</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>قيمة التأسيس والتسليم السحابي</label>
+        <input type="number" id="pr-setup" value="4500" oninput="ProposalBuilder.render()">
+      </div>
+      <div class="field">
+        <label>الاشتراك السنوي (دعم + سحابة + تحديثات)</label>
+        <input type="number" id="pr-annual" value="3000" oninput="ProposalBuilder.render()">
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>خصم خاص لهذا العرض (اختياري)</label>
+        <input type="number" id="pr-discount" value="500" oninput="ProposalBuilder.render()">
+      </div>
+      <div class="field">
+        <label>مدة صلاحية العرض (أيام)</label>
+        <input type="number" id="pr-valid" value="14" oninput="ProposalBuilder.render()">
+      </div>
+    </div>
+    <div class="field">
+      <label>الإضافات المشمولة في العرض:</label>
+      <label class="chk-row"><input type="checkbox" id="opt-cloud" checked onchange="ProposalBuilder.render()"> ☁️ ربط سحابي حي متعدد الأجهزة + نسخ احتياطي يومي</label>
+      <label class="chk-row"><input type="checkbox" id="opt-zatca" checked onchange="ProposalBuilder.render()"> 🧾 تفعيل ضريبة VAT وباركود ZATCA QR والفاتورة ثنائية اللغة</label>
+      <label class="chk-row"><input type="checkbox" id="opt-online" checked onchange="ProposalBuilder.render()"> 🌐 بوابة الحجز الأونلاين باسم المركز + بوستر QR للاستقبال</label>
+      <label class="chk-row"><input type="checkbox" id="opt-migration" checked onchange="ProposalBuilder.render()"> 📥 نقل سجل المرضى والأسعار القديم من Excel + تدريب الفريق</label>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>اسم المبيعات / المؤسس</label>
+        <input type="text" id="pr-sales-name" value="حسن وجيه — إدارة مبيعات الوجيه" oninput="ProposalBuilder.render()">
+      </div>
+      <div class="field">
+        <label>واتساب التواصل (للمشتري)</label>
+        <input type="tel" id="pr-sales-phone" dir="ltr" value="+201000402463" oninput="ProposalBuilder.render()">
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+      <button type="button" class="btn btn-print" onclick="window.print()">🖨️ طباعة / حفظ عرض السعر كـ PDF</button>
+      <button type="button" class="btn btn-wa" onclick="ProposalBuilder.sendWhatsApp()">💬 إرسال ملخص عرض السعر على واتساب</button>
+      <div class="grid2">
+        <a href="index.html" class="btn btn-back">🎬 استوديو الفيديو</a>
+        <a href="../index.html" class="btn btn-back">🏠 السيستم الحي</a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Printable A4 Executive Commercial Proposal -->
+  <main class="sheet" id="proposalSheet"></main>
+</div>
+
+<script>
+const ProposalBuilder = {
+  _val(id) { return (document.getElementById(id)?.value || '').trim(); },
+  _chk(id) { return Boolean(document.getElementById(id)?.checked); },
+
+  compute() {
+    const setup = Math.max(0, Number(this._val('pr-setup')) || 0);
+    const annual = Math.max(0, Number(this._val('pr-annual')) || 0);
+    const discount = Math.max(0, Math.min(setup + annual, Number(this._val('pr-discount')) || 0));
+    const netTotal = Math.max(0, setup + annual - discount);
+    const today = new Date();
+    const validDays = Math.max(1, parseInt(this._val('pr-valid'), 10) || 14);
+    const exp = new Date(today.getTime() + validDays * 86400000);
+    return {
+      refNo: 'AWG-' + today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + String(today.getDate()).padStart(2, '0'),
+      dateStr: today.toISOString().split('T')[0],
+      expStr: exp.toISOString().split('T')[0],
+      client: this._val('pr-client') || 'المركز الطبي',
+      contact: this._val('pr-contact') || 'الإدارة العليا',
+      city: this._val('pr-city') || '—',
+      pkg: this._val('pr-pkg'),
+      curr: this._val('pr-curr') || 'ر.س (SAR)',
+      setup, annual, discount, netTotal,
+      salesName: this._val('pr-sales-name'),
+      salesPhone: this._val('pr-sales-phone'),
+      opts: {
+        cloud: this._chk('opt-cloud'),
+        zatca: this._chk('opt-zatca'),
+        online: this._chk('opt-online'),
+        migration: this._chk('opt-migration')
+      }
+    };
+  },
+
+  render() {
+    const d = this.compute();
+    const fmt = (n) => `${Number(n || 0).toLocaleString('en-US')} ${d.curr}`;
+    const includedList = [
+      d.opts.cloud ? '☁️ تشغيل سحابي لحظي متعدد الأجهزة (استقبال + أطباء + حسابات + معمل + مدير) + نسخ احتياطي يومي' : '',
+      d.opts.zatca ? '🧾 محرّك 8 عملات خليجية + ضريبة VAT + فاتورة ضريبية مبسطة ثنائية اللغة بباركود ZATCA QR' : '',
+      d.opts.online ? '🌐 بوابة حجز أونلاين باسم وشعار المركز + بوستر QR للاستقبال وإنستغرام وجوجل ماب (0% عمولة)' : '',
+      d.opts.migration ? '📥 استيراد سجل المرضى والأسعار القديم من Excel + تدريب كامل للفريق وتسليم دليل التشغيل' : ''
+    ].filter(Boolean);
+
+    document.getElementById('proposalSheet').innerHTML = `
+      <div class="sheet-hdr">
+        <div style="display:flex;align-items:center;gap:12px">
+          <img src="../assets/logo-mark.svg" alt="Logo" style="width:54px;height:54px;border-radius:14px;border:2px solid #0d9488;padding:4px">
+          <div>
+            <div style="font-size:21px;font-weight:900;color:#0f766e">نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP</div>
+            <div style="font-size:12px;font-weight:700;color:#475569">عرض فني ومالي رسمي (Commercial & Technical Proposal — v4.19)</div>
+          </div>
+        </div>
+        <div style="text-align:left">
+          <div class="sheet-badge">رقم العرض: ${d.refNo}</div>
+          <div style="font-size:11.5px;color:#64748b;margin-top:4px;font-family:monospace">التاريخ: ${d.dateStr} • صالح حتى: ${d.expStr}</div>
+        </div>
+      </div>
+
+      <div class="client-box">
+        <div><strong>مُقدّم إلى:</strong> ${d.client}</div>
+        <div><strong>عناية:</strong> ${d.contact}</div>
+        <div><strong>المدينة / الدولة:</strong> ${d.city}</div>
+        <div><strong>الباقة المقترحة:</strong> <span style="color:#0f766e;font-weight:900">${d.pkg}</span></div>
+      </div>
+
+      <div>
+        <div class="sec-title">🏥 أولاً: الموديولات والمميزات المتكاملة المشمولة في النظام (v4.19)</div>
+        <div class="feat-grid">
+          <div class="feat-item"><strong>🛎️ الاستقبال وقوائم العيادات والمواعيد الذكية</strong>قوائم يومية وأسبوعية وشهرية معزولة يوم بيومه • جدول Time Slots لمنع تضارب الحجز • توقيع إلكتروني لإقرار الموافقة • شاشة انتظار TV.</div>
+          <div class="feat-item"><strong>🩺 الطبيب والأسنان والمعايير القياسية</strong>ملف مريض 360° • أكواد ICD-10 & CPT/SBS • توثيق SOAP وحاسبة BMI • مقارنة صور قبل وبعد العلاج • روشتة ثنائية اللغة AR/EN • مخطط أسنان 32 سن.</div>
+          <div class="feat-item"><strong>🔬 المعمل (LIS) والأشعة (RIS)</strong>200+ تحليل بباركود وDelta Check وبوابة نتائج QR • 170+ فحص أشعة، جدولة أجهزة، أمان الصبغة، وروابط DICOM Viewer.</div>
+          <div class="feat-item"><strong>🚀 باقات الجلسات • CRM • ملخص المالك</strong>باقات جلسات وتقسيط بخصم آلي وتنبيه تجديد • تذكير مواعيد الغد ورابط تقييم Google Maps • كارت ملخص إقفال اليوم للمالك على واتساب.</div>
+          <div class="feat-item"><strong>💰 المحاسبة، الإكسل الشهري، والخزنة بالقرش</strong>رفع شيت شغل الشهر والمصروفات من Excel • إجراءات اليوم بيومه ومجمّع حالات كل طبيب • تقفيل الوردية • التعاقدات والمطالبات.</div>
+          <div class="feat-item"><strong>👥 الموارد البشرية، المخازن، والأمان</strong>شيت البصمة ومسير الرواتب • نسب الأطباء (كاش + تعاقد) • 4 مخازن FEFO ومشتريات وصيدلية • فروع معزولة 100% وسجل تدقيق Audit Log.</div>
+        </div>
+      </div>
+
+      ${includedList.length ? `
+      <div style="background:#f0fdfa;border:1.5px solid #99f6e4;border-radius:16px;padding:12px 16px;font-size:12px;line-height:1.85">
+        <strong style="color:#0f766e;display:block;margin-bottom:4px">✨ خدمات التفعيل والتسليم المشمولة في هذا العرض:</strong>
+        ${includedList.map(x => `<div>${x}</div>`).join('')}
+      </div>` : ''}
+
+      <div>
+        <div class="sec-title">💵 ثانياً: العرض المالي الاستثماري (${d.curr})</div>
+        <table class="price-tbl">
+          <thead><tr><th>البند</th><th style="width:220px;text-align:center">القيمة</th></tr></thead>
+          <tbody>
+            <tr><td><strong>تأسيس وتخصيص النظام بهوية وشعار (${d.client}) + التهيئة والتدريب</strong></td><td style="text-align:center;font-family:monospace;font-weight:800">${fmt(d.setup)}</td></tr>
+            <tr><td><strong>الاشتراك السنوي (استضافة سحابية مؤمّنة + نسخ احتياطي + دعم فني + تحديثات مجانية)</strong></td><td style="text-align:center;font-family:monospace;font-weight:800">${fmt(d.annual)}</td></tr>
+            ${d.discount > 0 ? `<tr><td style="color:#b45309"><strong>🎁 خصم ترويجي خاص بهذا العرض</strong></td><td style="text-align:center;font-family:monospace;font-weight:900;color:#b45309">− ${fmt(d.discount)}</td></tr>` : ''}
+          </tbody>
+          <tfoot>
+            <tr><td>الإجمالي الصافي المطلوب للسنة الأولى (شامل كل الموديولات والتفعيل)</td><td style="text-align:center;font-family:monospace">${fmt(d.netTotal)}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div>
+        <div class="sec-title">⚡ ثالثاً: خطة التنفيذ والتشغيل الفعلي (جاهز خلال 72 ساعة فقط!)</div>
+        <div class="timeline">
+          <div class="tl-step"><strong>اليوم الأول: التأسيس والهوية</strong>تجهيز السيرفر والدومين باسم المركز، إضافة الفروع والعيادات والأطباء، وضبط الضريبة والطابعات.</div>
+          <div class="tl-step"><strong>اليوم الثاني: نقل البيانات والتدريب</strong>رفع سجل المرضى والأسعار من Excel، وتدريب موظفي الاستقبال والأطباء والمحاسبة عملياً.</div>
+          <div class="tl-step"><strong>اليوم الثالث: الانطلاق المباشر</strong>تشغيل كامل للنظام مع متابعة فورية ومباشرة لضمان استقرار العمل بنسبة 100%.</div>
+        </div>
+      </div>
+
+      <div class="sheet-ftr">
+        <div>
+          <strong>مُعدّ العرض:</strong> ${d.salesName} • <strong>واتساب / هاتف:</strong> <span style="font-family:monospace" dir="ltr">${d.salesPhone}</span><br>
+          <span>رابط التجربة الحية: <strong style="font-family:monospace">https://al-wagih-clinic.vercel.app</strong> • الفيديو التعريفي: <strong style="font-family:monospace">/presentation/</strong></span>
+        </div>
+        <div style="text-align:center;min-width:160px">
+          <div style="font-weight:900;color:#0f766e">اعتماد إدارة المركز</div>
+          <div style="border-bottom:1.5px solid #94a3b8;height:28px;margin-top:4px"></div>
+        </div>
+      </div>
+    `;
+  },
+
+  sendWhatsApp() {
+    const d = this.compute();
+    const msg = [
+      `🏥 *عرض سعر رسمي — نظام الوجيه الطبي المتكامل (v4.19)*`,
+      `مُقدّم إلى: *${d.client}* (${d.contact})`,
+      `رقم العرض: ${d.refNo}`,
+      `━━━━━━━━━━━━━━━`,
+      `📦 الباقة: ${d.pkg}`,
+      `💰 التأسيس والتسليم: ${d.setup.toLocaleString()} ${d.curr}`,
+      `🔄 الاشتراك السنوي (السحابة والدعم): ${d.annual.toLocaleString()} ${d.curr}`,
+      d.discount > 0 ? `🎁 خصم خاص: −${d.discount.toLocaleString()} ${d.curr}` : '',
+      `✅ *الإجمالي الصافي للسنة الأولى: ${d.netTotal.toLocaleString()} ${d.curr}*`,
+      `━━━━━━━━━━━━━━━`,
+      `🔗 رابط التجربة الحية: https://al-wagih-clinic.vercel.app`,
+      `🎬 الفيديو التعريفي: https://al-wagih-clinic.vercel.app/presentation/`,
+      `📞 للتفعيل والبدء خلال 72 ساعة: ${d.salesPhone}`
+    ].filter(Boolean).join('\n');
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => ProposalBuilder.render());
+</script>
+</body>
+</html>
