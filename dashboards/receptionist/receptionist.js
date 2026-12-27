@@ -9,7 +9,7 @@ const ReceptionistApp = {
     appointments: [],
     contracts: [],
     searchQuery: '',
-    statusFilter: 'confirmed_all',
+    statusFilter: 'all',
     visibleLimit: 60,
     sheetBundle: null,
     _printAfterSave: false,
@@ -1734,6 +1734,7 @@ const ReceptionistApp = {
                 this.appointments.unshift(newApt);
                 this.saveVisitOverride(newApt);
                 this.saveStoredAppointments();
+                if (typeof ClinicLists !== 'undefined') ClinicLists.saveAllAppointments(this.appointments);
                 document.getElementById('modal-duplicate-alert')?.classList.add('hidden');
                 document.getElementById('modal-patient-suggestions')?.classList.add('hidden');
 
@@ -1758,14 +1759,27 @@ const ReceptionistApp = {
                 this.clearModalDateOptional();
                 if (corpContainer) corpContainer.classList.add('hidden');
 
-                // توجيه شاشة قوائم العيادات تلقائياً إلى نفس العيادة والتبويب المناسب (حجز vs تأكيد)
+                // توجيه شاشة قوائم العيادات والتاريخ والجدول السفلي تلقائياً لنفس يوم وعيادة الحجز حتى يظهر فوراً
+                if (newApt.date && /^\d{4}-\d{2}-\d{2}$/.test(newApt.date)) {
+                    this.wcSelectedDate = newApt.date;
+                    this.wcDayKey = this._dateToWeekDayKey(newApt.date);
+                    this.setCalendarValue('wc', 'wc-target-date', newApt.date);
+                }
                 if (targetClinic) {
                     this.wcListType = targetClinic.listType;
-                    this.wcDayKey = targetClinic.dayKey;
+                    if (targetClinic.dayKey && targetClinic.dayKey !== 'all') this.wcDayKey = targetClinic.dayKey;
                     this.wcSelectedClinicId = targetClinic.id;
                     this.wcRosterTab = targetStatus === 'confirmed' ? 'confirmed' : 'pending';
                     this._syncWeeklyTypeButtons();
                     this._populateQuickClinicProcedures();
+                }
+                // التأكد أن فلتر الجدول السفلي لا يخفي الحالة الجديدة
+                if ((targetStatus === 'pending' && this.statusFilter === 'confirmed_all') ||
+                    (targetStatus === 'confirmed' && this.statusFilter === 'pending')) {
+                    this.statusFilter = 'all';
+                    const fSel = document.getElementById('rec-filter-select');
+                    if (fSel) fSel.value = 'all';
+                    this._syncTableQuickTabStyles();
                 }
 
                 this.populateQuickReceiptSelect(newApt.id);
@@ -2334,6 +2348,19 @@ const ReceptionistApp = {
 
     selectWeeklyClinic(clinicId) {
         this.wcSelectedClinicId = clinicId;
+        if (typeof ClinicLists !== 'undefined') {
+            const targetDate = this.wcDayOnlyFilter
+                ? (this.wcSelectedDate || document.getElementById('wc-target-date')?.value?.trim() || new Date().toISOString().split('T')[0])
+                : '';
+            const pCnt = ClinicLists.getBookingsForClinic(clinicId, targetDate, 'pending').length;
+            const cCnt = ClinicLists.getBookingsForClinic(clinicId, targetDate, 'confirmed').length;
+            // التبديل التلقائي للتبويب الذي يحتوي على حالات عند الضغط على العيادة حتى لا تظهر فارغة أبداً
+            if (this.wcRosterTab === 'pending' && pCnt === 0 && cCnt > 0) {
+                this.wcRosterTab = 'confirmed';
+            } else if (this.wcRosterTab === 'confirmed' && cCnt === 0 && pCnt > 0) {
+                this.wcRosterTab = 'pending';
+            }
+        }
         this.renderWeeklyClinicsWorkspace();
     },
 
@@ -2474,11 +2501,21 @@ const ReceptionistApp = {
         // 1. رسم الشريط الجانبي للتقويم (يومي / أسبوعي / شهري)
         this._renderSidebarCalendar();
 
-        // 2. رسم عيادات اليوم المختار
+        // 2. رسم عيادات اليوم المختار (تشمل العيادات اليومية dayKey='all' + عيادات يوم الأسبوع المختار)
         const dayInfo = ClinicLists.getDayInfo(this.wcDayKey);
-        const dayClinics = allClinics.filter(c => c.listType === this.wcListType && c.dayKey === this.wcDayKey);
+        const typeClinicsAllDays = allClinics.filter(c => c.listType === this.wcListType);
+        let dayClinics = typeClinicsAllDays.filter(c => c.dayKey === this.wcDayKey || c.dayKey === 'all');
+        let showingFallbackOtherDays = false;
+        if (dayClinics.length === 0 && typeClinicsAllDays.length > 0) {
+            dayClinics = typeClinicsAllDays;
+            showingFallbackOtherDays = true;
+        }
         const headingEl = document.getElementById('wc-clinics-list-heading');
-        if (headingEl) headingEl.textContent = `${typeInfo.icon} عيادات ${dayInfo.label} (${dayClinics.length})`;
+        if (headingEl) {
+            headingEl.textContent = showingFallbackOtherDays
+                ? `${typeInfo.icon} كل العيادات المُنشأة (${dayClinics.length})`
+                : `${typeInfo.icon} عيادات ${dayInfo.label} (${dayClinics.length})`;
+        }
 
         if (!this.wcSelectedClinicId || !dayClinics.some(c => c.id === this.wcSelectedClinicId)) {
             this.wcSelectedClinicId = dayClinics.length > 0 ? dayClinics[0].id : null;
@@ -2489,7 +2526,7 @@ const ReceptionistApp = {
             if (dayClinics.length === 0) {
                 cardsEl.innerHTML = `
                     <div class="p-5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-400 space-y-2">
-                        <div>لا توجد عيادات مضافة ليوم ${dayInfo.label} في ${typeInfo.label}</div>
+                        <div>لا توجد عيادات مضافة في ${typeInfo.label} بعد</div>
                         <button type="button" onclick="ReceptionistApp.openCreateClinicModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">+ إنشاء عيادة الآن</button>
                     </div>`;
             } else {
@@ -2497,17 +2534,21 @@ const ReceptionistApp = {
                     const pendingCount = ClinicLists.getBookingsForClinic(c.id, targetDate, 'pending').length;
                     const confirmedCount = ClinicLists.getBookingsForClinic(c.id, targetDate, 'confirmed').length;
                     const totalCount = pendingCount + confirmedCount;
+                    const allDaysTotal = targetDate ? ClinicLists.getBookingsForClinic(c.id, '', 'all').length : totalCount;
+                    const otherDaysCount = Math.max(0, allDaysTotal - totalCount);
                     const isSel = c.id === this.wcSelectedClinicId;
+                    const cDayLbl = ClinicLists.getDayInfo(c.dayKey).label;
                     return `
                         <div onclick="ReceptionistApp.selectWeeklyClinic('${c.id}')" class="cursor-pointer p-3.5 rounded-2xl border transition ${isSel ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-400 dark:border-indigo-600 shadow-sm' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-indigo-300'}">
                             <div class="flex items-start justify-between gap-2">
                                 <div>
                                     <div class="text-xs font-black text-slate-900 dark:text-white">${c.clinicTitle}</div>
                                     <div class="text-[11px] text-slate-500 mt-0.5">👨‍⚕️ ${c.doctorName} • 🚪 ${c.room || 'عيادة'}</div>
-                                    <div class="text-[10px] text-slate-400 mt-0.5">🕒 ${c.timeRange || ''}</div>
+                                    <div class="text-[10px] text-slate-400 mt-0.5">🕒 ${c.timeRange || ''} • 📅 ${cDayLbl}</div>
                                     <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
                                         <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${pendingCount > 0 ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}">📅 ${pendingCount} حجز</span>
                                         <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${confirmedCount > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}">✅ ${confirmedCount} مؤكد</span>
+                                        ${otherDaysCount > 0 ? `<span class="px-2 py-0.5 rounded-lg text-[9px] font-bold bg-sky-50 text-sky-700 border border-sky-200">+${otherDaysCount} بأيام أخرى</span>` : ''}
                                     </div>
                                 </div>
                                 <div class="flex flex-col items-end gap-1">
@@ -2790,7 +2831,7 @@ const ReceptionistApp = {
             if (titleHdr) titleHdr.textContent = '➕ إنشاء عيادة جديدة لطبيب في يوم محدد';
             if (submitBtn) submitBtn.textContent = '💾 حفظ وإنشاء العيادة';
             if (typeSel) typeSel.value = this.wcListType;
-            if (daySel) daySel.value = this.wcDayKey;
+            if (daySel) daySel.value = 'all';
         }
         modal.classList.remove('hidden');
     },
@@ -2822,11 +2863,10 @@ const ReceptionistApp = {
         document.getElementById('rec-create-clinic-modal')?.classList.add('hidden');
         this.loadDoctorsList();
         this.wcListType = saved.listType;
-        this.wcDayKey = saved.dayKey;
+        if (saved.dayKey && saved.dayKey !== 'all') this.wcDayKey = saved.dayKey;
         this.wcSelectedClinicId = saved.id;
-        this.switchWeeklyListType(saved.listType);
-        this.selectWeeklyDay(saved.dayKey);
-        this.wcSelectedClinicId = saved.id;
+        this._syncWeeklyTypeButtons();
+        this._populateQuickClinicProcedures();
         this.renderWeeklyClinicsWorkspace();
         Utils.showToast(editId ? `✅ تم تعديل العيادة: ${saved.clinicTitle} بنجاح!` : `✅ تم إنشاء العيادة: ${saved.clinicTitle} بنجاح!`, 'success');
     },
@@ -3058,7 +3098,7 @@ const ReceptionistApp = {
         const phone = document.getElementById('wc-qb-phone')?.value?.trim() || '';
         if (!name) return;
 
-        const targetDate = document.getElementById('wc-target-date')?.value?.trim() || '';
+        const targetDate = this.wcSelectedDate || document.getElementById('wc-target-date')?.value?.trim() || new Date().toISOString().split('T')[0];
         const procName = document.getElementById('wc-qb-proc')?.value || (this.wcListType === 'sessions' ? 'جلسة' : 'كشف');
         const amount = Number(document.getElementById('wc-qb-amount')?.value || 0);
         const timeSlot = document.getElementById('wc-qb-time')?.value || '14:00';
@@ -3088,6 +3128,10 @@ const ReceptionistApp = {
 
         if (res && res.booking) {
             this.appointments = ClinicLists.getAllAppointments();
+            this.saveVisitOverride(res.booking);
+            this.saveStoredAppointments();
+            this.wcSelectedDate = res.booking.date || targetDate;
+            this.setCalendarValue('wc', 'wc-target-date', this.wcSelectedDate);
             document.getElementById('wc-qb-name').value = '';
             document.getElementById('wc-qb-phone').value = '';
             document.getElementById('wc-qb-notes').value = '';
@@ -3097,8 +3141,14 @@ const ReceptionistApp = {
             document.getElementById('wc-selected-pid-badge')?.classList.add('hidden');
             document.getElementById('wc-patient-suggestions')?.classList.add('hidden');
 
-            // إظهار تبويب «حالات الحجز بالعيادة» تلقائياً (مفصول عن حالات التأكيد)
+            // إظهار تبويب «حالات الحجز بالعيادة» + ضمان ظهور الحالة فوراً في الجدول السفلي
             this.wcRosterTab = 'pending';
+            if (this.statusFilter === 'confirmed_all' || this.statusFilter === 'confirmed') {
+                this.statusFilter = 'all';
+                const fSel = document.getElementById('rec-filter-select');
+                if (fSel) fSel.value = 'all';
+                this._syncTableQuickTabStyles();
+            }
             this.renderBookingPipeline();
             this.renderWeeklyClinicsWorkspace();
             this.renderAppointmentsTable();

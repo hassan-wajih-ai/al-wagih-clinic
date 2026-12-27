@@ -25,7 +25,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <link rel="stylesheet" href="../../css/style.css">
-    <script src="../../js/i18n.js?v=20261224v16"></script>
+    <script src="../../js/i18n.js?v=20261224v17"></script>
     <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
     <style>
         @media print {
@@ -502,24 +502,24 @@
         <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" data-rec-tab="confirmed_all" onclick="ReceptionistApp.setTableQuickTab('confirmed_all')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-sm">✅ حالات التأكيد فقط (المؤكدة والمنفذة)</button>
+                    <button type="button" data-rec-tab="all" onclick="ReceptionistApp.setTableQuickTab('all')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-black bg-slate-800 text-white shadow-sm">📋 الكل (الحجوزات + التأكيدات)</button>
                     <button type="button" data-rec-tab="pending" onclick="ReceptionistApp.setTableQuickTab('pending')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800">📅 حالات الحجز فقط (بانتظار التأكيد)</button>
+                    <button type="button" data-rec-tab="confirmed_all" onclick="ReceptionistApp.setTableQuickTab('confirmed_all')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">✅ حالات التأكيد فقط (المؤكدة والمنفذة)</button>
                     <button type="button" data-rec-tab="balance_due" onclick="ReceptionistApp.setTableQuickTab('balance_due')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800">💳 متبقي مالي</button>
-                    <button type="button" data-rec-tab="all" onclick="ReceptionistApp.setTableQuickTab('all')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">📋 الكل</button>
                 </div>
-                <span class="text-[11px] font-bold text-slate-500">حالات التأكيد مفصولة تماماً عن حالات الحجز المعلّقة</span>
+                <span class="text-[11px] font-bold text-slate-500">يظهر هنا كل حجوزات وتأكيدات اليوم المختار ويمكن الفصل بضغطة زر</span>
             </div>
             <div class="flex flex-col lg:flex-row items-center justify-between gap-4">
             <div class="flex flex-col sm:flex-row items-center gap-2 w-full lg:w-auto flex-1">
                 <input type="text" id="search-input" oninput="ReceptionistApp.onSearchChanged()" placeholder="بحث فوري باسم المريض أو العيادة أو الهاتف أو كود الحجز أو الإجراء..." class="w-full sm:w-80 px-4 py-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500">
                 <select id="rec-filter-select" onchange="ReceptionistApp.onSearchChanged()" class="w-full sm:w-52 px-3 py-2.5 text-xs font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200">
-                    <option value="confirmed_all" selected>✅ حالات التأكيد (مؤكد / بالغرفة / مكتمل)</option>
+                    <option value="all" selected>📋 عرض الكل (الحجوزات + التأكيدات)</option>
                     <option value="pending">📅 حالات الحجز (بانتظار التأكيد)</option>
+                    <option value="confirmed_all">✅ حالات التأكيد (مؤكد / بالغرفة / مكتمل)</option>
                     <option value="confirmed">✅ مؤكد (بالانتظار فقط)</option>
                     <option value="in_progress">🩺 بغرفة الكشف</option>
                     <option value="completed">🏁 مكتمل</option>
                     <option value="balance_due">💳 عليهم متبقي مالي</option>
-                    <option value="all">📋 عرض الكل معاً</option>
                 </select>
             </div>
             <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
@@ -969,6 +969,7 @@
                     <div>
                         <label class="block font-bold mb-1">يوم الأسبوع *</label>
                         <select id="cc-day-key" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                            <option value="all" selected>📅 كل الأيام (عيادة يومية طوال الأسبوع)</option>
                             <option value="sat">السبت</option>
                             <option value="sun">الأحد</option>
                             <option value="mon">الإثنين</option>
@@ -1013,27 +1014,27 @@
     <div id="rec-print-area"></div>
 
     <!-- Scripts -->
-    <script src="../../js/config.js?v=20261224v16"></script>
-    <script src="../../js/printer_manager.js?v=20261224v16"></script>
-    <script src="../../js/security_shield.js?v=20261224v16"></script>
-    <script src="../../js/utils.js?v=20261224v16"></script>
-    <script src="../../js/regional_tax_engine.js?v=20261224v16"></script>
-    <script src="../../js/clinical_standards.js?v=20261224v16"></script>
-    <script src="../../js/audit_log.js?v=20261224v16"></script>
-    <script src="../../js/auth.js?v=20261224v16"></script>
-    <script src="../../js/doctor_commissions.js?v=20261224v16"></script>
-    <script src="../../js/role_command_menu.js?v=20261224v16"></script>
-    <script src="../../js/branch_manager.js?v=20261224v16"></script>
-    <script src="../../js/center_branding.js?v=20261224v16"></script>
-    <script src="../../js/sheets_sync.js?v=20261224v16"></script>
-    <script src="../../js/catalog_manager.js?v=20261224v16"></script>
-    <script src="../../js/clinic_lists.js?v=20261224v16"></script>
-    <script src="../../js/patient_emr360.js?v=20261224v16"></script>
-    <script src="../../js/patient_registry.js?v=20261224v16"></script>
-    <script src="../../js/smart_booking.js?v=20261224v16"></script>
-    <script src="../../js/reports.js?v=20261224v16"></script>
-    <script src="../../js/enterprise_systems.js?v=20261224v16"></script>
-    <script src="../../js/floating_chatbot.js?v=20261224v16"></script>
-    <script src="receptionist.js?v=20261224v16"></script>
+    <script src="../../js/config.js?v=20261224v17"></script>
+    <script src="../../js/printer_manager.js?v=20261224v17"></script>
+    <script src="../../js/security_shield.js?v=20261224v17"></script>
+    <script src="../../js/utils.js?v=20261224v17"></script>
+    <script src="../../js/regional_tax_engine.js?v=20261224v17"></script>
+    <script src="../../js/clinical_standards.js?v=20261224v17"></script>
+    <script src="../../js/audit_log.js?v=20261224v17"></script>
+    <script src="../../js/auth.js?v=20261224v17"></script>
+    <script src="../../js/doctor_commissions.js?v=20261224v17"></script>
+    <script src="../../js/role_command_menu.js?v=20261224v17"></script>
+    <script src="../../js/branch_manager.js?v=20261224v17"></script>
+    <script src="../../js/center_branding.js?v=20261224v17"></script>
+    <script src="../../js/sheets_sync.js?v=20261224v17"></script>
+    <script src="../../js/catalog_manager.js?v=20261224v17"></script>
+    <script src="../../js/clinic_lists.js?v=20261224v17"></script>
+    <script src="../../js/patient_emr360.js?v=20261224v17"></script>
+    <script src="../../js/patient_registry.js?v=20261224v17"></script>
+    <script src="../../js/smart_booking.js?v=20261224v17"></script>
+    <script src="../../js/reports.js?v=20261224v17"></script>
+    <script src="../../js/enterprise_systems.js?v=20261224v17"></script>
+    <script src="../../js/floating_chatbot.js?v=20261224v17"></script>
+    <script src="receptionist.js?v=20261224v17"></script>
 </body>
 </html>

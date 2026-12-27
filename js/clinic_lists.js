@@ -87,6 +87,7 @@ const ClinicLists = {
     },
 
     getDayInfo(dayKey) {
+        if (dayKey === 'all') return { key: 'all', label: 'كل الأيام (يومياً)', label_en: 'Daily', jsDay: -1 };
         return this.WEEK_DAYS.find(w => w.key === dayKey) || this.WEEK_DAYS[0];
     },
 
@@ -254,7 +255,7 @@ const ClinicLists = {
     createClinic({ listType, dayKey, doctorName, clinicTitle, timeRange, room, capacity }) {
         const list = this.getClinics();
         const typeKey = listType === 'sessions' ? 'sessions' : 'exam_followup';
-        const dKey = this.WEEK_DAYS.some(w => w.key === dayKey) ? dayKey : 'sat';
+        const dKey = (dayKey === 'all' || this.WEEK_DAYS.some(w => w.key === dayKey)) ? dayKey : 'all';
         const doc = String(doctorName || 'د. مؤمن البحيري').trim();
         const defaultTitle = typeKey === 'sessions' ? `قائمة جلسات — ${doc}` : `عيادة كشف ومتابعة — ${doc}`;
 
@@ -287,7 +288,7 @@ const ClinicLists = {
         const idx = list.findIndex(c => c.id === clinicId);
         if (idx === -1) return null;
         const typeKey = listType === 'sessions' ? 'sessions' : 'exam_followup';
-        const dKey = this.WEEK_DAYS.some(w => w.key === dayKey) ? dayKey : list[idx].dayKey;
+        const dKey = (dayKey === 'all' || this.WEEK_DAYS.some(w => w.key === dayKey)) ? dayKey : list[idx].dayKey;
         const doc = String(doctorName || list[idx].doctorName).trim();
         const defaultTitle = typeKey === 'sessions' ? `قائمة جلسات — ${doc}` : `عيادة كشف ومتابعة — ${doc}`;
         list[idx] = {
@@ -348,7 +349,7 @@ const ClinicLists = {
         const pool = byType.length ? byType : clinics;
 
         if (normDoc && dayKey) {
-            const exact = pool.find(c => this._normAr(c.doctorName) === normDoc && c.dayKey === dayKey);
+            const exact = pool.find(c => this._normAr(c.doctorName) === normDoc && (c.dayKey === dayKey || c.dayKey === 'all'));
             if (exact) return exact;
         }
         if (normDoc) {
@@ -356,7 +357,7 @@ const ClinicLists = {
             if (docMatch) return docMatch;
         }
         if (dayKey) {
-            const dayMatch = pool.find(c => c.dayKey === dayKey);
+            const dayMatch = pool.find(c => c.dayKey === dayKey || c.dayKey === 'all');
             if (dayMatch) return dayMatch;
         }
         return pool[0];
@@ -557,11 +558,25 @@ const ClinicLists = {
 
     getBookingsForClinic(clinicId, dateFilter = '', statusGroup = 'all') {
         const all = this.getAllAppointments();
+        const targetClinic = this.getClinics().find(c => c.id === clinicId) || null;
+        const normClinicDoc = targetClinic ? this._normAr(targetClinic.doctorName) : '';
+        const cleanDate = String(dateFilter || '').trim().slice(0, 10);
+
         return all.filter(a => {
-            if (a.clinic_id !== clinicId) return false;
-            if (a.status === 'cancelled') return false;
-            if (dateFilter && a.date && a.date !== dateFilter) return false;
-            if (dateFilter && !a.date) return false;
+            if (!a || a.status === 'cancelled' || a.status === 'voided') return false;
+            const explicitMatch = a.clinic_id === clinicId;
+            let fallbackMatch = false;
+            if (!explicitMatch && !a.clinic_id && targetClinic && normClinicDoc) {
+                const aDoc = this._normAr(a.exam_doctor || a.doctor_name || a.supervising_doctor || '');
+                const aType = a.list_type || (String(a.procedure_name || '').includes('جلس') ? 'sessions' : 'exam_followup');
+                fallbackMatch = (aDoc === normClinicDoc && aType === targetClinic.listType);
+            }
+            if (!explicitMatch && !fallbackMatch) return false;
+
+            const aDate = String(a.date || '').trim().slice(0, 10);
+            if (cleanDate) {
+                if (!aDate || aDate !== cleanDate) return false;
+            }
             if (statusGroup === 'pending') return a.status === 'pending';
             if (statusGroup === 'confirmed') return a.status === 'confirmed' || a.status === 'in_progress' || a.status === 'completed';
             return true;
@@ -575,8 +590,9 @@ const ClinicLists = {
 
         const dayInfo = this.getDayInfo(clinic.dayKey);
         const typeInfo = this.LIST_TYPES[clinic.listType] || this.LIST_TYPES.exam_followup;
-        // التاريخ اختياري: إذا لم يحدد المستخدم تاريخاً يُحفظ كـ «تاريخ مفتوح / اختياري»
-        const dateVal = payload.date !== undefined ? String(payload.date || '').trim() : '';
+        // ضمان وجود تاريخ صالح دائماً (تاريخ اليوم المختار) حتى لا تختفي الحالة في تصفية يوم بيومه
+        const rawDate = payload.date !== undefined ? String(payload.date || '').trim() : '';
+        const dateVal = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : new Date().toISOString().split('T')[0];
         const patientName = String(payload.patient_name || '').trim();
         const patientPhone = String(payload.patient_phone || '').trim();
         let patientId = this.getOrCreatePatientId(patientName, patientPhone, payload.patient_id || '');
