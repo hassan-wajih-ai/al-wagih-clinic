@@ -12,6 +12,7 @@ const VideoStudio = {
     isExporting: false,
     musicEnabled: true,
     voiceEnabled: true,
+    voiceRate: 1.30,
     currentTime: 0,
     lastFrameTs: 0,
     rafId: null,
@@ -23,111 +24,111 @@ const VideoStudio = {
     _musicGain: null,
     _musicFilter: null,
     _voiceGain: null,
-    _voiceBuffers: {},
-    _voiceBufferPromises: {},
-    _activeVoiceSource: null,
-    _fallbackAudioEl: null,
+    _voiceEl: null,
+    _voiceMediaSrc: null,
+    _voiceBlobUrls: {},
+    _voiceBlobPromises: {},
     _mediaRecorder: null,
     _exportAborted: false,
 
     SCENES: [
         {
-            id: 1, start: 0.00, dur: 14.52, audioDur: 13.87, audio: 'audio/scene01.mp3',
+            id: 1, start: 0.00, dur: 11.43, rawDur: 14.28, audioDur: 10.98, audio: 'audio/scene01.mp3?v=eg2',
             tag: '01 • البداية',
-            title: 'نظام الوجيه الطبي المتكامل v4.19',
-            subtitleLead: 'أهلاً بك في نظام الوجيه الطبي المتكامل:',
-            subtitleRest: 'منظومة طبية ومالية شاملة بهوية مركزك للعيادات والمستشفيات والمعامل في مصر والخليج.'
+            title: 'نظام الوجيه الطبي المتكامل v4.20',
+            subtitleLead: 'أهلاً بيك في نظام الوجيه الطبي:',
+            subtitleRest: 'سيستم واحد شامل لإدارة العيادات والمستشفيات والمعامل بهوية مركزك في مصر والخليج.'
         },
         {
-            id: 2, start: 14.52, dur: 14.38, audioDur: 13.73, audio: 'audio/scene02.mp3',
+            id: 2, start: 11.43, dur: 11.45, rawDur: 14.30, audioDur: 11.00, audio: 'audio/scene02.mp3?v=eg2',
             tag: '02 • الاستقبال والمواعيد',
             title: 'قوائم يومية وشهرية + Time Slots لمنع التضارب',
             subtitleLead: 'في الاستقبال وقوائم العيادات:',
-            subtitleRest: 'تقويم يومي وشهري يعزل حالات كل يوم، وجدول مواعيد زمنية (Time Slots) يمنع تماماً تضارب حجز الأطباء.'
+            subtitleRest: 'تقويم يومي وشهري يعزل حالات كل يوم لوحده، وجدول مواعيد يمنع تماماً أي تضارب بين الدكاترة.'
         },
         {
-            id: 3, start: 28.90, dur: 13.54, audioDur: 12.89, audio: 'audio/scene03.mp3',
+            id: 3, start: 22.88, dur: 12.60, rawDur: 15.79, audioDur: 12.15, audio: 'audio/scene03.mp3?v=eg2',
             tag: '03 • الحجز الأونلاين QR',
             title: 'بوابة حجز أونلاين لمرضى المركز بـ QR Code',
-            subtitleLead: 'وفّر عمولات فيزيتا وكلينيدو:',
-            subtitleRest: 'صفحة حجز أونلاين وباركود QR باسم مركزك يحجز منه المريض في 30 ثانية فتسمّع فوراً بالاستقبال.'
+            subtitleLead: 'وفّر عمولات تطبيقات الحجز:',
+            subtitleRest: 'صفحة حجز أونلاين وباركود QR باسم مركزك، المريض يحجز في 30 ثانية وتنزل فوراً للاستقبال.'
         },
         {
-            id: 4, start: 42.44, dur: 14.52, audioDur: 13.87, audio: 'audio/scene04.mp3',
+            id: 4, start: 35.48, dur: 11.23, rawDur: 14.02, audioDur: 10.78, audio: 'audio/scene04.mp3?v=eg2',
             tag: '04 • التوقيع الإلكتروني',
             title: 'إقرار موافقة المريض بالتوقيع الإلكتروني الحي',
-            subtitleLead: 'إقرار موافقة المريض الرقمي:',
-            subtitleRest: '5 قوالب طبية ثنائية اللغة يوقّع عليها المريض باللمس أو الماوس مع طباعة A4 وأرشفة فورية.'
+            subtitleLead: 'مع إقرار الموافقة الرقمي:',
+            subtitleRest: 'المريض بيوقّع مباشرة باللمس أو الماوس على 5 نماذج جاهزة مع طباعة A4 وأرشفة فورية.'
         },
         {
-            id: 5, start: 56.96, dur: 16.75, audioDur: 16.10, audio: 'audio/scene05.mp3',
+            id: 5, start: 46.71, dur: 12.32, rawDur: 15.43, audioDur: 11.87, audio: 'audio/scene05.mp3?v=eg2',
             tag: '05 • الطبيب و SOAP و قبل/بعد',
             title: 'ICD-10 • SOAP & BMI • قبل وبعد • روشتة AR/EN',
-            subtitleLead: 'في غرفة الطبيب المتقدمة:',
-            subtitleRest: 'أكواد التشخيص العالمية ICD-10، توثيق SOAP وحاسبة BMI، مقارنة صور قبل وبعد، وروشتة ثنائية اللغة.'
+            subtitleLead: 'جوه غرفة الدكتور المتقدمة:',
+            subtitleRest: 'ملف شامل فيه أكواد التشخيص العالمية ICD-10، ومقارنة صور قبل وبعد العلاج، وروشتة عربي وإنجليزي.'
         },
         {
-            id: 6, start: 73.71, dur: 16.30, audioDur: 15.65, audio: 'audio/scene06.mp3',
+            id: 6, start: 59.03, dur: 11.99, rawDur: 15.00, audioDur: 11.54, audio: 'audio/scene06.mp3?v=eg2',
             tag: '06 • طب الأسنان',
             title: 'بوابة طب الأسنان المستقلة (32 سن FDI)',
-            subtitleLead: 'لبوابة طب الأسنان المستقلة:',
-            subtitleRest: 'مخطط تفاعلي لـ 32 سن (FDI) لتوثيق العصب والحشو والزراعة، وطلب أشعة البانوراما وخطة العلاج.'
+            subtitleLead: 'ولعيادات ومراكز طب الأسنان:',
+            subtitleRest: 'بوابة خاصة بمخطط تفاعلي لـ 32 سن لتسجيل العصب والحشو والزراعة وأشعة البانوراما.'
         },
         {
-            id: 7, start: 90.01, dur: 16.99, audioDur: 16.34, audio: 'audio/scene07.mp3',
+            id: 7, start: 71.02, dur: 11.54, rawDur: 14.42, audioDur: 11.09, audio: 'audio/scene07.mp3?v=eg2',
             tag: '07 • المعمل والأشعة',
             title: 'معامل LIS Pro (200+ تحليل) وأشعة RIS (170+ فحص)',
             subtitleLead: 'في المعمل والأشعة التشخيصية:',
-            subtitleRest: '200+ تحليل بباركود حراري وإنذار قيم حرجة وبوابة نتائج QR، و170+ فحص أشعة بجدولة للأجهزة و DICOM.'
+            subtitleRest: 'أكتر من 200 تحليل بباركود وبوابة نتايج للمريض، و170 فحص أشعة بجدولة للأجهزة و DICOM.'
         },
         {
-            id: 8, start: 107.00, dur: 16.08, audioDur: 15.43, audio: 'audio/scene08.mp3',
+            id: 8, start: 82.56, dur: 12.25, rawDur: 15.34, audioDur: 11.80, audio: 'audio/scene08.mp3?v=eg2',
             tag: '08 • الخليج و ZATCA QR',
             title: '8 عملات • ضريبة VAT • باركود ZATCA QR رسمي',
             subtitleLead: 'جاهز لمصر والخليج بـ 8 عملات:',
-            subtitleRest: 'حساب دقيق لضريبة القيمة المضافة VAT، وفاتورة ضريبية بباركود هيئة الزكاة السعودية ZATCA QR بدون إنترنت.'
+            subtitleRest: 'حساب دقيق للضريبة VAT، وفاتورة بباركود هيئة الزكاة السعودية ZATCA QR شغالة حتى بدون نت.'
         },
         {
-            id: 9, start: 123.08, dur: 16.18, audioDur: 15.53, audio: 'audio/scene09.mp3',
+            id: 9, start: 94.81, dur: 12.12, rawDur: 15.17, audioDur: 11.67, audio: 'audio/scene09.mp3?v=eg2',
             tag: '09 • الباقات و CRM والمالك',
             title: 'باقات الجلسات • CRM وتقييم Google • ملخص المالك',
-            subtitleLead: 'لمضاعفة أرباح مركزك:',
-            subtitleRest: 'باقات الجلسات والتقسيط بخصم آلي، تذكير الغد وتقييم Google Maps، وملخص يومي يصل لواتساب المالك بضغطة زر.'
+            subtitleLead: 'لزيادة أرباح المركز الطبي:',
+            subtitleRest: 'باقات جلسات وتقسيط، وتذكير الغد وتقييم Google Maps، وملخص يومي بيوصل لواتساب المالك بضغطة زر.'
         },
         {
-            id: 10, start: 139.26, dur: 14.28, audioDur: 13.63, audio: 'audio/scene10.mp3',
+            id: 10, start: 106.93, dur: 11.30, rawDur: 14.11, audioDur: 10.85, audio: 'audio/scene10.mp3?v=eg2',
             tag: '10 • المحاسبة والإكسل',
             title: 'استيراد شيت الشهر إكسل + مجمّع الأطباء + الخزنة',
-            subtitleLead: 'في المحاسبة والمالية:',
-            subtitleRest: 'ارفع شيت الشهر من إكسل ليظهر تقرير اليوم بيومه، ومجمّع حالات كل طبيب، ورصيد الخزنة بالقرش.'
+            subtitleLead: 'في الحسابات والمالية:',
+            subtitleRest: 'ارفع شيت الشهر من إكسل يطلّعلك تقرير اليوم بيومه، ومجمّع حالات كل دكتور، ورصيد الخزنة بدقة تامة.'
         },
         {
-            id: 11, start: 153.54, dur: 14.86, audioDur: 14.21, audio: 'audio/scene11.mp3',
+            id: 11, start: 118.23, dur: 12.07, rawDur: 15.10, audioDur: 11.62, audio: 'audio/scene11.mp3?v=eg2',
             tag: '11 • الموارد البشرية',
             title: 'شيت البصمة Excel • الرواتب • نسب الأطباء',
-            subtitleLead: 'وفي الموارد البشرية والرواتب:',
-            subtitleRest: 'ارفع شيت البصمة لإصدار مسيّر الرواتب آلياً، واحسب نسب ومستحقات كل طبيب دون أي إكسل خارجي.'
+            subtitleLead: 'وفي شؤون العاملين والرواتب:',
+            subtitleRest: 'ارفع شيت البصمة إكسل يطلّع مسيّر الرواتب تلقائي، ويحسب نسب ومستحقات كل دكتور بدون إكسل خارجي.'
         },
         {
-            id: 12, start: 168.40, dur: 17.19, audioDur: 16.54, audio: 'audio/scene12.mp3',
+            id: 12, start: 130.30, dur: 13.17, rawDur: 16.54, audioDur: 12.72, audio: 'audio/scene12.mp3?v=eg2',
             tag: '12 • المخازن والأمان',
             title: '4 مخازن FEFO • فروع معزولة 100% • تشفير AES-256',
             subtitleLead: 'المخازن والفروع والأمان:',
-            subtitleRest: '4 مخازن تتابع الصلاحية FEFO، تعدد فروع معزولة تماماً، سجل تدقيق Audit Log، ونسخ احتياطي مشفّر AES-256.'
+            subtitleRest: '4 مخازن بتتابع الصلاحية، وفروع متعددة معزولة تماماً، وسجل رقابة لكل حركة، ونسخ احتياطي مشفّر.'
         },
         {
-            id: 13, start: 185.59, dur: 14.47, audioDur: 13.82, audio: 'audio/scene13.mp3',
+            id: 13, start: 143.47, dur: 11.57, rawDur: 14.45, audioDur: 11.12, audio: 'audio/scene13.mp3?v=eg2',
             tag: '13 • مقارنة السوق',
             title: 'لماذا «الوجيه» يتفوّق على Odoo و CodeZone و Vezeeta؟',
             subtitleLead: 'بالمقارنة مع أشهر أنظمة السوق:',
-            subtitleRest: 'أسرع وأسهل من Odoo، أوفر من CodeZone بمرونة خليجية أعلى، وأشمل بالكامل من Vezeeta و Clinido بدون عمولات!'
+            subtitleRest: 'أسرع وأسهل من Odoo، أوفر من CodeZone مع مرونة خليجية أعلى، وأشمل من Vezeeta و Clinido بدون عمولات.'
         },
         {
-            id: 14, start: 200.06, dur: 14.06, audioDur: 12.86, audio: 'audio/scene14.mp3',
+            id: 14, start: 155.04, dur: 10.58, rawDur: 12.58, audioDur: 9.68, audio: 'audio/scene14.mp3?v=eg2',
             tag: '14 • الختام',
             title: 'جرّب النظام الحي الآن بهوية مركزك',
-            subtitleLead: 'نظام الوجيه الطبي المتكامل v4.19:',
-            subtitleRest: 'جرّب النظام الحي الآن بهوية وشعار مركزك، وابدأ التشغيل الفعلي خلال 72 ساعة فقط!'
+            subtitleLead: 'نظام الوجيه الطبي المتكامل v4.20:',
+            subtitleRest: 'جرّب النظام الحي دلوقتي بهوية وشعار مركزك، وابدأ التشغيل الفعلي خلال 72 ساعة فقط!'
         }
     ],
 
@@ -632,13 +633,13 @@ const VideoStudio = {
         this.drawCard(ctx, 152, 644, 744, 114, 14, { bg: '#ffffff', borderColor: '#cbd5e1', shadow: false });
 
         const sigProg = this.clamp01((lt - 0.6) / 2.2);
-        const pts = [[790,722],[760,680],[732,726],[700,692],[665,720],[628,670],[595,728],[552,690],[510,716],[462,678],[420,718],[360,704],[295,712],[240,703]];
+        const pts = [[790, 722], [760, 680], [732, 726], [700, 692], [665, 720], [628, 670], [595, 728], [552, 690], [510, 716], [462, 678], [420, 718], [360, 704], [295, 712], [240, 703]];
         const drawnFloat = sigProg * (pts.length - 1);
         ctx.save(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
         for (let i = 0; i < pts.length - 1; i++) {
             if (drawnFloat >= i + 1) ctx.lineTo(pts[i + 1][0], pts[i + 1][1]);
-            else if (drawnFloat > i) { const f = drawnFloat - i; ctx.lineTo(pts[i][0] + (pts[i+1][0]-pts[i][0])*f, pts[i][1] + (pts[i+1][1]-pts[i][1])*f); break; }
+            else if (drawnFloat > i) { const f = drawnFloat - i; ctx.lineTo(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f); break; }
         }
         ctx.stroke(); ctx.restore();
         if (sigProg >= 0.92) {
@@ -715,8 +716,8 @@ const VideoStudio = {
         ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
         ctx.font = '800 22px "Cairo", sans-serif'; ctx.fillStyle = '#0f172a';
         ctx.fillText('🦷 مخطط الأسنان الرقمي (FDI Odontogram — 32 سن)', 936, 204);
-        const upper = [{n:'18'},{n:'17'},{n:'16',s:'عصب',bg:'#fef2f2',bd:'#ef4444',c:'#b91c1c'},{n:'15'},{n:'14',s:'حشو',bg:'#eff6ff',bd:'#3b82f6',c:'#1d4ed8'},{n:'13'},{n:'12'},{n:'11'}];
-        const lower = [{n:'48'},{n:'47'},{n:'46',s:'زراعة',bg:'#f0fdfa',bd:'#0d9488',c:'#0f766e'},{n:'45'},{n:'44'},{n:'43',s:'طربوش',bg:'#fefce8',bd:'#eab308',c:'#a16207'},{n:'42'},{n:'41'}];
+        const upper = [{ n: '18' }, { n: '17' }, { n: '16', s: 'عصب', bg: '#fef2f2', bd: '#ef4444', c: '#b91c1c' }, { n: '15' }, { n: '14', s: 'حشو', bg: '#eff6ff', bd: '#3b82f6', c: '#1d4ed8' }, { n: '13' }, { n: '12' }, { n: '11' }];
+        const lower = [{ n: '48' }, { n: '47' }, { n: '46', s: 'زراعة', bg: '#f0fdfa', bd: '#0d9488', c: '#0f766e' }, { n: '45' }, { n: '44' }, { n: '43', s: 'طربوش', bg: '#fefce8', bd: '#eab308', c: '#a16207' }, { n: '42' }, { n: '41' }];
         const drawArch = (arr, y0) => {
             for (let i = 0; i < arr.length; i++) {
                 const tx = 114 + i * 104, item = arr[i];
@@ -751,7 +752,7 @@ const VideoStudio = {
         ctx.font = '800 22px "Cairo", sans-serif'; ctx.fillStyle = '#0f172a';
         ctx.fillText('🧪 منظومة المعمل (LIS Pro) — الباركود والأنابيب والقيم الحرجة', 936, 194);
         this.drawPill(ctx, 'TAT: 42 دقيقة', 190, 194, { bg: '#e6f7f5', color: '#0f766e' });
-        const tubes = [{name:'EDTA بنفسجي',desc:'CBC • HbA1c',cap:'#7c3aed'},{name:'SST أصفر',desc:'كبد وكلى',cap:'#d97706'},{name:'Citrate أزرق',desc:'PT • INR',cap:'#0284c7'}];
+        const tubes = [{ name: 'EDTA بنفسجي', desc: 'CBC • HbA1c', cap: '#7c3aed' }, { name: 'SST أصفر', desc: 'كبد وكلى', cap: '#d97706' }, { name: 'Citrate أزرق', desc: 'PT • INR', cap: '#0284c7' }];
         for (let i = 0; i < 3; i++) {
             const tx = 350 + (2 - i) * 204;
             this.drawCard(ctx, tx, 234, 190, 118, 16, { bg: '#f8fbfc', borderColor: '#dce8ec', shadow: false });
@@ -792,7 +793,7 @@ const VideoStudio = {
         ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
         ctx.font = '800 22px "Cairo", sans-serif'; ctx.fillStyle = '#0f172a';
         ctx.fillText('🌍 تبديل فوري بين 8 أسواق وعملات خليجية ودولية', 936, 194);
-        const mkts = [{l:'🇸🇦 السعودية SAR • 15%',hl:true},{l:'🇦🇪 الإمارات AED • 5%'},{l:'🇪🇬 مصر EGP • 0%'},{l:'🇰🇼 الكويت KWD'},{l:'🇶🇦 قطر QAR'},{l:'🇴🇲 عُمان OMR • 5%'},{l:'🇧🇭 البحرين BHD • 10%'},{l:'🌍 دولي USD ($)'}];
+        const mkts = [{ l: '🇸🇦 السعودية SAR • 15%', hl: true }, { l: '🇦🇪 الإمارات AED • 5%' }, { l: '🇪🇬 مصر EGP • 0%' }, { l: '🇰🇼 الكويت KWD' }, { l: '🇶🇦 قطر QAR' }, { l: '🇴🇲 عُمان OMR • 5%' }, { l: '🇧🇭 البحرين BHD • 10%' }, { l: '🌍 دولي USD ($)' }];
         for (let i = 0; i < mkts.length; i++) {
             const col = i % 4, row = Math.floor(i / 4);
             const mx = 114 + (3 - col) * 208, my = 236 + row * 68;
@@ -806,9 +807,9 @@ const VideoStudio = {
         this.drawPill(ctx, 'ZATCA Phase-1 Compliant', 224, 460, { bg: '#d1fae5', color: '#065f46' });
         const cf = this.easeOutCubic(lt / 2.0);
         this.drawUIRow(ctx, 344, 508, 592, 68, 'الرقم الضريبي / VAT No: 310123456700003', 'مسجل ✓', { tagBg: '#e0f2fe', tagColor: '#0284c7' });
-        this.drawUIRow(ctx, 344, 588, 592, 68, 'المجموع قبل الضريبة / Subtotal', `${(300*cf).toFixed(2)} SAR`, { tagBg: '#f1f5f9', tagColor: '#334155' });
-        this.drawUIRow(ctx, 344, 668, 592, 68, 'ضريبة القيمة المضافة / VAT (15%)', `${(45*cf).toFixed(2)} SAR`, { tagBg: '#e0f2fe', tagColor: '#0284c7' });
-        this.drawUIRow(ctx, 344, 748, 592, 82, 'الإجمالي شامل الضريبة / Grand Total', `${(345*cf).toFixed(2)} SAR`, { hl: true, tagBg: '#0d9488', tagColor: '#ffffff' });
+        this.drawUIRow(ctx, 344, 588, 592, 68, 'المجموع قبل الضريبة / Subtotal', `${(300 * cf).toFixed(2)} SAR`, { tagBg: '#f1f5f9', tagColor: '#334155' });
+        this.drawUIRow(ctx, 344, 668, 592, 68, 'ضريبة القيمة المضافة / VAT (15%)', `${(45 * cf).toFixed(2)} SAR`, { tagBg: '#e0f2fe', tagColor: '#0284c7' });
+        this.drawUIRow(ctx, 344, 748, 592, 82, 'الإجمالي شامل الضريبة / Grand Total', `${(345 * cf).toFixed(2)} SAR`, { hl: true, tagBg: '#0d9488', tagColor: '#ffffff' });
 
         this.drawCard(ctx, 114, 516, 204, 248, 18, { bg: '#ffffff', borderColor: '#0d9488', borderWidth: 2.2 });
         this.drawQrPattern(ctx, 132, 534, 8, 0, t);
@@ -857,19 +858,19 @@ const VideoStudio = {
     _scene10FinanceExcel(ctx, lt) {
         this.drawSplitRightChecklist(
             ctx, '10. المحاسبة، قراءة الإكسل الشهري، ومعادلة الخزنة',
-            'استيراد شغل الشهر إكسل', 'ومجمّع حالات كل طبيب بالقرش',
+            'استيراد شغل الشهر إكسل', 'ومجمّع حالات كل طبيب بدقة 100%',
             'ارفع شيت الإيرادات والمصروفات ليسمّع تلقائياً في الخزنة والمحاسب والمدير',
             [
                 'قراءة شيت شغل الشهر (إيرادات) وشيت المصروفات من Excel لكل الأوراق بدون أخطاء حسابية',
                 'تقرير «إجراءات اليوم بيومه» + «مجمّع حالات كل طبيب (🩺 كشف • 🔁 متابعة • ⚡ جلسات)»',
-                'معادلة رصيد الخزنة بالقرش (افتتاحي + محصّل − مصروفات) + تقفيل وردية ومطالبات تأمين'
+                'معادلة رصيد الخزنة الفعلي بدقة تامة (افتتاحي + محصّل − مصروفات) + تقفيل وردية ومطالبات تأمين'
             ], lt
         );
         this.drawCard(ctx, 84, 152, 880, 410, 24, { borderColor: '#0d9488', borderWidth: 2.5 });
         ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
         ctx.font = '800 22px "Cairo", sans-serif'; ctx.fillStyle = '#0f172a';
         ctx.fillText('👨‍⚕️ مجمّع حالات كل طبيب (كشف • متابعة • جلسات)', 936, 194);
-        const docs = [{name:'د. أحمد الشناوي',ex:42,fl:18,se:64,rev:'58,400'},{name:'د. سارة المنصور',ex:35,fl:21,se:48,rev:'44,900'},{name:'د. كريم البحيري',ex:28,fl:14,se:52,rev:'41,200'}];
+        const docs = [{ name: 'د. أحمد الشناوي', ex: 42, fl: 18, se: 64, rev: '58,400' }, { name: 'د. سارة المنصور', ex: 35, fl: 21, se: 48, rev: '44,900' }, { name: 'د. كريم البحيري', ex: 28, fl: 14, se: 52, rev: '41,200' }];
         const bp = this.easeOutCubic(lt / 2.0);
         for (let i = 0; i < docs.length; i++) {
             const dy = 242 + i * 102, d = docs[i];
@@ -877,14 +878,14 @@ const VideoStudio = {
             ctx.textAlign = 'right'; ctx.font = '900 19px "Cairo", sans-serif'; ctx.fillStyle = '#0f172a'; ctx.fillText(d.name, 912, dy + 28);
             ctx.textAlign = 'left'; ctx.font = '900 19px monospace'; ctx.fillStyle = '#059669'; ctx.fillText(`${d.rev} EGP`, 136, dy + 28);
             const totalW = 760 * bp, sum = d.ex + d.fl + d.se;
-            const w1 = totalW*(d.ex/sum), w2 = totalW*(d.fl/sum), w3 = totalW*(d.se/sum);
-            this.rr(ctx, 912-w1, dy+52, Math.max(4,w1-4), 22, 6); ctx.fillStyle='#0284c7'; ctx.fill();
-            this.rr(ctx, 912-w1-w2, dy+52, Math.max(4,w2-4), 22, 6); ctx.fillStyle='#7c3aed'; ctx.fill();
-            this.rr(ctx, 912-w1-w2-w3, dy+52, Math.max(4,w3-4), 22, 6); ctx.fillStyle='#0d9488'; ctx.fill();
+            const w1 = totalW * (d.ex / sum), w2 = totalW * (d.fl / sum), w3 = totalW * (d.se / sum);
+            this.rr(ctx, 912 - w1, dy + 52, Math.max(4, w1 - 4), 22, 6); ctx.fillStyle = '#0284c7'; ctx.fill();
+            this.rr(ctx, 912 - w1 - w2, dy + 52, Math.max(4, w2 - 4), 22, 6); ctx.fillStyle = '#7c3aed'; ctx.fill();
+            this.rr(ctx, 912 - w1 - w2 - w3, dy + 52, Math.max(4, w3 - 4), 22, 6); ctx.fillStyle = '#0d9488'; ctx.fill();
         }
         this.drawCard(ctx, 84, 586, 880, 286, 24, { borderColor: '#d97706', borderWidth: 2.2 });
         ctx.textAlign = 'right'; ctx.font = '800 22px "Cairo", sans-serif'; ctx.fillStyle = '#0f172a';
-        ctx.fillText('🏦 معادلة رصيد الخزنة الفعلي بالقرش (دقة 100%)', 936, 628);
+        ctx.fillText('🏦 معادلة رصيد الخزنة الفعلي بدقة 100%', 936, 628);
         this.drawUIRow(ctx, 114, 670, 820, 62, 'الرصيد الافتتاحي + المحصّل الفعلي (كاش + فيزا + محافظ) − المصروفات', 'مطابقة لحظية ✓', { hl: true });
         this.drawUIRow(ctx, 114, 746, 820, 62, 'إجراءات اليوم بيومه + ضريبة VAT المحصّلة + تقفيل الوردية', 'تصدير Excel', { tagBg: '#fef3c7', tagColor: '#d97706' });
     },
@@ -911,8 +912,8 @@ const VideoStudio = {
         this.drawCard(ctx, 114, 248, 178, 214, 20, { bg: '#f0fdfa', borderColor: '#99f6e4', shadow: false });
         ctx.strokeStyle = '#0d9488'; ctx.lineWidth = 3.5;
         for (let r = 18; r <= 62; r += 14) {
-            ctx.beginPath(); ctx.arc(203, 355, r, Math.PI*1.15, Math.PI*1.85); ctx.stroke();
-            ctx.beginPath(); ctx.arc(203, 355, r, Math.PI*0.1, Math.PI*0.85); ctx.stroke();
+            ctx.beginPath(); ctx.arc(203, 355, r, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+            ctx.beginPath(); ctx.arc(203, 355, r, Math.PI * 0.1, Math.PI * 0.85); ctx.stroke();
         }
         ctx.fillStyle = 'rgba(2,132,199,0.75)'; ctx.fillRect(132, 290 + ((t * 70) % 130), 142, 3.5);
 
@@ -939,7 +940,7 @@ const VideoStudio = {
         ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
         ctx.font = '800 22px "Cairo", sans-serif'; ctx.fillStyle = '#0f172a';
         ctx.fillText('📦 المخازن الأربعة (FEFO) + المشتريات + الصيدلية', 936, 204);
-        const wh = [{t:'1. المخزن الطبي الرئيسي',s:'GRN معتمد',bg:'#e6f7f5',c:'#0f766e'},{t:'2. مستلزمات العيادات والأسنان',s:'رصيد متوازن',bg:'#e0f2fe',c:'#0284c7'},{t:'3. كواشف المعمل',s:'تنبيه نقص آلي',bg:'#fef3c7',c:'#d97706'},{t:'4. الصيدلية وأفلام الأشعة',s:'صلاحية FEFO',bg:'#f3e8ff',c:'#7c3aed'}];
+        const wh = [{ t: '1. المخزن الطبي الرئيسي', s: 'GRN معتمد', bg: '#e6f7f5', c: '#0f766e' }, { t: '2. مستلزمات العيادات والأسنان', s: 'رصيد متوازن', bg: '#e0f2fe', c: '#0284c7' }, { t: '3. كواشف المعمل', s: 'تنبيه نقص آلي', bg: '#fef3c7', c: '#d97706' }, { t: '4. الصيدلية وأفلام الأشعة', s: 'صلاحية FEFO', bg: '#f3e8ff', c: '#7c3aed' }];
         for (let i = 0; i < 4; i++) {
             const col = i % 2, row = Math.floor(i / 2), wx = 114 + (1 - col) * 418, wy = 248 + row * 94;
             this.drawCard(ctx, wx, wy, 402, 78, 16, { bg: '#f8fbfc', borderColor: '#dce8ec', shadow: false });
@@ -1065,7 +1066,7 @@ const VideoStudio = {
             this._musicFilter.connect(this._musicGain);
             this._musicGain.connect(this._masterGain);
 
-            // Dedicated crisp voiceover channel (full clarity, routed to both speakers & MP4 stream)
+            // Dedicated crisp voiceover channel via MediaElementAudioSource (preservesPitch = true at 1.30x!)
             this._voiceGain = this._audioCtx.createGain();
             this._voiceGain.gain.value = this.voiceEnabled ? 1.0 : 0.0001;
             this._voiceGain.connect(this._masterGain);
@@ -1073,15 +1074,31 @@ const VideoStudio = {
             this._masterGain.connect(this._audioCtx.destination);
             this._audioDest = this._audioCtx.createMediaStreamDestination();
             this._masterGain.connect(this._audioDest);
+
+            if (!this._voiceEl) {
+                const el = new Audio();
+                el.crossOrigin = 'anonymous';
+                el.preload = 'auto';
+                el.preservesPitch = true;
+                el.mozPreservesPitch = true;
+                el.webkitPreservesPitch = true;
+                el.playbackRate = this.voiceRate;
+                this._voiceEl = el;
+                try {
+                    if (window.location.protocol !== 'file:') {
+                        this._voiceMediaSrc = this._audioCtx.createMediaElementSource(el);
+                        this._voiceMediaSrc.connect(this._voiceGain);
+                    }
+                } catch (e) { }
+            }
         }
-        if (this._audioCtx.state === 'suspended') this._audioCtx.resume().catch(() => {});
+        if (this._audioCtx.state === 'suspended') this._audioCtx.resume().catch(() => { });
         return this._audioCtx;
     },
 
     _targetMusicVolume() {
         if (!this.musicEnabled) return 0.0001;
-        // Broadcast ducking: soft warm bed underneath Arabic voiceover, fuller when music-only
-        return this.voiceEnabled ? 0.075 : 0.17;
+        return this.voiceEnabled ? 0.07 : 0.17;
     },
 
     _updateGainLevels() {
@@ -1089,21 +1106,23 @@ const VideoStudio = {
         const now = this._audioCtx.currentTime;
         if (this._musicGain) this._musicGain.gain.setTargetAtTime(this._targetMusicVolume(), now, 0.12);
         if (this._voiceGain) this._voiceGain.gain.setTargetAtTime(this.voiceEnabled ? 1.0 : 0.0001, now, 0.06);
-        if (this._fallbackAudioEl) this._fallbackAudioEl.muted = !this.voiceEnabled;
+        if (this._voiceEl && !this._voiceMediaSrc) this._voiceEl.muted = !this.voiceEnabled;
     },
 
-    async _loadVoiceBuffer(scene) {
+    async _preloadVoiceBlob(scene) {
         if (!scene || !scene.audio) return null;
-        if (this._voiceBuffers[scene.id]) return this._voiceBuffers[scene.id];
-        if (this._voiceBufferPromises[scene.id]) return this._voiceBufferPromises[scene.id];
-        const ac = this._ensureAudio();
-        if (!ac) return null;
-        this._voiceBufferPromises[scene.id] = fetch(scene.audio)
-            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
-            .then(ab => ac.decodeAudioData(ab))
-            .then(buf => { this._voiceBuffers[scene.id] = buf; return buf; })
-            .catch(() => null);
-        return this._voiceBufferPromises[scene.id];
+        if (this._voiceBlobUrls[scene.id]) return this._voiceBlobUrls[scene.id];
+        if (this._voiceBlobPromises[scene.id]) return this._voiceBlobPromises[scene.id];
+        if (window.location.protocol === 'file:') return scene.audio;
+        this._voiceBlobPromises[scene.id] = fetch(scene.audio)
+            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+            .then(blob => {
+                const u = URL.createObjectURL(blob);
+                this._voiceBlobUrls[scene.id] = u;
+                return u;
+            })
+            .catch(() => scene.audio);
+        return this._voiceBlobPromises[scene.id];
     },
 
     async preloadAllVoiceovers(onProgress) {
@@ -1111,20 +1130,15 @@ const VideoStudio = {
         let loaded = 0;
         const total = this.SCENES.length;
         await Promise.all(this.SCENES.map(async (s) => {
-            await this._loadVoiceBuffer(s);
+            await this._preloadVoiceBlob(s);
             loaded++;
             if (typeof onProgress === 'function') onProgress(loaded, total);
         }));
     },
 
     _stopVoicePlayback() {
-        if (this._activeVoiceSource) {
-            try { this._activeVoiceSource.stop(); } catch (e) {}
-            try { this._activeVoiceSource.disconnect(); } catch (e) {}
-            this._activeVoiceSource = null;
-        }
-        if (this._fallbackAudioEl) {
-            try { this._fallbackAudioEl.pause(); } catch (e) {}
+        if (this._voiceEl) {
+            try { this._voiceEl.pause(); } catch (e) { }
         }
     },
 
@@ -1135,61 +1149,62 @@ const VideoStudio = {
             const osc = this._audioCtx.createOscillator();
             const g = this._audioCtx.createGain();
             osc.type = 'sine';
-            osc.frequency.setValueAtTime(587.33, now); // D5 soft warm bell
-            osc.frequency.exponentialRampToValueAtTime(880.0, now + 0.14); // A5
+            osc.frequency.setValueAtTime(587.33, now);
+            osc.frequency.exponentialRampToValueAtTime(880.0, now + 0.12);
             g.gain.setValueAtTime(0.0001, now);
-            g.gain.linearRampToValueAtTime(0.07, now + 0.04);
-            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+            g.gain.linearRampToValueAtTime(0.065, now + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
             osc.connect(g);
             g.connect(this._musicFilter);
             osc.start(now);
-            osc.stop(now + 0.6);
-        } catch (e) {}
+            osc.stop(now + 0.5);
+        } catch (e) { }
     },
 
     _playSceneVoice(scene, offsetSec = 0) {
         if (!scene || (!this.isPlaying && !this.isExporting)) return;
-        this._stopVoicePlayback();
-        const leadIn = 0.15;
-        const audioOffset = Math.max(0, offsetSec - leadIn);
-        if (audioOffset >= (scene.audioDur || scene.dur) - 0.15) return;
-        const startDelay = Math.max(0, leadIn - offsetSec);
+        this._ensureAudio();
+        if (!this._voiceEl) return;
 
-        // Preload next scene seamlessly in background
-        const nextScene = this.SCENES.find(x => x.id === scene.id + 1);
-        if (nextScene) this._loadVoiceBuffer(nextScene);
-
-        const playFromBuffer = (buf) => {
-            if (!buf || (!this.isPlaying && !this.isExporting) || this._activeSceneId !== scene.id) return;
-            const ac = this._ensureAudio();
-            if (!ac) return;
+        const leadIn = 0.08;
+        const visualOffset = Math.max(0, offsetSec - leadIn);
+        if (visualOffset >= (scene.audioDur || scene.dur) - 0.15) {
             this._stopVoicePlayback();
-            const src = ac.createBufferSource();
-            src.buffer = buf;
-            src.connect(this._voiceGain);
-            const safeOffset = Math.min(audioOffset, Math.max(0, buf.duration - 0.05));
-            src.start(ac.currentTime + startDelay, safeOffset);
-            this._activeVoiceSource = src;
-        };
-
-        if (this._voiceBuffers[scene.id]) {
-            playFromBuffer(this._voiceBuffers[scene.id]);
             return;
         }
+        const rawSeekSec = visualOffset * this.voiceRate;
 
-        this._loadVoiceBuffer(scene).then((buf) => {
-            if (buf) {
-                playFromBuffer(buf);
-            } else if (this.voiceEnabled && !this.isExporting && scene.audio) {
-                // Fallback for local file:// browsing where fetch() is CORS-restricted
-                if (!this._fallbackAudioEl) this._fallbackAudioEl = new Audio();
-                const el = this._fallbackAudioEl;
-                el.src = scene.audio;
-                el.muted = !this.voiceEnabled;
-                el.currentTime = audioOffset;
-                el.play().catch(() => {});
-            }
-        });
+        const nextScene = this.SCENES.find(x => x.id === scene.id + 1);
+        if (nextScene) this._preloadVoiceBlob(nextScene);
+
+        const startEl = (srcUrl) => {
+            if ((!this.isPlaying && !this.isExporting) || this._activeSceneId !== scene.id) return;
+            const el = this._voiceEl;
+            try { el.pause(); } catch (e) { }
+            if (el.src !== srcUrl) el.src = srcUrl;
+            el.preservesPitch = true;
+            el.mozPreservesPitch = true;
+            el.webkitPreservesPitch = true;
+            el.playbackRate = this.voiceRate;
+            if (!this._voiceMediaSrc) el.muted = !this.voiceEnabled;
+            const applySeekAndPlay = () => {
+                if ((!this.isPlaying && !this.isExporting) || this._activeSceneId !== scene.id) return;
+                try {
+                    const maxSeek = isFinite(el.duration) ? Math.max(0, el.duration - 0.08) : rawSeekSec;
+                    el.currentTime = Math.min(rawSeekSec, maxSeek);
+                } catch (e) { }
+                el.playbackRate = this.voiceRate;
+                el.play().catch(() => { });
+            };
+            if (el.readyState >= 1) applySeekAndPlay();
+            else el.addEventListener('loadedmetadata', applySeekAndPlay, { once: true });
+        };
+
+        if (this._voiceBlobUrls[scene.id]) {
+            startEl(this._voiceBlobUrls[scene.id]);
+        } else {
+            this._preloadVoiceBlob(scene).then((u) => startEl(u || scene.audio));
+        }
     },
 
     _startAmbientMusic() {
@@ -1199,9 +1214,9 @@ const VideoStudio = {
         // Warm corporate ambient pad (Cmaj9 -> G6 -> Am9 -> Fmaj7) with soft bass & gentle shimmer
         const chords = [
             [130.81, 261.63, 329.63, 392.00, 493.88],
-            [98.00,  196.00, 293.66, 329.63, 392.00],
+            [98.00, 196.00, 293.66, 329.63, 392.00],
             [110.00, 220.00, 261.63, 329.63, 493.88],
-            [87.31,  174.61, 261.63, 329.63, 392.00]
+            [87.31, 174.61, 261.63, 329.63, 392.00]
         ];
         let step = 0;
         const playChord = () => {
@@ -1244,10 +1259,8 @@ const VideoStudio = {
         this.voiceEnabled = !this.voiceEnabled;
         this._updateGainLevels();
         const btn = document.getElementById('vs-btn-voice');
-        if (btn) { btn.textContent = this.voiceEnabled ? '🎙️ شرح صوتي عربي: شغّال' : '🔇 الشرح الصوتي: صامت'; btn.classList.toggle('active-pill', this.voiceEnabled); }
-        if (!this.voiceEnabled) {
-            if (this._fallbackAudioEl) this._fallbackAudioEl.muted = true;
-        } else if (this.isPlaying && !this._activeVoiceSource) {
+        if (btn) { btn.textContent = this.voiceEnabled ? '🎙️ شرح صوتي مصري: شغّال' : '🔇 الشرح الصوتي: صامت'; btn.classList.toggle('active-pill', this.voiceEnabled); }
+        if (this.voiceEnabled && this.isPlaying && this._voiceEl && this._voiceEl.paused) {
             const s = this._getSceneAt(this.currentTime);
             this._activeSceneId = s.id;
             this._playSceneVoice(s, this.currentTime - s.start);
@@ -1407,7 +1420,7 @@ const VideoStudio = {
 
         const startWall = performance.now(), totalMs = this.totalDuration * 1000;
         const exportLoop = () => {
-            if (this._exportAborted) { try { recorder.stop(); } catch (e) {} return; }
+            if (this._exportAborted) { try { recorder.stop(); } catch (e) { } return; }
             const elapsedMs = performance.now() - startWall;
             this.renderAt(Math.min(this.totalDuration - 0.01, elapsedMs / 1000));
             expCtx.drawImage(this.canvas, 0, 0, outW, outH);
@@ -1416,7 +1429,7 @@ const VideoStudio = {
             if (bar) bar.style.width = `${pct}%`;
             if (pctEl) pctEl.textContent = `${pct}% — متبقي ${remSec} ثانية`;
             if (elapsedMs < totalMs) requestAnimationFrame(exportLoop);
-            else { try { recorder.stop(); } catch (e) {} }
+            else { try { recorder.stop(); } catch (e) { } }
         };
         requestAnimationFrame(exportLoop);
 
@@ -1448,7 +1461,7 @@ const VideoStudio = {
         this._exportAborted = true;
         this._stopAmbientMusic();
         this._stopVoicePlayback();
-        try { if (this._mediaRecorder && this._mediaRecorder.state !== 'inactive') this._mediaRecorder.stop(); } catch (e) {}
+        try { if (this._mediaRecorder && this._mediaRecorder.state !== 'inactive') this._mediaRecorder.stop(); } catch (e) { }
     }
 };
 

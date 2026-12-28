@@ -224,9 +224,9 @@
       <div class="center-overlay" id="vs-center-overlay">
         <button type="button" class="big-play-btn" onclick="VideoStudio.play()">
           <span>▶️</span>
-          <span>تشغيل الفيديو التعريفي بالشرح الصوتي العربي (03:34)</span>
+          <span>تشغيل الفيديو التعريفي بالصوت المصري السريع (02:45)</span>
         </button>
-        <div class="center-hint">🎙️ شرح صوتي عربي واضح ومتزامن تماماً مع كل مشهد + موسيقى استوديو هادئة + تحميل مباشر MP4 بالصوت</div>
+        <div class="center-hint">🎙️ شرح صوتي مصري سريع ومتناسق (1.30x) مع كل مشهد + موسيقى هادئة + تحميل مباشر MP4 بالصوت</div>
       </div>
 
       <!-- Video Export Progress Overlay -->
@@ -245,13 +245,13 @@
     <!-- Player Timeline & Controls -->
     <div class="controls-bar">
       <div class="scrubber-row">
-        <span class="time-lbl" id="vs-time-label">00:00 / 03:34</span>
+        <span class="time-lbl" id="vs-time-label">00:00 / 02:45</span>
         <input type="range" id="vs-scrubber" class="scrubber" min="0" max="1000" value="0" oninput="VideoStudio.seekToPercent(this.value / 1000)">
       </div>
       <div class="ctrl-buttons">
         <div class="ctrl-group">
           <button type="button" class="btn btn-primary" id="vs-btn-play" onclick="VideoStudio.togglePlay()">▶️ تشغيل الفيديو بالصوت</button>
-          <button type="button" class="btn active-pill" id="vs-btn-voice" onclick="VideoStudio.toggleVoice()">🎙️ شرح صوتي عربي: شغّال</button>
+          <button type="button" class="btn active-pill" id="vs-btn-voice" onclick="VideoStudio.toggleVoice()">🎙️ شرح صوتي مصري: شغّال</button>
           <button type="button" class="btn active-pill" id="vs-btn-music" onclick="VideoStudio.toggleMusic()">🎵 موسيقى هادئة: شغّالة</button>
         </div>
         <div class="ctrl-group">
@@ -291,7 +291,7 @@
   </div>
 </div>
 
-<script src="video_engine.js?v=20261224v21"></script>
+<script src="video_engine.js?v=20261228v22"></script>
 <script>
 function buildChapterButtons() {
   const grid = document.getElementById('vs-chapters-grid');
