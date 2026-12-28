@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>حقيبة التسويق والإعلانات الجاهزة | نظام الوجيه الطبي v4.20</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+<style>
+  :root {
+    --bg: #f4fafb; --card: #ffffff; --teal: #0d9488; --teal-dark: #0f766e;
+    --teal-soft: #e6f7f5; --sky: #0284c7; --navy: #0f172a; --slate: #475569; --border: #dce8ec;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+    background: var(--bg); color: var(--navy); padding: 18px 16px 40px; line-height: 1.7;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .hdr {
+    background: #fff; border: 1.8px solid var(--border); border-radius: 22px; padding: 16px 22px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    box-shadow: 0 10px 26px rgba(15,23,42,0.05);
+  }
+  .hdr h1 { font-size: 19px; font-weight: 900; color: var(--teal-dark); }
+  .hdr p { font-size: 12.5px; font-weight: 700; color: var(--slate); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn {
+    border: 1.5px solid var(--border); background: #f8fbfc; color: var(--navy);
+    padding: 8px 14px; border-radius: 12px; font-family: inherit; font-size: 12.5px; font-weight: 800;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;
+  }
+  .btn:hover { background: var(--teal-soft); border-color: var(--teal); color: var(--teal-dark); }
+  .btn-primary { background: linear-gradient(135deg, #0d9488, #0284c7); color: #fff; border-color: transparent; }
+  .btn-primary:hover { background: linear-gradient(135deg, #0f766e, #0369a1); color: #fff; }
+  .btn-green { background: #059669; color: #fff; border-color: transparent; }
+  .btn-green:hover { background: #047857; color: #fff; }
+
+  .sec-title { font-size: 17px; font-weight: 900; color: var(--navy); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .banners-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+  .banner-card {
+    background: #fff; border: 1.6px solid var(--border); border-radius: 20px; padding: 14px;
+    display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 22px rgba(15,23,42,0.04);
+  }
+  .banner-card img { width: 100%; border-radius: 14px; border: 1px solid #e2eef1; display: block; }
+  .banner-card h3 { font-size: 14px; font-weight: 900; color: var(--teal-dark); }
+  .banner-card p { font-size: 12px; color: var(--slate); font-weight: 600; }
+
+  .posts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .post-card {
+    background: #fff; border: 1.6px solid var(--border); border-radius: 20px; padding: 16px 18px;
+    display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 22px rgba(15,23,42,0.04);
+  }
+  .post-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1.5px solid #eef4f6; padding-bottom: 8px; }
+  .post-hdr h3 { font-size: 14.5px; font-weight: 900; color: var(--teal-dark); }
+  .post-body {
+    background: #f8fbfc; border: 1.3px solid #e2eef1; border-radius: 14px; padding: 12px 14px;
+    font-size: 12.5px; font-weight: 600; color: #1e293b; white-space: pre-wrap; max-height: 310px; overflow-y: auto;
+  }
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    background: #065f46; color: #fff; padding: 10px 22px; border-radius: 99px;
+    font-size: 13px; font-weight: 800; box-shadow: 0 12px 30px rgba(0,0,0,0.22);
+    display: none; z-index: 999;
+  }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div>
+      <h1>📣 حقيبة التسويق والإعلانات الجاهزة للسوشيال ميديا — نظام الوجيه الطبي (v4.20)</h1>
+      <p>4 تصميمات إعلانية جاهزة للتحميل HD + 3 نصوص إعلانات مجرّبة لمصر والخليج + سكريبتات الرد وإغلاق البيعة على واتساب بضغطة نسخ</p>
+    </div>
+    <div class="actions">
+      <a href="../index.html" class="btn btn-primary">🎬 استوديو الفيديو بالصوت</a>
+      <a href="../Al-Wagih-Medical-ERP-Brochure.pdf" download class="btn btn-green">📘 تحميل كتيّب PDF</a>
+      <a href="../proposal.html" class="btn" style="background:#fef3c7;color:#92400e;border-color:#fcd34d">📄 مولّد عرض السعر PDF</a>
+      <a href="../../index.html" class="btn">🏠 السيستم الحي</a>
+    </div>
+  </header>
+
+  <!-- 1. Ready-to-Download HD PNG Banners -->
+  <section>
+    <div class="sec-title">🎨 أولاً: التصميمات والبانرات الإعلانية الجاهزة للنشر والتحميل المباشر (PNG عالي الجودة)</div>
+    <div class="banners-grid">
+      <div class="banner-card">
+        <img src="ad_01_egypt_clinics.png" alt="إعلان مصر والمراكز الطبية">
+        <h3>🇪🇬 بوست إعلان 1: مصر والمراكز الطبية (1080×1080)</h3>
+        <p>يركز على توفير العمولات (حجز أونلاين QR)، تقارير التأكيد وجلسات اليوم، الإكسل الشهري، والخزنة بالقرش.</p>
+        <a href="ad_01_egypt_clinics.png" download="AlWagih-Ad1-Egypt-Clinics.png" class="btn btn-primary" style="justify-content:center;">⬇️ تحميل الصورة بجودة HD (PNG)</a>
+      </div>
+
+      <div class="banner-card">
+        <img src="ad_02_gulf_zatca.png" alt="إعلان الخليج والسعودية والإمارات">
+        <h3>🇸🇦🇦🇪 بوست إعلان 2: السعودية والإمارات والخليج (1080×1080)</h3>
+        <p>يركز على 8 عملات خليجية، ضريبة VAT، باركود ZATCA QR بدون إنترنت، أكواد ICD-10، وأوفر 60% من Odoo.</p>
+        <a href="ad_02_gulf_zatca.png" download="AlWagih-Ad2-Gulf-ZATCA.png" class="btn btn-green" style="justify-content:center;">⬇️ تحميل الصورة بجودة HD (PNG)</a>
+      </div>
+
+      <div class="banner-card">
+        <img src="ad_03_dental_derma_packages.png" alt="إعلان عيادات الأسنان والليزر والتجميل">
+        <h3>🦷✨ بوست إعلان 3: الأسنان والليزر والتجميل والعلاج الطبيعي</h3>
+        <p>يركز على باقات الجلسات والتقسيط، مقارنة صور قبل وبعد، مخطط 32 سن، وتقييمات Google Maps.</p>
+        <a href="ad_03_dental_derma_packages.png" download="AlWagih-Ad3-Dental-Derma.png" class="btn btn-primary" style="justify-content:center;background:linear-gradient(135deg,#6d28d9,#0d9488);">⬇️ تحميل الصورة بجودة HD (PNG)</a>
+      </div>
+    </div>
+
+    <div class="banner-card" style="margin-top:16px;">
+      <img src="fb_cover_alwagih.png" alt="غلاف صفحة فيسبوك الرسمي">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+        <div>
+          <h3>🖼️ غلاف صفحة فيسبوك ولينكدإن الرسمي (1640×624 HD)</h3>
+          <p>ارفع الصورة مباشرة كغلاف رسمي لصفحة الفيس بوك وملف LinkedIn ليعطي انطباعًا فوريًا بالاحترافية.</p>
+        </div>
+        <a href="fb_cover_alwagih.png" download="AlWagih-Facebook-Cover.png" class="btn btn-primary">⬇️ تحميل غلاف فيسبوك (PNG)</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Copy-Paste Ad Texts -->
+  <section>
+    <div class="sec-title">✍️ ثانياً: 3 بوستات إعلانية جاهزة للنسخ والنشر المباشر على فيسبوك وإنستغرام ولينكدإن</div>
+    <div class="posts-grid">
+      <div class="post-card">
+        <div class="post-hdr">
+          <h3>🇪🇬 إعلان 1: للمراكز الطبية والعيادات في مصر</h3>
+          <button type="button" class="btn btn-primary" onclick="copyBox('post1')">📋 نسخ البوست</button>
+        </div>
+        <div class="post-body" id="post1">🏥 بتدير مركز طبي أو عيادات تخصصية ولسه بتتعب في تقفيل الوردية وحساب نسب الأطباء وشيتات الإكسل؟
+
+مع «نظام الوجيه الطبي المتكامل v4.20» هتدير مركزك بالكامل بالقرش من موبايلك أو اللابتوب — وبعمولة 0% على الحجوزات! 👇
+
+✅ بوابة حجز أونلاين + بوستر QR باسم مركزك (المريض يحجز في 30 ثانية وتنزل الحالة فوراً في الاستقبال — وفّر عمولات تطبيقات الحجز!).
+✅ قوائم عيادات يومية وشهرية معزولة يوم بيومه + جدول مواعيد Time Slots لمنع تضارب الحجز.
+✅ طباعة تقرير «حالات التأكيد فقط» أو «تقرير حجز جلسات اليوم» A4 وحراري 80mm بضغطة زر.
+✅ ارفع شيت الإكسل الشهري وشيت البصمة ليحسبلك رصيد الخزنة بالقرش + مجمّع حالات ونسب كل طبيب + مسيّر الرواتب.
+✅ معمل تحاليل (200+ تحليل) + أشعة (170+ فحص) + صيدلية + 4 مخازن + فروع معزولة 100%.
+✅ ملخص إقفال اليوم يصل لواتساب المالك بضغطة زر + تذكير مواعيد الغد ورابط تقييم Google Maps.
+
+⚡ التسليم والتدريب والتشغيل الفعلي بهوية وشعار مركزك خلال 72 ساعة فقط!
+🎁 خصم تأسيسي خاص لأول 3 مراكز متعاقدة هذا الشهر.
+
+📩 اكتب «مهتم» في تعليق أو ابعتلنا رسالة على واتساب عشان نرسلك الفيديو التعريفي + كتيّب المميزات PDF + رابط التجربة الحية مجاناً!
+🔗 التجربة الحية: https://al-wagih-clinic.vercel.app
+
+#إدارة_عيادات #سيستم_عيادات #مراكز_طبية #إدارة_مراكز_طبية #نظام_الوجيه_الطبي #عيادات_مصر</div>
+      </div>
+
+      <div class="post-card">
+        <div class="post-hdr">
+          <h3>🇸🇦🇦🇪 إعلان 2: للسعودية والإمارات والكويت والخليج</h3>
+          <button type="button" class="btn btn-green" onclick="copyBox('post2')">📋 نسخ البوست</button>
+        </div>
+        <div class="post-body" id="post2">🏥 تبحث عن نظام طبي سحابي متكامل لمجمعك الطبي في السعودية أو الإمارات أو الكويت أو قطر بدون تعقيد Odoo وتكلفته العالية؟
+
+تعرّف على «نظام الوجيه الطبي المتكامل v4.20» — منظومة طبية ومالية جاهزة للتشغيل خلال 72 ساعة فقط بهوية وشعار مجمعك! 👇
+
+🇸🇦 متوافق مع متطلبات الخليج 100%:
+✅ 8 عملات خليجية ودولية (SAR • AED • KWD • QAR • OMR • BHD • EGP • USD).
+✅ حساب دقيق لضريبة القيمة المضافة VAT (شامل / غير شامل / إعفاء للمواطن 0%).
+✅ فاتورة ضريبية مبسطة ثنائية اللغة (عربي / English) بباركود هيئة الزكاة ZATCA Phase-1 QR (يعمل Offline 100%).
+✅ أكواد التشخيص العالمية ICD-10 وأكواد الخدمات CPT/SBS + توثيق SOAP وحاسبة BMI.
+✅ إقرار موافقة المريض بالتوقيع الإلكتروني الحي على التابلت + روشتة ثنائية اللغة A4 وحراري.
+✅ بوابة حجز أونلاين بالـ QR (0% عمولة) + باقات الجلسات والتقسيط + تذكير الغد وتقييم Google Maps.
+✅ معمل LIS + أشعة RIS + طب أسنان 32 سن + محاسبة وخزنة + بصمة ورواتب + فروع معزولة وسجل تدقيق Audit Log.
+
+🏆 أسرع في التشغيل وأوفر بـ 50% إلى 70% مقارنة بالأنظمة التقليدية!
+
+📩 تواصل معنا الآن عبر واتساب للحصول على:
+1️⃣ الفيديو التعريفي الكامل
+2️⃣ كتيّب المميزات PDF
+3️⃣ عرض سعر رسمي باسم مجمعك + تجربة حية مجانية
+🔗 https://al-wagih-clinic.vercel.app
+
+#مجمعات_طبية #نظام_عيادات #السعودية #الرياض #جدة #الامارات #دبي #الكويت #قطر #ZATCA #إدارة_العيادات</div>
+      </div>
+
+      <div class="post-card">
+        <div class="post-hdr">
+          <h3>🦷✨ إعلان 3: لعيادات الأسنان والجلدية والليزر والعلاج الطبيعي</h3>
+          <button type="button" class="btn btn-primary" style="background:linear-gradient(135deg,#6d28d9,#0d9488);" onclick="copyBox('post3')">📋 نسخ البوست</button>
+        </div>
+        <div class="post-body" id="post3">✨ لعيادات الأسنان، الجلدية، الليزر، التجميل، والعلاج الطبيعي:
+كيف تضاعف أرباح عيادتك وتقلل غياب المرضى بنسبة 40% في شهر واحد؟ 👇
+
+«نظام الوجيه الطبي v4.20» صُمّم بأدوات نمو حقيقية غير موجودة في البرامج التقليدية:
+
+🎁 محرّك باقات الجلسات والتقسيط: بيع باقة 6 أو 12 جلسة بخصم تلقائي عند كل زيارة + تنبيه تجديد قبل آخر جلستين + تسميع فوري للأقساط في الخزنة.
+📸 مقارنة صور «قبل وبعد العلاج» (Before & After Slider): اعرض للمريض نتيجة الليزر أو التقويم أو التجميل بسلايدر حي واطبعها A4 رسمي.
+🦷 بوابة طب أسنان متكاملة: مخطط 32 سن تفاعلي (FDI) لتوثيق العصب والحشو والزراعة + طلب بانوراما OPG / CBCT.
+🌐 صفحة حجز أونلاين + بوستر QR لعيادتك: ضع الرابط على إنستغرام وخرائط جوجل واحجز لمرضاك بدون عمولة وسطاء!
+⭐ مركز CRM ذكي: تذكير مواعيد الغد باللوكيشن على واتساب + إرسال رابط تقييم Google Maps تلقائياً لرفع تقييم عيادتك وجلب مرضى جدد.
+⚡ طباعة كشف «حجز جلسات اليوم» أو «التأكيد فقط» + ملخص الخزنة يومياً على واتسابك!
+
+📩 اكتب «مهتم» أو راسلنا واتساب دلوقتي وهنبعتلك الفيديو والكتيّب PDF ورابط تجربة حية في ثواني!
+🔗 https://al-wagih-clinic.vercel.app
+
+#عيادات_أسنان #عيادات_جلدية #ليزر_وتجميل #علاج_طبيعي #سيستم_عيادة_أسنان #إدارة_عيادات</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. WhatsApp Closing Scripts -->
+  <section>
+    <div class="sec-title">💬 ثالثاً: سكريبتات الرد السريع وإغلاق البيعة على واتساب (جاهزة للنسخ)</div>
+    <div class="posts-grid">
+      <div class="post-card">
+        <div class="post-hdr">
+          <h3>1️⃣ الرد الأول (عند دخول عميل جديد من الإعلان)</h3>
+          <button type="button" class="btn btn-green" onclick="copyBox('wa1')">📋 نسخ الرد</button>
+        </div>
+        <div class="post-body" id="wa1">أهلاً بحضرتك يا دكتور/أستاذ 🌸 تشرفنا بتواصلك مع فريق «نظام الوجيه الطبي المتكامل».
+
+عشان أرشّح لحضرتك أنسب باقة وأبعتلك عرض سعر دقيق، ممكن أعرف بس:
+1️⃣ نوع النشاط: (عيادات ومراكز / أسنان / معمل وأشعة / مستشفى شامل)؟
+2️⃣ في أي مدينة/دولة؟
+
+وفي الأثناء، تقدر تشوف الفيديو التعريفي بالصوت العربي (3 دقائق) وتجرّب السيستم لايف من هنا:
+🎬 الفيديو التعريفي: https://al-wagih-clinic.vercel.app/presentation/
+📘 كتيّب المميزات PDF: https://al-wagih-clinic.vercel.app/presentation/Al-Wagih-Medical-ERP-Brochure.pdf
+🏥 التجربة الحية: https://al-wagih-clinic.vercel.app</div>
+      </div>
+
+      <div class="post-card">
+        <div class="post-hdr">
+          <h3>2️⃣ رسالة حجز عرض لايف 15 دقيقة (Demo)</h3>
+          <button type="button" class="btn btn-green" onclick="copyBox('wa2')">📋 نسخ الرد</button>
+        </div>
+        <div class="post-body" id="wa2">ممتاز جداً يا فندم، السيستم مجهّز بالكامل لنشاط حضرتك ويُسلّم بهوية واسم وشعار المركز خلال 72 ساعة فقط مع ربط سحابي آمن وتدريب كامل للفريق.
+
+تحب نعمل عرض لايف سريع 15 دقيقة على Zoom أو Google Meet اليوم أو غداً (مثلاً الساعة 4 أو 8 مساءً) أورّي حضرتك فيها دورة العمل كاملة من الحجز الأونلاين لحد تقفيل الخزنة وتقرير المالك؟
+وبعدها مباشرة هبعتلك عرض السعر الرسمي PDF بخصم التأسيس الخاص.</div>
+      </div>
+
+      <div class="post-card">
+        <div class="post-hdr">
+          <h3>3️⃣ رسالة المتابعة بعد 48 ساعة (إغلاق الصفقة)</h3>
+          <button type="button" class="btn btn-green" onclick="copyBox('wa3')">📋 نسخ الرد</button>
+        </div>
+        <div class="post-body" id="wa3">مساء الخير يا دكتور/أستاذ 🌸
+حبيت أطمئن لو حضرتك راجعت كتيّب المميزات وعرض السعر اللي بعتناه باسم المركز، ولو في أي استفسار بخصوص نقل بيانات الإكسل القديمة أو الطابعات أو الفروع يسعدني أجاوب حضرتك فوراً.
+
+حبيت بس أنبّه حضرتك إن خصم التأسيس (20%) متاح لحجوزات هذا الأسبوع، ونقدر نبدأ التأسيس ونشغّل المركز بالكامل خلال 72 ساعة من التأكيد 🤝</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="copyToast">✅ تم نسخ النص بنجاح — جاهز للصق في فيسبوك أو واتساب!</div>
+<script>
+function copyBox(id) {
+  const txt = document.getElementById(id)?.innerText || '';
+  if (!txt) return;
+  navigator.clipboard?.writeText(txt).then(() => showToast()).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove(); showToast();
+  });
+}
+function showToast() {
+  const t = document.getElementById('copyToast');
+  if (!t) return;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+</script>
+</body>
+</html>
