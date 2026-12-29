@@ -157,7 +157,7 @@ const RoleCommandMenu = {
                 items: [
                     { icon: '📥', label: 'استيراد شيت شغل الشهر (إيرادات Excel)', desc: 'رفع شيت إيرادات الشهر ليسمّع في المحاسب والمدير والخزنة بدقة', action: () => typeof PatientRegistry !== 'undefined' && PatientRegistry.openExcelImportModal('revenues') },
                     { icon: '📥', label: 'استيراد شيت المصروفات (Excel)', desc: 'رفع شيت مصروفات الشهر ليُخصم تلقائياً من الربح والخزنة', action: () => typeof PatientRegistry !== 'undefined' && PatientRegistry.openExcelImportModal('expenses') },
-                    { icon: '🏦', label: 'معادلة رصيد الخزنة والرصيد الافتتاحي', desc: 'حساب دقيق لرصيد الخزنة والدرج والإلكتروني بالقرش', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openTreasurySettingsModal() },
+                    { icon: '🏦', label: 'معادلة رصيد الخزنة والرصيد الافتتاحي', desc: 'حساب دقيق لرصيد الخزنة والدرج والإلكتروني بدقة 100%', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openTreasurySettingsModal() },
                     { icon: '📊', label: 'إجراءات اليوم بيومه ومجمّع الأطباء', desc: 'إجراءات كل يوم + عدد حالات كل طبيب (كشف • متابعة • جلسات)', action: () => typeof SheetsSync !== 'undefined' && SheetsSync.openDailyProceduresAndDoctorsModal() },
                     { icon: '🌍', label: 'العملة والضريبة الخليجية (VAT / ZATCA QR)', desc: 'إعدادات ضريبة القيمة المضافة وباركود هيئة الزكاة السعودية والعملات', action: () => typeof RegionalTax !== 'undefined' && RegionalTax.openSettingsModal() },
                     { icon: '🎁', label: 'باقات الجلسات والأقساط (الإيراد المؤجل)', desc: 'متابعة تحصيل الباقات والأقساط والإيراد المحقق والمؤجل', action: () => typeof GrowthCRM !== 'undefined' && GrowthCRM.openStudioModal('packages') },
@@ -463,6 +463,35 @@ const RoleCommandMenu = {
         }
 
         // =====================================================================
+        // استوديوهات النسخ التخصصية الـ 8 (المستشفى HIS • الأسنان • الجلدية والليزر • العلاج الطبيعي • توريدات الصيدلية)
+        // =====================================================================
+        if (page !== 'patient' && page !== 'queue') {
+            const specItems = [];
+            if (fMode.key === 'poly') {
+                specItems.push({ icon: '🏥', label: 'مركز تشغيل المستشفيات (الأسرة • الطوارئ • العمليات • التمريض)', desc: 'خريطة 16 سرير وتسكين وخروج • فرز الطوارئ ER • غرف العمليات وCost/Case • سجل التمريض MAR', badge: 'Hospital HIS', badgeColor: 'sky', action: () => this._openSpecialtyStudio('HospitalHIS', 'beds') });
+            }
+            if (fMode.key === 'dental_only' || page === 'dentist' || fMode.key === 'poly') {
+                specItems.push({ icon: '🦷', label: 'استوديو تخصصات الأسنان الـ 8 ومعمل التركيبات', desc: 'عصب • تركيبات • زراعة • تقويم • لثة • جراحة + تتبع معمل التركيبات + أشعة OPG/CBCT ومعمل وعلاج', badge: 'Dental Pro', badgeColor: 'sky', action: () => this._openSpecialtyStudio('DentalPro', 'specialties') });
+            }
+            if (fMode.key === 'derma_only' || page === 'doctor') {
+                specItems.push({ icon: '✨', label: 'استوديو الجلدية والليزر والفيلر والبوتوكس', desc: 'كافة تخصصات الجلدية • سجل جلسات الليزر (الجهاز/النبضات) • حقن الفيلر والبوتوكس • طلب أشعة ومعمل وعلاج', badge: 'Derma Pro', badgeColor: 'rose', action: () => this._openSpecialtyStudio('DermaLaserPro', 'laser') });
+            }
+            if (fMode.key === 'physio_only' || page === 'doctor') {
+                specItems.push({ icon: '⚡', label: 'استوديو العلاج الطبيعي والتأهيل (VAS • ROM • MMT)', desc: 'تخصصات العلاج الطبيعي • بطاقة التقييم السريري والأجهزة (Shockwave/Laser/TENS) • طلب أشعة وتحليل وعلاج', badge: 'Physio Pro', badgeColor: 'amber', action: () => this._openSpecialtyStudio('PhysioRehabPro', 'assess') });
+            }
+            if (fMode.key === 'pharmacy_only' || page === 'pharmacy' || page === 'purchasing' || page === 'warehouse' || fMode.key === 'poly') {
+                specItems.push({ icon: '🚚', label: 'توريدات الصيدلية والموردين ومرتجع الشراء', desc: 'فواتير التوريد بالباتش والصلاحية، تحديث مخزون الصيدلية آلياً، مرتجع الموردين، وكشف حساب A4', badge: 'التوريدات', badgeColor: 'emerald', action: () => this._openSpecialtyStudio('PharmacySuppliersPro', 'supply') });
+            }
+            if (specItems.length) {
+                sections.unshift({
+                    title: '⭐ الاستوديوهات التخصصية للنسخة النشطة',
+                    color: 'indigo',
+                    items: specItems
+                });
+            }
+        }
+
+        // =====================================================================
         // طباعة التقرير اليومي والإحصائية اليومية (تأكيد فقط / حجز جلسات اليوم / الكل) — متاح لكل يوزر!
         // =====================================================================
         if (page !== 'patient' && page !== 'queue') {
@@ -538,8 +567,20 @@ const RoleCommandMenu = {
                 govItems.push({
                     icon: '🏥',
                     label: `وضع تشغيل المنشأة (${fMode.shortLabel})`,
-                    desc: 'مجمع شامل • عيادات • أشعة • معمل • أسنان • صيدلية',
+                    desc: 'التبديل بين الأنظمة الـ 8 المستقلة أو نسخ رابط أي نسخة للبيع المباشر',
                     action: () => typeof Auth !== 'undefined' && Auth.openFacilityModeModal()
+                });
+                govItems.push({
+                    icon: '🔗',
+                    label: `نسخ رابط النسخة المستقلة (/${fMode.editionSlug || 'hospital'})`,
+                    desc: 'نسخ الرابط المباشر للعميل لفتح هذا النظام فقط بكل مميزات الوجيه',
+                    badge: 'رابط بيع',
+                    badgeColor: 'emerald',
+                    action: () => {
+                        const slug = fMode.editionSlug || 'hospital';
+                        if (typeof EditionManager !== 'undefined') EditionManager.copyEditionLink(slug);
+                        else if (navigator.clipboard) navigator.clipboard.writeText(`https://al-wagih-clinic.vercel.app/${slug}`);
+                    }
                 });
             }
 
@@ -991,6 +1032,30 @@ const RoleCommandMenu = {
             const sc = document.createElement('script');
             sc.id = 'alwagih-drc-auto-script';
             sc.src = this._rel('js/daily_report_center.js?v=20261224v22');
+            sc.onload = launch;
+            document.body.appendChild(sc);
+        } else {
+            setTimeout(launch, 200);
+        }
+    },
+
+    _openSpecialtyStudio(engineName, defaultTab) {
+        const launch = () => {
+            const eng = window[engineName];
+            if (eng && typeof eng.openModal === 'function') {
+                eng.openModal(defaultTab);
+            } else if (typeof Utils !== 'undefined') {
+                Utils.showToast('⚠️ جاري تحميل الاستوديو التخصصي...', 'warning');
+            }
+        };
+        if (window[engineName]) {
+            launch();
+            return;
+        }
+        if (!document.getElementById('alwagih-spec-auto-script')) {
+            const sc = document.createElement('script');
+            sc.id = 'alwagih-spec-auto-script';
+            sc.src = this._rel('js/specialty_editions_engine.js?v=20261229v24');
             sc.onload = launch;
             document.body.appendChild(sc);
         } else {

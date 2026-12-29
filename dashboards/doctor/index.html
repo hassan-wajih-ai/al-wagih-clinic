@@ -204,6 +204,18 @@
                     <span>📑</span>
                     <span>نتائج الفحوصات السابقة</span>
                 </button>
+                <button type="button" id="doc-btn-derma-studio" onclick="typeof DermaLaserPro!=='undefined' && DermaLaserPro.openModal('laser')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-pink-600 hover:bg-pink-700 text-white shadow-sm flex items-center gap-1.5">
+                    <span>✨</span>
+                    <span>استوديو الجلدية والليزر والفيلر</span>
+                </button>
+                <button type="button" id="doc-btn-physio-studio" onclick="typeof PhysioRehabPro!=='undefined' && PhysioRehabPro.openModal('assess')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-amber-600 hover:bg-amber-700 text-white shadow-sm flex items-center gap-1.5">
+                    <span>⚡</span>
+                    <span>استوديو العلاج الطبيعي (VAS/ROM)</span>
+                </button>
+                <button type="button" id="doc-btn-his-studio" onclick="typeof HospitalHIS!=='undefined' && HospitalHIS.openModal('beds')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-sky-700 hover:bg-sky-800 text-white shadow-sm flex items-center gap-1.5">
+                    <span>🏥</span>
+                    <span>الأسرة والطوارئ والعمليات (HIS)</span>
+                </button>
             </div>
 
             <!-- Clinic Mode Subtabs (General + Orders + Medical Reports — Dental & Day Surgery removed/separated) -->
@@ -930,10 +942,12 @@
     <script src="../../js/growth_crm_engine.js?v=20261224v19"></script>
     <script src="../../js/clinical_pro_engine.js?v=20261224v19"></script>
     <script src="../../js/audit_log.js?v=20261224v19"></script>
-    <script src="../../js/auth.js?v=20261224v19"></script>
+    <script src="../../js/edition_manager.js?v=20261229v24"></script>
+    <script src="../../js/specialty_editions_engine.js?v=20261229v24"></script>
+    <script src="../../js/auth.js?v=20261229v24"></script>
     <script src="../../js/doctor_commissions.js?v=20261224v19"></script>
     <script src="../../js/daily_report_center.js?v=20261224v22"></script>
-    <script src="../../js/role_command_menu.js?v=20261224v19"></script>
+    <script src="../../js/role_command_menu.js?v=20261229v24"></script>
     <script src="../../js/floating_chatbot.js?v=20261224v19"></script>
     <script src="../../js/branch_manager.js?v=20261224v19"></script>
     <script src="../../js/center_branding.js?v=20261224v19"></script>

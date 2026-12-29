@@ -192,37 +192,40 @@ const Auth = {
     FACILITY_MODES: {
         poly: {
             key: 'poly',
+            editionSlug: 'hospital',
             icon: '🏥',
-            shortLabel: 'المجمع الشامل (كل الأقسام)',
-            title: 'منظومة المجمع الطبي المتكامل 360°',
-            subtitle: 'تشغيل شامل للعيادات التخصصية، الأسنان، المعمل LIS، الأشعة RIS، الصيدلية، الحسابات، وHR',
-            managerLabel: 'مدير العيادة والمجمع',
-            recMgrLabel: 'مدير الريسبشن',
-            recLabel: 'الريسبشن والحجوزات',
-            accLabel: 'المحاسب والمدير المالي',
+            shortLabel: 'نظام المستشفيات الشامل (HIS)',
+            title: 'نظام المستشفيات الشامل — AL WAGIH HOSPITAL HIS 360°',
+            subtitle: 'خريطة الأسرة وتسكين المرضى • الطوارئ ER • العمليات والمناظير • العيادات • المعمل LIS • الأشعة RIS • الصيدلية • 4 مخازن وموردين • HR والحسابات',
+            managerLabel: 'مدير المستشفى / المجمع',
+            recMgrLabel: 'مدير الاستقبال والتسكين',
+            recLabel: 'الاستقبال وحجز العيادات',
+            accLabel: 'المدير المالي والمحاسب',
             specialistRoles: ['doctor', 'dentist', 'lab', 'radiology', 'pharmacist'],
             color: 'sky'
         },
         clinics_only: {
             key: 'clinics_only',
+            editionSlug: 'clinics',
             icon: '🩺',
-            shortLabel: 'مركز عيادات فقط',
-            title: 'سيستم إدارة مركز العيادات التخصصية',
-            subtitle: 'واجهة مركّزة لإدارة العيادات التخصصية، الحجوزات والجلسات، الروشتات، والتقارير الطبية والحسابات',
+            shortLabel: 'نظام المراكز والعيادات',
+            title: 'نظام المراكز الطبية والعيادات — AL WAGIH POLYCLINIC ERP',
+            subtitle: 'إدارة العيادات التخصصية، الحجز الأونلاين QR، نظام الدور Q-System، طلب أشعة ومعمل وعلاج، الباقات والـ CRM، المحاسبة وHR',
             managerLabel: 'مدير مركز العيادات',
             recMgrLabel: 'مدير ريسبشن العيادات',
             recLabel: 'ريسبشن العيادات',
             accLabel: 'محاسب العيادات والتعاقدات',
             specialistRoles: ['doctor'],
-            specialistCustomLabel: 'طبيب العيادة المعالج',
+            specialistCustomLabel: 'طبيب العيادة المعالج (طلب أشعة + معمل + علاج)',
             color: 'teal'
         },
         radiology_only: {
             key: 'radiology_only',
+            editionSlug: 'radiology',
             icon: '🩻',
-            shortLabel: 'مركز أشعة فقط',
-            title: 'سيستم إدارة مركز الأشعة التشخيصية (RIS)',
-            subtitle: 'منظومة متكاملة لمركز الأشعة (CT • MRI • X-Ray • سونار) وأمان الصبغة والتقارير بنفس هيكل الصلاحيات',
+            shortLabel: 'نظام مراكز الأشعة (RIS)',
+            title: 'نظام مراكز الأشعة التشخيصية — AL WAGIH RIS PRO',
+            subtitle: 'منظومة متكاملة لمركز الأشعة (+170 فحص CT/MRI/X-Ray/سونار) وجدولة الأجهزة وأمان الصبغة وDICOM والحسابات والمخازن وHR',
             managerLabel: 'مدير مركز الأشعة',
             recMgrLabel: 'مدير ريسبشن الأشعة',
             recLabel: 'ريسبشن وحجز الأشعة',
@@ -233,10 +236,11 @@ const Auth = {
         },
         lab_only: {
             key: 'lab_only',
-            icon: '🧪',
-            shortLabel: 'معمل تحاليل فقط',
-            title: 'سيستم إدارة معمل التحاليل الطبية (LIS Pro)',
-            subtitle: 'منظومة متكاملة لمعمل التحاليل وسحب العينات بالباركود وDelta Check والتقرير المجمّع بنفس هيكل الصلاحيات',
+            editionSlug: 'lab',
+            icon: '🔬',
+            shortLabel: 'نظام معامل التحاليل (LIS)',
+            title: 'نظام معامل التحاليل المتطور — AL WAGIH LIS PRO',
+            subtitle: 'منظومة متكاملة لمعمل التحاليل (+200 تحليل)، سحب العينات بالباركود، TAT وDelta Check والقيم الحرجة وبوابة النتائج QR والكواشف والحسابات',
             managerLabel: 'مدير معمل التحاليل',
             recMgrLabel: 'مدير ريسبشن المعمل',
             recLabel: 'ريسبشن واستقبال العينات',
@@ -247,31 +251,63 @@ const Auth = {
         },
         dental_only: {
             key: 'dental_only',
+            editionSlug: 'dental',
             icon: '🦷',
-            shortLabel: 'عيادات أسنان فقط',
-            title: 'سيستم إدارة مركز وعيادات طب الأسنان',
-            subtitle: 'منظومة متكاملة لعيادات الأسنان ومخطط الـ 32 سن وأشعة وروشتات الأسنان والحسابات بنفس هيكل الصلاحيات',
+            shortLabel: 'نظام عيادات الأسنان',
+            title: 'نظام عيادات ومراكز طب الأسنان — AL WAGIH DENTAL PRO',
+            subtitle: 'مخطط 32 سن (FDI) • كافة تخصصات وإجراءات الأسنان • تتبع معمل التركيبات • طلب أشعة OPG/CBCT ومعمل وعلاج • صور قبل وبعد • المحاسبة وHR',
             managerLabel: 'مدير مركز الأسنان',
             recMgrLabel: 'مدير ريسبشن الأسنان',
             recLabel: 'ريسبشن وحجز الأسنان',
             accLabel: 'محاسب مركز الأسنان والتعاقدات',
             specialistRoles: ['dentist'],
-            specialistCustomLabel: 'طبيب وجراح الأسنان',
+            specialistCustomLabel: 'طبيب وجراح الأسنان (Dental Pro)',
             color: 'cyan'
         },
         pharmacy_only: {
             key: 'pharmacy_only',
+            editionSlug: 'pharmacy',
             icon: '💊',
-            shortLabel: 'صيدلية فقط',
-            title: 'سيستم إدارة الصيدلية ونقاط البيع والمخزون (POS)',
-            subtitle: 'منظومة متكاملة للصيدلية وصرف الروشتات وفاحص التداخلات وتواريخ الصلاحية والحسابات بنفس هيكل الصلاحيات',
+            shortLabel: 'نظام الصيدليات المتكامل',
+            title: 'نظام الصيدليات والتوريدات المتكامل — AL WAGIH PHARMACY ERP',
+            subtitle: 'نقطة بيع سريعة POS • صرف الروشتات • فاحص التداخلات • التوريدات والموردين ومرتجع الشراء • صلاحية FEFO • الخزنة وZATCA وHR',
             managerLabel: 'مدير الصيدلية',
-            recMgrLabel: 'مشرف الاستقبال والكاشير',
+            recMgrLabel: 'مشرف المبيعات والكاشير',
             recLabel: 'استقبال وكاشير الصيدلية',
-            accLabel: 'محاسب الصيدلية والمخزون',
+            accLabel: 'محاسب الصيدلية والموردين',
             specialistRoles: ['pharmacist'],
-            specialistCustomLabel: 'الصيدلي الإكلينيكي ونقطة البيع',
+            specialistCustomLabel: 'الصيدلي ونقطة البيع والتوريدات (POS)',
             color: 'emerald'
+        },
+        derma_only: {
+            key: 'derma_only',
+            editionSlug: 'derma',
+            icon: '✨',
+            shortLabel: 'نظام عيادات الجلدية والليزر',
+            title: 'نظام عيادات الجلدية والليزر والتجميل — AL WAGIH DERMA PRO',
+            subtitle: 'كافة تخصصات وإجراءات الجلدية • جلسات الليزر • الفيلر والبوتوكس ومخطط الوجه • صور قبل وبعد • باقات الجلسات • طلب معمل وأشعة وعلاج • CRM والحسابات',
+            managerLabel: 'مدير مركز الجلدية والليزر',
+            recMgrLabel: 'مدير استقبال الجلدية',
+            recLabel: 'ريسبشن وحجز الجلسات',
+            accLabel: 'محاسب مركز الجلدية والباقات',
+            specialistRoles: ['doctor'],
+            specialistCustomLabel: 'طبيب وأخصائي الجلدية والليزر (Derma Pro)',
+            color: 'pink'
+        },
+        physio_only: {
+            key: 'physio_only',
+            editionSlug: 'physio',
+            icon: '⚡',
+            shortLabel: 'نظام العلاج الطبيعي والتأهيل',
+            title: 'نظام مراكز العلاج الطبيعي والتأهيل — AL WAGIH PHYSIO PRO',
+            subtitle: 'كافة تخصصات العلاج الطبيعي • تقييم VAS وROM وMMT • الأجهزة العلاجية • باقات الجلسات بخصم آلي • طلب أشعة وتحليل وعلاج • نسب الأخصائيين والحسابات',
+            managerLabel: 'مدير مركز العلاج الطبيعي',
+            recMgrLabel: 'مدير استقبال الجلسات',
+            recLabel: 'ريسبشن وحجز جلسات التأهيل',
+            accLabel: 'محاسب مركز العلاج الطبيعي',
+            specialistRoles: ['doctor'],
+            specialistCustomLabel: 'استشاري وأخصائي العلاج الطبيعي (Physio Pro)',
+            color: 'amber'
         }
     },
 
@@ -2184,16 +2220,24 @@ const Auth = {
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    ${Object.values(this.FACILITY_MODES).map(fm => `
-                        <button type="button" onclick="Auth.setFacilityMode('${fm.key}'); Auth.openFacilityModeModal();"
-                            class="p-4 rounded-2xl border-2 text-right transition ${curState.mode === fm.key ? 'border-teal-600 bg-teal-50/60 dark:bg-teal-950/30 shadow-md' : 'border-slate-200 dark:border-slate-700 hover:border-sky-400'} space-y-1">
-                            <div class="flex items-center justify-between">
-                                <span class="font-black text-sm text-slate-900 dark:text-white">${fm.icon} ${fm.shortLabel}</span>
-                                ${curState.mode === fm.key ? `<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black">نشط ✓</span>` : ''}
+                    ${Object.values(this.FACILITY_MODES).map(fm => {
+                        const slug = fm.editionSlug || 'hospital';
+                        const pubLink = (typeof EditionManager !== 'undefined') ? EditionManager.getPublicLink(slug) : `https://al-wagih-clinic.vercel.app/${slug}`;
+                        return `
+                        <div class="p-4 rounded-2xl border-2 text-right transition ${curState.mode === fm.key ? 'border-teal-600 bg-teal-50/60 dark:bg-teal-950/30 shadow-md' : 'border-slate-200 dark:border-slate-700 hover:border-sky-400'} space-y-2 flex flex-col justify-between">
+                            <button type="button" onclick="Auth.setFacilityMode('${fm.key}'); Auth.openFacilityModeModal();" class="text-right space-y-1 w-full">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-black text-sm text-slate-900 dark:text-white">${fm.icon} ${fm.shortLabel}</span>
+                                    ${curState.mode === fm.key ? `<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black">نشط ✓</span>` : ''}
+                                </div>
+                                <p class="text-[11px] text-slate-500 leading-relaxed">${fm.subtitle}</p>
+                            </button>
+                            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                                <span class="font-mono text-[10px] text-sky-700 dark:text-sky-300 truncate" dir="ltr">/${slug}</span>
+                                <button type="button" onclick="typeof EditionManager!=='undefined' && EditionManager.copyEditionLink('${slug}', event)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-sky-600 hover:text-white text-[10px] font-black transition shrink-0" title="${pubLink}">🔗 نسخ رابط العميل</button>
                             </div>
-                            <p class="text-[11px] text-slate-500 leading-relaxed">${fm.subtitle}</p>
-                        </button>
-                    `).join('')}
+                        </div>`;
+                    }).join('')}
                 </div>
 
                 <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -2241,13 +2285,29 @@ const Auth = {
         });
 
         const users = this.getUsers();
+        const doctorCardIcon = fMode.key === 'derma_only' ? '✨' : (fMode.key === 'physio_only' ? '⚡' : '🩺');
+        const doctorCardDesc = fMode.key === 'derma_only'
+            ? 'كافة تخصصات الجلدية • سجل جلسات الليزر والفيلر والبوتوكس • قبل وبعد • طلب أشعة ومعمل وعلاج'
+            : (fMode.key === 'physio_only'
+                ? 'كافة تخصصات العلاج الطبيعي • بطاقة تقييم VAS/ROM/MMT • الأجهزة والباقات • طلب أشعة وتحليل وعلاج'
+                : 'الكشف الطبي • الروشتة الإلكترونية (+124 دواء) • طلبات الأشعة والمعمل والتقارير');
+
         const specialistCards = [
-            { role: 'doctor', icon: '🩺', label: fMode.specialistCustomLabel || 'طبيب العيادات', desc: 'الكشف الطبي • الروشتة الإلكترونية (+124 دواء) • طلبات الفحوصات والتقارير', color: 'purple' },
-            { role: 'dentist', icon: '🦷', label: fMode.key === 'dental_only' ? fMode.specialistCustomLabel : 'طبيب الأسنان (بوابة مستقلة)', desc: 'مخطط الأسنان 32 سن • أشعة بانوراما وCBCT • روشتة وتحاليل الأسنان', color: 'cyan' },
-            { role: 'lab', icon: '🧪', label: fMode.key === 'lab_only' ? fMode.specialistCustomLabel : 'المعمل والتحاليل (LIS Pro)', desc: '+200 تحليل • باركود الأنابيب • التقرير المجمّع وDelta Check والقيم الحرجة', color: 'indigo' },
-            { role: 'radiology', icon: '🩻', label: fMode.key === 'radiology_only' ? fMode.specialistCustomLabel : 'الأشعة التشخيصية (RIS)', desc: '+170 فحص CT/MRI/X-Ray/سونار • بروتوكول أمان الصبغة • قوالب التقارير', color: 'purple' },
-            { role: 'pharmacist', icon: '💊', label: fMode.key === 'pharmacy_only' ? fMode.specialistCustomLabel : 'الصيدلية ونقطة البيع (POS)', desc: 'صرف الروشتات الإلكترونية • فاحص التداخلات • نقطة البيع وتواريخ الصلاحية', color: 'emerald' }
+            { role: 'doctor', icon: doctorCardIcon, label: fMode.specialistCustomLabel || 'طبيب العيادات', desc: doctorCardDesc, color: 'purple' },
+            { role: 'dentist', icon: '🦷', label: fMode.key === 'dental_only' ? fMode.specialistCustomLabel : 'طبيب الأسنان (بوابة مستقلة)', desc: 'مخطط الأسنان 32 سن • 8 تخصصات أسنان ومعمل التركيبات • أشعة OPG/CBCT ومعمل وعلاج', color: 'cyan' },
+            { role: 'lab', icon: '🧪', label: fMode.key === 'lab_only' ? fMode.specialistCustomLabel : 'المعمل والتحاليل (LIS Pro)', desc: '+200 تحليل • باركود الأنابيب • التقرير المجمّع وDelta Check والقيم الحرجة وQR', color: 'indigo' },
+            { role: 'radiology', icon: '🩻', label: fMode.key === 'radiology_only' ? fMode.specialistCustomLabel : 'الأشعة التشخيصية (RIS)', desc: '+170 فحص CT/MRI/X-Ray/سونار • جدولة الأجهزة وأمان الصبغة • قوالب التقارير وDICOM', color: 'purple' },
+            { role: 'pharmacist', icon: '💊', label: fMode.key === 'pharmacy_only' ? fMode.specialistCustomLabel : 'الصيدلية والتوريدات (POS)', desc: 'صرف الروشتات الإلكترونية • فاحص التداخلات • التوريدات والموردين ومرتجع الشراء وFEFO', color: 'emerald' }
         ].filter(sc => fMode.specialistRoles.includes(sc.role));
+
+        // تحديث رابط النسخة المستقلة وعنوان الصفحة حسب النسخة المختارة
+        const slug = fMode.editionSlug || 'hospital';
+        const copyEditionBtn = document.getElementById('fmode-copy-edition-link');
+        if (copyEditionBtn) {
+            copyEditionBtn.setAttribute('data-edition-slug', slug);
+            const lbl = copyEditionBtn.querySelector('[data-copy-lbl]');
+            if (lbl) lbl.textContent = `نسخ رابط النسخة (/${slug})`;
+        }
 
         const coreRows = [
             { id: 'usr_clinic_manager', role: 'admin', icon: '👑', label: `1. ${fMode.managerLabel}`, desc: 'كافة الصلاحيات • الأسعار والتقارير • المرور لأي يوزر بدون باسورد • تفعيل التجريبي', email: 'manager@alwagih.com', badge: isMgrMaster ? '👑 جلسة مدير نشطة' : 'كافة الصلاحيات' },

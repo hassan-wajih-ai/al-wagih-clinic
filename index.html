@@ -98,95 +98,22 @@
     <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8 animate-fade-in gap-6">
 
         <!-- =============================================================== -->
-        <!-- البوابة الخارجية الإجبارية لاختيار نوع النظام قبل اختيار اليوزر -->
+        <!-- البوابة الخارجية للأنظمة الـ 8 المستقلة (كل نظام برابط بيع منفصل) -->
         <!-- =============================================================== -->
-        <section id="prelogin-system-gate" class="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-3xl border-2 border-sky-200 dark:border-sky-900 shadow-2xl p-6 sm:p-8 space-y-6 animate-slide-up">
+        <section id="prelogin-system-gate" class="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-3xl border-2 border-sky-200 dark:border-sky-900 shadow-2xl p-6 sm:p-8 space-y-6 animate-slide-up">
             <div class="text-center space-y-2">
                 <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs font-black">
                     <span>🏛️</span>
-                    <span>الخطوة 1: اختر نوع النظام الذي تريد فتحه الآن</span>
+                    <span>الخطوة 1: اختر النسخة المستقلة للنظام (8 أنظمة طبية متخصصة • كل نظام برابط بيع مستقل)</span>
                 </div>
-                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">مرحباً بك في منظومة الوجيه الطبية الشاملة</h2>
-                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">
-                    اختر نوع المنشأة أو النظام المطلوب تشغيله من البوابة الخارجية، وسيتم توجيهك فوراً للصفحة الرئيسية المخصصة لاختيار اليوزر وتسجيل الدخول:
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">منظومة AL WAGIH MEDICAL ERP — 8 أنظمة طبية مستقلة</h2>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-3xl mx-auto">
+                    كل نسخة تعمل كنظام مستقل تماماً برابط خاص بها للعميل وتضم <strong>100% من مميزات الوجيه التنافسية</strong>: (نظام الدور Q-System • الحجز الأونلاين QR بـ 0% عمولة • ضريبة VAT وZATCA QR و8 عملات • تقارير التأكيد فقط والجلسات • استيراد Excel والخزنة • HR بالبصمة • الباقات والـ CRM • الفروع المعزولة • التشفير AES-256).
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <!-- 1. مراكز وعيادات -->
-                <button type="button" onclick="enterSelectedSystemMode('clinics_only')"
-                    class="card-hover btn-press text-right p-5 rounded-3xl border-2 border-teal-200 dark:border-teal-800 bg-gradient-to-br from-teal-50/80 to-white dark:from-teal-950/40 dark:to-slate-900 hover:border-teal-500 shadow-md transition group flex flex-col justify-between gap-3">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-teal-600/25">🩺</div>
-                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300">عيادات وجلسات</span>
-                    </div>
-                    <div>
-                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-300">مراكز وعيادات طبية</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">إدارة العيادات الخارجية، قوائم الكشف والمتابعة، تحويل الجلسات، الاستقبال، الأطباء، الحسابات، المخازن، وHR.</p>
-                    </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-teal-100 dark:border-teal-900 text-xs font-black text-teal-700 dark:text-teal-300">
-                        <span>الدخول لاختيار اليوزر</span>
-                        <span class="text-base">←</span>
-                    </div>
-                </button>
-
-                <!-- 2. مستشفى / مجمع متكامل -->
-                <button type="button" onclick="enterSelectedSystemMode('poly')"
-                    class="card-hover btn-press text-right p-5 rounded-3xl border-2 border-sky-300 dark:border-sky-800 bg-gradient-to-br from-sky-50/90 to-white dark:from-sky-950/40 dark:to-slate-900 hover:border-sky-500 shadow-md transition group flex flex-col justify-between gap-3">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="w-12 h-12 rounded-2xl bg-sky-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-sky-600/25">🏥</div>
-                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300">شامل 360° ★</span>
-                    </div>
-                    <div>
-                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-sky-700 dark:group-hover:text-sky-300">مستشفى ومجمع متكامل (عيادات + معمل + أشعة)</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">المنظومة الكاملة: العيادات التخصصية، معمل التحاليل LIS، مركز الأشعة RIS، الأسنان، الصيدلية، التعاقدات، والحسابات.</p>
-                    </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-sky-100 dark:border-sky-900 text-xs font-black text-sky-700 dark:text-sky-300">
-                        <span>الدخول لاختيار اليوزر</span>
-                        <span class="text-base">←</span>
-                    </div>
-                </button>
-
-                <!-- 3. سيستم معامل تحاليل LIS -->
-                <button type="button" onclick="enterSelectedSystemMode('lab_only')"
-                    class="card-hover btn-press text-right p-5 rounded-3xl border-2 border-cyan-200 dark:border-cyan-800 bg-gradient-to-br from-cyan-50/80 to-white dark:from-cyan-950/40 dark:to-slate-900 hover:border-cyan-500 shadow-md transition group flex flex-col justify-between gap-3">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="w-12 h-12 rounded-2xl bg-cyan-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-cyan-600/25">🔬</div>
-                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300">LIS مستقل</span>
-                    </div>
-                    <div>
-                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-cyan-700 dark:group-hover:text-cyan-300">سيستم معامل التحاليل الطبية (LIS)</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">استقبال وسحب عينات بالباركود، المعدلات المرجعية حسب السن والنوع، حساب TAT، وبوابة نتائج QR وواتساب.</p>
-                    </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-cyan-100 dark:border-cyan-900 text-xs font-black text-cyan-700 dark:text-cyan-300">
-                        <span>الدخول لاختيار اليوزر</span>
-                        <span class="text-base">←</span>
-                    </div>
-                </button>
-
-                <!-- 4. سيستم مراكز الأشعة RIS -->
-                <button type="button" onclick="enterSelectedSystemMode('radiology_only')"
-                    class="card-hover btn-press text-right p-5 rounded-3xl border-2 border-purple-200 dark:border-purple-800 bg-gradient-to-br from-purple-50/80 to-white dark:from-purple-950/40 dark:to-slate-900 hover:border-purple-500 shadow-md transition group flex flex-col justify-between gap-3">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="w-12 h-12 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-purple-600/25">🩻</div>
-                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300">RIS مستقل</span>
-                    </div>
-                    <div>
-                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-purple-700 dark:group-hover:text-purple-300">سيستم مراكز الأشعة التشخيصية (RIS)</h3>
-                        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">جدولة أجهزة الأشعة ومنع التضارب، قوالب التقارير، روابط صور DICOM Viewer، وبوابة نتائج QR للمرضى.</p>
-                    </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-purple-100 dark:border-purple-900 text-xs font-black text-purple-700 dark:text-purple-300">
-                        <span>الدخول لاختيار اليوزر</span>
-                        <span class="text-base">←</span>
-                    </div>
-                </button>
-            </div>
-
-            <!-- أنظمة إضافية متخصصة -->
-            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-center gap-2 text-xs">
-                <span class="text-slate-400 font-bold">أنظمة تخصصية إضافية:</span>
-                <button type="button" onclick="enterSelectedSystemMode('dental_only')" class="btn-press px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-sky-100 text-slate-700 dark:text-slate-200 font-bold">🦷 سيستم عيادات الأسنان فقط</button>
-                <button type="button" onclick="enterSelectedSystemMode('pharmacy_only')" class="btn-press px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-100 text-slate-700 dark:text-slate-200 font-bold">💊 سيستم الصيدلية فقط</button>
+            <div id="editions-gate-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- يتم بناؤها تلقائياً من EditionManager.EDITIONS مع احتياطي ثابت للعرض الفوري -->
             </div>
         </section>
 
@@ -200,23 +127,30 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        <h3 id="fmode-live-title" class="text-sm sm:text-base font-black text-slate-900 dark:text-white">🏥 منظومة المجمع الطبي المتكامل 360°</h3>
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">الخطوة 2: اختر اليوزر للدخول</span>
+                        <h3 id="fmode-live-title" class="text-sm sm:text-base font-black text-slate-900 dark:text-white">🏥 نظام المستشفيات الشامل — AL WAGIH HOSPITAL HIS 360°</h3>
+                        <span id="edition-standalone-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">الخطوة 2: اختر اليوزر للدخول</span>
                         <span id="fmode-lock-indicator" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">🔒 مثبت بواسطة المدير</span>
                     </div>
-                    <p id="fmode-live-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">يمكنك التبديل السريع بين الأنظمة أو العودة للبوابة الخارجية:</p>
+                    <p id="fmode-live-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">كافة مميزات AL WAGIH MEDICAL ERP مفعّلة بالكامل داخل هذه النسخة المستقلة:</p>
                 </div>
-                <button type="button" onclick="backToSystemGate()" class="btn-press px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 text-white text-xs font-black shadow-sm flex items-center gap-1.5">
-                    <span>🔙</span> <span>تغيير نوع النظام (البوابة الخارجية)</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="fmode-copy-edition-link" data-edition-slug="hospital" onclick="typeof EditionManager!=='undefined' && EditionManager.copyEditionLink(this.getAttribute('data-edition-slug'), event)" class="btn-press px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm flex items-center gap-1.5">
+                        <span>🔗</span> <span data-copy-lbl>نسخ رابط النسخة (/hospital)</span>
+                    </button>
+                    <button type="button" id="btn-back-system-gate" onclick="backToSystemGate()" class="btn-press px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 text-white text-xs font-black shadow-sm flex items-center gap-1.5">
+                        <span>🔙</span> <span>كل الأنظمة الـ 8</span>
+                    </button>
+                </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <button type="button" data-fmode-btn="clinics_only" onclick="Auth.setFacilityMode('clinics_only')"><span>🩺</span><span>مراكز وعيادات</span></button>
-                <button type="button" data-fmode-btn="poly" onclick="Auth.setFacilityMode('poly')"><span>🏥</span><span>مستشفى ومجمع متكامل</span></button>
-                <button type="button" data-fmode-btn="lab_only" onclick="Auth.setFacilityMode('lab_only')"><span>🔬</span><span>سيستم معامل LIS</span></button>
-                <button type="button" data-fmode-btn="radiology_only" onclick="Auth.setFacilityMode('radiology_only')"><span>🩻</span><span>سيستم أشعة RIS</span></button>
-                <button type="button" data-fmode-btn="dental_only" onclick="Auth.setFacilityMode('dental_only')"><span>🦷</span><span>أسنان فقط</span></button>
-                <button type="button" data-fmode-btn="pharmacy_only" onclick="Auth.setFacilityMode('pharmacy_only')"><span>💊</span><span>صيدلية فقط</span></button>
+            <div id="fmode-switcher-row" class="flex flex-wrap items-center gap-2">
+                <button type="button" data-fmode-btn="poly" onclick="Auth.setFacilityMode('poly')"><span>🏥</span><span>المستشفيات HIS</span></button>
+                <button type="button" data-fmode-btn="clinics_only" onclick="Auth.setFacilityMode('clinics_only')"><span>🩺</span><span>مراكز العيادات</span></button>
+                <button type="button" data-fmode-btn="lab_only" onclick="Auth.setFacilityMode('lab_only')"><span>🔬</span><span>معامل LIS</span></button>
+                <button type="button" data-fmode-btn="radiology_only" onclick="Auth.setFacilityMode('radiology_only')"><span>🩻</span><span>أشعة RIS</span></button>
+                <button type="button" data-fmode-btn="pharmacy_only" onclick="Auth.setFacilityMode('pharmacy_only')"><span>💊</span><span>صيدليات POS</span></button>
+                <button type="button" data-fmode-btn="dental_only" onclick="Auth.setFacilityMode('dental_only')"><span>🦷</span><span>عيادات الأسنان</span></button>
+                <button type="button" data-fmode-btn="derma_only" onclick="Auth.setFacilityMode('derma_only')"><span>✨</span><span>الجلدية والليزر</span></button>
+                <button type="button" data-fmode-btn="physio_only" onclick="Auth.setFacilityMode('physio_only')"><span>⚡</span><span>العلاج الطبيعي</span></button>
             </div>
         </section>
 
@@ -448,14 +382,64 @@
     <script src="js/growth_crm_engine.js?v=20261224v19"></script>
     <script src="js/clinical_pro_engine.js?v=20261224v19"></script>
     <script src="js/audit_log.js?v=20261224v19"></script>
-    <script src="js/auth.js?v=20261224v19"></script>
+    <script src="js/edition_manager.js?v=20261229v24"></script>
+    <script src="js/specialty_editions_engine.js?v=20261229v24"></script>
+    <script src="js/auth.js?v=20261229v24"></script>
     <script src="js/branch_manager.js?v=20261224v19"></script>
     <script src="js/center_branding.js?v=20261224v19"></script>
     <script src="js/sheets_sync.js?v=20261224v19"></script>
     <script src="js/enterprise_systems.js?v=20261224v19"></script>
     <script src="js/floating_chatbot.js?v=20261224v19"></script>
     <script>
-        function enterSelectedSystemMode(modeKey) {
+        function renderEditionsGateCards() {
+            const grid = document.getElementById('editions-gate-grid');
+            if (!grid || typeof EditionManager === 'undefined') return;
+            const themeStyles = {
+                sky:     { border: 'border-sky-300 dark:border-sky-800 hover:border-sky-500', bg: 'from-sky-50/90 to-white dark:from-sky-950/40 dark:to-slate-900', iconBg: 'bg-sky-600 shadow-sky-600/25', pill: 'bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300', btn: 'bg-sky-600 hover:bg-sky-700' },
+                teal:    { border: 'border-teal-300 dark:border-teal-800 hover:border-teal-500', bg: 'from-teal-50/90 to-white dark:from-teal-950/40 dark:to-slate-900', iconBg: 'bg-teal-600 shadow-teal-600/25', pill: 'bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300', btn: 'bg-teal-600 hover:bg-teal-700' },
+                indigo:  { border: 'border-indigo-300 dark:border-indigo-800 hover:border-indigo-500', bg: 'from-indigo-50/90 to-white dark:from-indigo-950/40 dark:to-slate-900', iconBg: 'bg-indigo-600 shadow-indigo-600/25', pill: 'bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300', btn: 'bg-indigo-600 hover:bg-indigo-700' },
+                purple:  { border: 'border-purple-300 dark:border-purple-800 hover:border-purple-500', bg: 'from-purple-50/90 to-white dark:from-purple-950/40 dark:to-slate-900', iconBg: 'bg-purple-600 shadow-purple-600/25', pill: 'bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300', btn: 'bg-purple-600 hover:bg-purple-700' },
+                emerald: { border: 'border-emerald-300 dark:border-emerald-800 hover:border-emerald-500', bg: 'from-emerald-50/90 to-white dark:from-emerald-950/40 dark:to-slate-900', iconBg: 'bg-emerald-600 shadow-emerald-600/25', pill: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300', btn: 'bg-emerald-600 hover:bg-emerald-700' },
+                cyan:    { border: 'border-cyan-300 dark:border-cyan-800 hover:border-cyan-500', bg: 'from-cyan-50/90 to-white dark:from-cyan-950/40 dark:to-slate-900', iconBg: 'bg-cyan-600 shadow-cyan-600/25', pill: 'bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300', btn: 'bg-cyan-600 hover:bg-cyan-700' },
+                pink:    { border: 'border-pink-300 dark:border-pink-800 hover:border-pink-500', bg: 'from-pink-50/90 to-white dark:from-pink-950/40 dark:to-slate-900', iconBg: 'bg-pink-600 shadow-pink-600/25', pill: 'bg-pink-100 dark:bg-pink-950 text-pink-800 dark:text-pink-300', btn: 'bg-pink-600 hover:bg-pink-700' },
+                amber:   { border: 'border-amber-300 dark:border-amber-800 hover:border-amber-500', bg: 'from-amber-50/90 to-white dark:from-amber-950/40 dark:to-slate-900', iconBg: 'bg-amber-600 shadow-amber-600/25', pill: 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300', btn: 'bg-amber-600 hover:bg-amber-700' }
+            };
+            const list = Object.values(EditionManager.EDITIONS);
+            grid.innerHTML = list.map((ed, idx) => {
+                const st = themeStyles[ed.color] || themeStyles.sky;
+                return `
+                    <div class="card-hover text-right p-4 rounded-3xl border-2 ${st.border} bg-gradient-to-br ${st.bg} shadow-md transition flex flex-col justify-between gap-3">
+                        <div class="space-y-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="w-11 h-11 rounded-2xl ${st.iconBg} text-white flex items-center justify-center text-xl shadow-lg">${ed.icon}</div>
+                                <div class="text-left">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${st.pill}">${idx + 1}. ${ed.badge}</span>
+                                    <div class="font-mono text-[10px] text-slate-400 mt-1" dir="ltr">/${ed.slug}</div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-black tracking-wide text-slate-400 uppercase" dir="ltr">${ed.brandEn}</div>
+                                <h3 class="text-sm font-black text-slate-900 dark:text-white leading-snug mt-0.5">${ed.shortAr}</h3>
+                                <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed line-clamp-3">${ed.desc}</p>
+                            </div>
+                            <ul class="space-y-1 text-[10px] font-bold text-slate-700 dark:text-slate-300 pt-1">
+                                ${(ed.highlights || []).slice(0, 3).map(h => `<li class="truncate">• ${h}</li>`).join('')}
+                            </ul>
+                        </div>
+                        <div class="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex items-center gap-1.5">
+                            <button type="button" onclick="enterSelectedSystemMode('${ed.modeKey}')" class="btn-press flex-1 py-2 px-3 rounded-xl ${st.btn} text-white text-[11px] font-black shadow-sm transition flex items-center justify-center gap-1">
+                                <span>دخول النظام</span><span>←</span>
+                            </button>
+                            <button type="button" onclick="EditionManager.copyEditionLink('${ed.slug}', event)" title="نسخ رابط البيع المستقل: ${EditionManager.getPublicLink(ed.slug)}" class="btn-press py-2 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-900 hover:text-white text-slate-700 dark:text-slate-200 text-[11px] font-black transition shrink-0">
+                                🔗
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function enterSelectedSystemMode(modeKey, opts = {}) {
             if (typeof Auth !== 'undefined' && typeof Auth.setFacilityMode === 'function') {
                 Auth.setFacilityMode(modeKey);
             }
@@ -464,11 +448,32 @@
             const portal = document.getElementById('main-login-portal');
             if (gate) gate.classList.add('hidden');
             if (portal) portal.classList.remove('hidden');
+
+            // في حال فتح النظام عبر رابط نسخة مستقلة (/derma أو /physio أو /lab...) نظهر هوية النسخة المستقلة بوضوح
+            const ed = (typeof EditionManager !== 'undefined') ? EditionManager.getByModeKey(modeKey) : null;
+            if (ed) {
+                document.title = `${ed.titleAr} | ${ed.brandEn}`;
+                const badgeEl = document.getElementById('edition-standalone-badge');
+                if (badgeEl && opts.fromDedicatedUrl) {
+                    badgeEl.textContent = `✨ نسخة مستقلة جاهزة — ${ed.brandEn}`;
+                }
+            }
+            if (opts.fromDedicatedUrl) {
+                // إخفاء شريط تبديل الأنظمة الأخرى عندما يفتح العميل رابط نظامه المستقل مباشرة
+                document.getElementById('fmode-switcher-row')?.classList.add('hidden');
+            } else {
+                document.getElementById('fmode-switcher-row')?.classList.remove('hidden');
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         function backToSystemGate() {
             try { sessionStorage.removeItem('alwagih_gate_selected'); } catch (e) {}
+            // لو الصفحة مفتوحة برابط نسخة مثل /derma نرجع للرئيسية أو نفتح البوابة
+            if (window.location.search.includes('edition=') || (typeof EditionManager !== 'undefined' && EditionManager.getEditionFromURL())) {
+                try { window.history.replaceState({}, '', window.location.pathname.includes('index.html') ? 'index.html' : '/'); } catch (e) {}
+            }
+            document.getElementById('fmode-switcher-row')?.classList.remove('hidden');
             const gate = document.getElementById('prelogin-system-gate');
             const portal = document.getElementById('main-login-portal');
             if (portal) portal.classList.add('hidden');
@@ -477,6 +482,15 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            renderEditionsGateCards();
+
+            // الأولوية 1: رابط نسخة مستقلة مباشر (/hospital, /clinics, /lab, /radiology, /pharmacy, /dental, /derma, /physio أو ?edition=...)
+            const urlEdition = (typeof EditionManager !== 'undefined') ? EditionManager.getEditionFromURL() : null;
+            if (urlEdition) {
+                enterSelectedSystemMode(urlEdition.modeKey, { fromDedicatedUrl: true });
+                return;
+            }
+
             const st = (typeof Auth !== 'undefined' && Auth.getFacilityModeState) ? Auth.getFacilityModeState() : null;
             const prevChosen = sessionStorage.getItem('alwagih_gate_selected');
             // إذا ثبّت المدير وضع المنشأة أو تم الاختيار بالفعل في نفس التبويب نفتح صفحة اليوزرات مباشرة

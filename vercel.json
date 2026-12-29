@@ -1,6 +1,24 @@
 {
   "version": 2,
   "cleanUrls": false,
+  "rewrites": [
+    { "source": "/hospital", "destination": "/index.html?edition=hospital" },
+    { "source": "/hospital/", "destination": "/index.html?edition=hospital" },
+    { "source": "/clinics", "destination": "/index.html?edition=clinics" },
+    { "source": "/clinics/", "destination": "/index.html?edition=clinics" },
+    { "source": "/lab", "destination": "/index.html?edition=lab" },
+    { "source": "/lab/", "destination": "/index.html?edition=lab" },
+    { "source": "/radiology", "destination": "/index.html?edition=radiology" },
+    { "source": "/radiology/", "destination": "/index.html?edition=radiology" },
+    { "source": "/pharmacy", "destination": "/index.html?edition=pharmacy" },
+    { "source": "/pharmacy/", "destination": "/index.html?edition=pharmacy" },
+    { "source": "/dental", "destination": "/index.html?edition=dental" },
+    { "source": "/dental/", "destination": "/index.html?edition=dental" },
+    { "source": "/derma", "destination": "/index.html?edition=derma" },
+    { "source": "/derma/", "destination": "/index.html?edition=derma" },
+    { "source": "/physio", "destination": "/index.html?edition=physio" },
+    { "source": "/physio/", "destination": "/index.html?edition=physio" }
+  ],
   "redirects": [
     {
       "source": "/dashboards/:role",

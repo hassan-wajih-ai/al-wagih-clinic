@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>مولّد عرض السعر التجاري الرسمي PDF | AL WAGIH MEDICAL ERP v4.20</title>
+<title>مولّد عرض السعر التجاري الرسمي PDF | AL WAGIH MEDICAL ERP v4.21</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
@@ -116,12 +116,16 @@
     </div>
     <div class="grid2">
       <div class="field">
-        <label>نوع المنظومة / الباقة</label>
+        <label>النسخة المستقلة / الباقة (8 أنظمة)</label>
         <select id="pr-pkg" onchange="ProposalBuilder.render()">
-          <option value="مجمع عيادات ومراكز طبية متكامل">🩺 مجمع عيادات ومراكز طبية</option>
-          <option value="مستشفى شامل (عيادات + معمل + أشعة + صيدلية)">🏥 مستشفى شامل متكامل</option>
-          <option value="منظومة معمل تحاليل (LIS Pro) وأشعة (RIS)">🔬 معمل تحاليل وأشعة مستقل</option>
-          <option value="باقة عيادات ومراكز طب الأسنان">🦷 عيادات ومراكز طب الأسنان</option>
+          <option value="hospital">🏥 1. نظام المستشفيات الشامل (HIS 360°)</option>
+          <option value="clinics" selected>🩺 2. نظام المراكز الطبية ومجمعات العيادات (Polyclinic ERP)</option>
+          <option value="lab">🔬 3. نظام معامل التحاليل المتطور (LIS Pro)</option>
+          <option value="radiology">🩻 4. نظام مراكز الأشعة التشخيصية (RIS Pro)</option>
+          <option value="pharmacy">💊 5. نظام الصيدليات والتوريدات المتكامل (Pharmacy ERP)</option>
+          <option value="dental">🦷 6. نظام عيادات ومراكز طب الأسنان (Dental Pro)</option>
+          <option value="derma">✨ 7. نظام عيادات الجلدية والليزر والتجميل (Derma &amp; Laser Pro)</option>
+          <option value="physio">⚡ 8. نظام مراكز العلاج الطبيعي والتأهيل (Physio &amp; Rehab Pro)</option>
         </select>
       </div>
       <div class="field">
@@ -194,6 +198,17 @@ const ProposalBuilder = {
   _val(id) { return (document.getElementById(id)?.value || '').trim(); },
   _chk(id) { return Boolean(document.getElementById(id)?.checked); },
 
+  EDITION_META: {
+    hospital:  { name: 'نظام المستشفيات الشامل (HIS 360°)', slug: 'hospital',  spec: 'خريطة الأسرة وتسكين المرضى • الطوارئ ER • غرف العمليات وCost/Case • التمريض MAR • العيادات • المعمل LIS • الأشعة RIS • الصيدلية • 4 مخازن وموردين • HR والمحاسبة' },
+    clinics:   { name: 'نظام المراكز الطبية ومجمعات العيادات (Polyclinic ERP)', slug: 'clinics',   spec: 'الاستقبال وقوائم العيادات • نظام الدور Q-System • الحجز الأونلاين QR • غرفة الطبيب بطلب أشعة ومعمل وعلاج • الباقات والـ CRM • المحاسبة وHR' },
+    lab:       { name: 'نظام معامل التحاليل المتطور (LIS Pro)', slug: 'lab',       spec: '+200 تحليل بمعدلات مرجعية • باركود حراري وألوان الأنابيب • TAT وDelta Check وإنذار القيم الحرجة • بوابة نتائج QR • مخزن الكواشف والمحاسبة وHR' },
+    radiology: { name: 'نظام مراكز الأشعة التشخيصية (RIS Pro)', slug: 'radiology', spec: '+170 فحص MRI/CT/X-Ray/US • جدولة الأجهزة لمنع التضارب • بروتوكول أمان الصبغة • قوالب التقارير وDICOM Viewer • بوابة نتائج QR والمحاسبة وHR' },
+    pharmacy:  { name: 'نظام الصيدليات والتوريدات المتكامل (Pharmacy ERP)', slug: 'pharmacy',  spec: 'نقطة بيع POS بالباركود • صرف الروشتات الإلكترونية • فاحص التداخلات • التوريدات والموردين ومرتجع الشراء • صلاحية FEFO • ZATCA QR والمحاسبة وHR' },
+    dental:    { name: 'نظام عيادات ومراكز طب الأسنان (Dental Pro)', slug: 'dental',    spec: 'مخطط 32 سن (FDI) • 8 تخصصات وإجراءات أسنان • تتبع معامل التركيبات السنية • طلب أشعة OPG/CBCT ومعمل وعلاج • صور قبل وبعد • الباقات والمحاسبة وHR' },
+    derma:     { name: 'نظام عيادات الجلدية والليزر والتجميل (Derma & Laser Pro)', slug: 'derma',     spec: 'كل تخصصات وإجراءات الجلدية • سجل جلسات الليزر (الجهاز/المناطق/النبضات) • الفيلر والبوتوكس ومخطط الوجه • صور قبل وبعد • الباقات • طلب معمل وأشعة وعلاج' },
+    physio:    { name: 'نظام مراكز العلاج الطبيعي والتأهيل (Physio & Rehab Pro)', slug: 'physio',    spec: 'كل تخصصات العلاج الطبيعي • بطاقة تقييم سريري (VAS/ROM/MMT) • الأجهزة العلاجية • باقات الجلسات • طلب أشعة MRI/X-Ray وتحاليل وعلاج • المحاسبة وHR' }
+  },
+
   compute() {
     const setup = Math.max(0, Number(this._val('pr-setup')) || 0);
     const annual = Math.max(0, Number(this._val('pr-annual')) || 0);
@@ -202,6 +217,8 @@ const ProposalBuilder = {
     const today = new Date();
     const validDays = Math.max(1, parseInt(this._val('pr-valid'), 10) || 14);
     const exp = new Date(today.getTime() + validDays * 86400000);
+    const pkgKey = this._val('pr-pkg') || 'clinics';
+    const ed = this.EDITION_META[pkgKey] || this.EDITION_META.clinics;
     return {
       refNo: 'AWG-' + today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + String(today.getDate()).padStart(2, '0'),
       dateStr: today.toISOString().split('T')[0],
@@ -209,7 +226,10 @@ const ProposalBuilder = {
       client: this._val('pr-client') || 'المركز الطبي',
       contact: this._val('pr-contact') || 'الإدارة العليا',
       city: this._val('pr-city') || '—',
-      pkg: this._val('pr-pkg'),
+      pkg: ed.name,
+      editionSlug: ed.slug,
+      editionSpec: ed.spec,
+      demoUrl: `https://al-wagih-clinic.vercel.app/${ed.slug}`,
       curr: this._val('pr-curr') || 'ر.س (SAR)',
       setup, annual, discount, netTotal,
       salesName: this._val('pr-sales-name'),
@@ -239,7 +259,7 @@ const ProposalBuilder = {
           <img src="../assets/logo-mark.svg" alt="Logo" style="width:54px;height:54px;border-radius:14px;border:2px solid #0d9488;padding:4px">
           <div>
             <div style="font-size:21px;font-weight:900;color:#0f766e">AL WAGIH MEDICAL ERP — نظام الوجيه الطبي المتكامل</div>
-            <div style="font-size:12px;font-weight:700;color:#475569">عرض فني ومالي رسمي (Commercial & Technical Proposal — v4.20) • مبني بخبرة +11 عاماً في الإدارة والتشغيل الطبي (PMO)</div>
+            <div style="font-size:12px;font-weight:700;color:#475569">عرض فني ومالي رسمي (Commercial &amp; Technical Proposal — v4.21) • مبني بخبرة +11 عاماً في الإدارة والتشغيل الطبي (PMO)</div>
           </div>
         </div>
         <div style="text-align:left">
@@ -252,7 +272,10 @@ const ProposalBuilder = {
         <div><strong>مُقدّم إلى:</strong> ${d.client}</div>
         <div><strong>عناية:</strong> ${d.contact}</div>
         <div><strong>المدينة / الدولة:</strong> ${d.city}</div>
-        <div><strong>الباقة المقترحة:</strong> <span style="color:#0f766e;font-weight:900">${d.pkg}</span></div>
+        <div><strong>النسخة المستقلة المقترحة:</strong> <span style="color:#0f766e;font-weight:900">${d.pkg}</span></div>
+        <div style="grid-column:1/-1;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:7px 10px;font-size:12px;">
+          <strong>⭐ النطاق التخصصي للنسخة:</strong> ${d.editionSpec}
+        </div>
       </div>
 
       <div>
@@ -303,7 +326,7 @@ const ProposalBuilder = {
       <div class="sheet-ftr">
         <div>
           <strong>مُعدّ العرض:</strong> ${d.salesName} • <strong>واتساب / هاتف:</strong> <span style="font-family:monospace" dir="ltr">${d.salesPhone}</span><br>
-          <span>رابط التجربة الحية: <strong style="font-family:monospace">https://al-wagih-clinic.vercel.app</strong> • الفيديو التعريفي: <strong style="font-family:monospace">/presentation/</strong></span>
+          <span>رابط التجربة الحية للنسخة المستقلة: <strong style="font-family:monospace">${d.demoUrl}</strong> • الفيديو التعريفي: <strong style="font-family:monospace">/presentation/</strong></span>
         </div>
         <div style="text-align:center;min-width:160px">
           <div style="font-weight:900;color:#0f766e">اعتماد إدارة المركز</div>
@@ -316,17 +339,17 @@ const ProposalBuilder = {
   sendWhatsApp() {
     const d = this.compute();
     const msg = [
-      `🏥 *عرض سعر رسمي — AL WAGIH MEDICAL ERP (v4.20)*`,
+      `🏥 *عرض سعر رسمي — AL WAGIH MEDICAL ERP (v4.21)*`,
       `مُقدّم إلى: *${d.client}* (${d.contact})`,
       `رقم العرض: ${d.refNo}`,
       `━━━━━━━━━━━━━━━`,
-      `📦 الباقة: ${d.pkg}`,
+      `📦 النسخة المستقلة: ${d.pkg}`,
       `💰 التأسيس والتسليم: ${d.setup.toLocaleString()} ${d.curr}`,
       `🔄 الاشتراك السنوي (السحابة والدعم): ${d.annual.toLocaleString()} ${d.curr}`,
       d.discount > 0 ? `🎁 خصم خاص: −${d.discount.toLocaleString()} ${d.curr}` : '',
       `✅ *الإجمالي الصافي للسنة الأولى: ${d.netTotal.toLocaleString()} ${d.curr}*`,
       `━━━━━━━━━━━━━━━`,
-      `🔗 رابط التجربة الحية: https://al-wagih-clinic.vercel.app`,
+      `🔗 رابط التجربة الحية لهذه النسخة: ${d.demoUrl}`,
       `🎬 الفيديو التعريفي: https://al-wagih-clinic.vercel.app/presentation/`,
       `📞 للتفعيل والبدء خلال 72 ساعة: ${d.salesPhone}`
     ].filter(Boolean).join('\n');
