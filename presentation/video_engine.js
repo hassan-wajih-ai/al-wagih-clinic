@@ -35,7 +35,7 @@ const VideoStudio = {
         {
             id: 1, start: 0.00, dur: 11.43, rawDur: 14.28, audioDur: 10.98, audio: 'audio/scene01.mp3?v=eg2',
             tag: '01 • البداية',
-            title: 'نظام الوجيه الطبي المتكامل v4.20',
+            title: 'نظام الوجيه الطبي العالمي v5.0 Global (8 أنظمة مستقلة)',
             subtitleLead: 'أهلاً بيك في نظام الوجيه الطبي:',
             subtitleRest: 'سيستم واحد شامل لإدارة العيادات والمستشفيات والمعامل بهوية مركزك في مصر والخليج.'
         },
@@ -127,7 +127,7 @@ const VideoStudio = {
             id: 14, start: 155.04, dur: 10.58, rawDur: 12.58, audioDur: 9.68, audio: 'audio/scene14.mp3?v=eg2',
             tag: '14 • الختام',
             title: 'جرّب النظام الحي الآن بهوية مركزك',
-            subtitleLead: 'نظام الوجيه الطبي المتكامل v4.20:',
+            subtitleLead: 'نظام الوجيه الطبي العالمي v5.0 Global:',
             subtitleRest: 'جرّب النظام الحي دلوقتي بهوية وشعار مركزك، وابدأ التشغيل الفعلي خلال 72 ساعة فقط!'
         }
     ],
@@ -298,7 +298,7 @@ const VideoStudio = {
         ctx.save();
         ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
         ctx.font = '900 26px "Cairo", "Segoe UI", sans-serif'; ctx.fillStyle = '#0f172a';
-        ctx.fillText('نظام الوجيه الطبي المتكامل — Al Wagih ERP v4.19', 1774, 63);
+        ctx.fillText('AL WAGIH MEDICAL ERP v5.0 Global — 8 أنظمة مستقلة', 1774, 63);
 
         const ecgX = 760, ecgW = 390, ecgY = 62;
         ctx.strokeStyle = 'rgba(13, 148, 136, 0.45)'; ctx.lineWidth = 2.6;
@@ -465,23 +465,23 @@ const VideoStudio = {
     _scene01Hero(ctx, lt, t) {
         const pLogo = this.easeOutBack(lt * 2.0);
         this.drawLogoCross(ctx, 960, 126, 90 * Math.min(1, pLogo), t);
-        this.drawPill(ctx, '🏥 الإصدار الاحترافي v4.19 — جاهز لمصر والسعودية والإمارات والكويت والخليج', 960, 214, {
+        this.drawPill(ctx, '🌍 النسخة العالمية v5.0 Global — 8 أنظمة مستقلة (JCI / CBAHI / ISO 15189)', 960, 214, {
             bg: '#ffffff', borderColor: '#0d9488', color: '#0f766e', font: '800 21px "Cairo", sans-serif', h: 46, px: 28
         });
         ctx.save(); ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = '900 64px "Cairo", sans-serif'; ctx.fillStyle = '#0f172a';
-        ctx.fillText('نظام الوجيه الطبي المتكامل', 960, 290);
-        ctx.font = '600 25px "Cairo", sans-serif'; ctx.fillStyle = '#475569';
-        ctx.fillText('3 أوضاع تشغيل مرنة (عيادات ومراكز • مستشفى شامل • معمل وأشعة مستقل) — بهوية وشعار منشأتك', 960, 354);
+        ctx.font = '900 62px "Cairo", sans-serif'; ctx.fillStyle = '#0f172a';
+        ctx.fillText('AL WAGIH MEDICAL ERP v5.0', 960, 290);
+        ctx.font = '700 23.5px "Cairo", sans-serif'; ctx.fillStyle = '#475569';
+        ctx.fillText('8 أنظمة مستقلة برابط لكل نظام: المستشفيات • العيادات • المعمل • الأشعة • الصيدلية • الأسنان • الجلدية والليزر • العلاج الطبيعي', 960, 354);
         ctx.restore();
 
         const cards = [
-            { ico: '🌐', t: 'استقبال + حجز أونلاين بـ QR', d: 'قوائم يومية/شهرية يوم بيومه، Time Slots لمنع التضارب، وحجز أونلاين بدون عمولات' },
-            { ico: '🩺', t: 'الطبيب • SOAP • قبل/بعد • ICD-10', d: 'ملف 360°، توثيق SOAP وحاسبة BMI، صور قبل وبعد، روشتة AR/EN، وأسنان 32 سن' },
-            { ico: '🔬', t: 'المعامل (LIS) والأشعة (RIS)', d: '200+ تحليل بباركود وDelta Check، 170+ فحص أشعة، وبوابة نتائج بالـ QR' },
-            { ico: '🌍', t: 'الجاهزية الخليجية (VAT & ZATCA)', d: '8 عملات خليجية، ضريبة VAT بدقة، وباركود هيئة الزكاة السعودية Offline' },
-            { ico: '🚀', t: 'باقات الجلسات • CRM • ملخص المالك', d: 'خصم جلسات وأقساط تلقائي، تذكير الغد وتقييم Google Maps، وملخص واتساب للمالك' },
-            { ico: '📊', t: 'الإكسل الشهري • HR • المخازن', d: 'شيت الشهر ومجمّع الأطباء والخزنة بالقرش، بصمة ورواتب، 4 مخازن وفروع معزولة' }
+            { ico: '🌐', t: 'استقبال + Q-System + حجز QR (0%)', d: 'شاشة انتظار ونداء صوتي Q-System، قوائم يوم بيومه، Time Slots، Telemedicine وحجز أونلاين' },
+            { ico: '✨', t: 'الطبيب • الجلدية SVG • العلاج الطبيعي', d: 'خريطة الوجه التفاعلية وعداد الليزر، خريطة الألم ومنحنى VAS/ROM، SOAP، وقبل وبعد' },
+            { ico: '🔬', t: 'المعمل ISO 15189 والأشعة RIS', d: '200+ تحليل مع Levey-Jennings QC والسحب المنزلي، 170+ فحص مع الإملاء الصوتي وDICOM' },
+            { ico: '🏥', t: 'المستشفيات HIS • الأسنان • الصيدلية', d: '16 سرير، عمليات، NEWS2، بنك دم، أسنان بالغ+أطفال+تعقيم، صيدلية بالتوريدات والبدائل' },
+            { ico: '🌍', t: 'الجاهزية الخليجية (ZATCA) والباقات', d: '8 عملات خليجية، VAT وZATCA QR Offline، باقات جلسات، CRM وتقييم Google، وملخص المالك' },
+            { ico: '📊', t: 'الإكسل الشهري • HR • المخازن والأمان', d: 'شيت الشهر ومجمّع الأطباء والخزنة بدقة 100%، بصمة ورواتب، 4 مخازن وفروع معزولة AES-256' }
         ];
         for (let i = 0; i < cards.length; i++) {
             const p = this.easeOutCubic((lt - 0.2 - i * 0.13) * 2.2);
@@ -707,9 +707,9 @@ const VideoStudio = {
             'مخطط 32 سن تفاعلي (FDI)', 'وأشعة بانوراما وخطة علاج',
             'منظومة طب أسنان مستقلة مدمجة بالكامل تغنيك عن أي برنامج خارجي',
             [
-                'مخطط أسنان رقمي لـ 32 سن (FDI) لتوثيق التسوس والحشو وعلاج العصب والتركيبات والزراعة',
-                'طلب أشعة البانوراما (OPG) والمقطعية ثلاثية الأبعاد (CBCT) بضغطة زر',
-                'خطة علاج وتسعير مفصل لكل سن + روشتات أسنان جاهزة وتحاليل السيولة والسكر'
+                'مخطط 32 سن للبالغين + 20 سن لبني للأطفال (FDI) + مخطط اللثة 6-Point وتتبع معامل التركيبات',
+                'جواز الزراعة الدولي (Implant Passport) + سجل تعقيم الأوتوكلاف (CBAHI) + أشعة OPG وCBCT',
+                '7 تخصصات أسنان كاملة + خطة علاج وتسعير مفصل لكل سن + روشتات وتحاليل قبل الجراحة'
             ], lt
         );
         this.drawCard(ctx, 84, 160, 880, 410, 24, { borderColor: '#0d9488', borderWidth: 2.5 });
@@ -742,9 +742,9 @@ const VideoStudio = {
             'معمل تحاليل 200+ فحص', 'ومركز أشعة 170+ فحص + DICOM',
             'تعمل كأقسام متكاملة داخل المستشفى أو كبوابات مستقلة تماماً',
             [
-                'المعمل (LIS): باركود حراري، ألوان أنابيب السحب، TAT، مقارنة Delta Check، وإنذار القيم الحرجة',
-                'بوابة نتائج المريض بالـ QR والواتساب + تقرير مجمّع أنيق لكل تحاليل المريض',
-                'الأشعة (RIS): جدولة الأجهزة لمنع التضارب، بروتوكول أمان الصبغة (الكرياتينين)، وروابط DICOM Viewer'
+                'المعمل (LIS): باركود، أنابيب، TAT، ضبط الجودة ISO 15189 (Levey-Jennings QC)، والسحب المنزلي',
+                'بوابة نتائج المريض بالـ QR والواتساب + مقارنة Delta Check + إنذار القيم الحرجة وتقرير مجمّع',
+                'الأشعة (RIS): جدولة الأجهزة، الإملاء الصوتي للتقارير، عارض صور مدمج، وجرعة الإشعاع DLP/mGy'
             ], lt
         );
         this.drawCard(ctx, 84, 152, 880, 356, 24, { borderColor: '#0d9488', borderWidth: 2.4 });
@@ -1398,7 +1398,7 @@ const VideoStudio = {
         });
         if (this._exportAborted) { this.isExporting = false; if (ov) ov.classList.add('hidden'); return; }
 
-        if (statusEl) statusEl.textContent = `جاري تصدير فيديو v4.19 بالصوت العربي الكامل والموسيقى (${quality})...`;
+        if (statusEl) statusEl.textContent = `جاري تصدير فيديو v5.0 Global بالصوت المصري الكامل والموسيقى (${quality})...`;
         this._updateGainLevels();
         this._startAmbientMusic();
 
@@ -1445,13 +1445,13 @@ const VideoStudio = {
         const blob = new Blob(chunks, { type: picked.mime || 'video/webm' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url;
-        a.download = `Al-Wagih-Medical-ERP-v4.19-ArabicVoice-${quality}.${picked.ext}`;
+        a.download = `Al-Wagih-Medical-ERP-v5.0-Global-ArabicVoice-${quality}.${picked.ext}`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
 
         const toast = document.getElementById('vs-download-toast');
         if (toast) {
-            toast.textContent = `✅ تم تحميل ملف الفيديو v4.19 بالشرح الصوتي العربي والموسيقى (${a.download}) — جاهز للإرسال على واتساب!`;
+            toast.textContent = `✅ تم تحميل ملف الفيديو v5.0 Global بالشرح الصوتي المصري والموسيقى (${a.download}) — جاهز للإرسال على واتساب!`;
             toast.classList.remove('hidden');
             setTimeout(() => toast.classList.add('hidden'), 6500);
         }

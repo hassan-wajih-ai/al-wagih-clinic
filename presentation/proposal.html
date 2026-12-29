@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>مولّد عرض السعر التجاري الرسمي PDF | AL WAGIH MEDICAL ERP v4.21</title>
+<title>مولّد عرض السعر التجاري الرسمي PDF | AL WAGIH MEDICAL ERP v5.0 Global</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
@@ -199,14 +199,14 @@ const ProposalBuilder = {
   _chk(id) { return Boolean(document.getElementById(id)?.checked); },
 
   EDITION_META: {
-    hospital:  { name: 'نظام المستشفيات الشامل (HIS 360°)', slug: 'hospital',  spec: 'خريطة الأسرة وتسكين المرضى • الطوارئ ER • غرف العمليات وCost/Case • التمريض MAR • العيادات • المعمل LIS • الأشعة RIS • الصيدلية • 4 مخازن وموردين • HR والمحاسبة' },
-    clinics:   { name: 'نظام المراكز الطبية ومجمعات العيادات (Polyclinic ERP)', slug: 'clinics',   spec: 'الاستقبال وقوائم العيادات • نظام الدور Q-System • الحجز الأونلاين QR • غرفة الطبيب بطلب أشعة ومعمل وعلاج • الباقات والـ CRM • المحاسبة وHR' },
-    lab:       { name: 'نظام معامل التحاليل المتطور (LIS Pro)', slug: 'lab',       spec: '+200 تحليل بمعدلات مرجعية • باركود حراري وألوان الأنابيب • TAT وDelta Check وإنذار القيم الحرجة • بوابة نتائج QR • مخزن الكواشف والمحاسبة وHR' },
-    radiology: { name: 'نظام مراكز الأشعة التشخيصية (RIS Pro)', slug: 'radiology', spec: '+170 فحص MRI/CT/X-Ray/US • جدولة الأجهزة لمنع التضارب • بروتوكول أمان الصبغة • قوالب التقارير وDICOM Viewer • بوابة نتائج QR والمحاسبة وHR' },
-    pharmacy:  { name: 'نظام الصيدليات والتوريدات المتكامل (Pharmacy ERP)', slug: 'pharmacy',  spec: 'نقطة بيع POS بالباركود • صرف الروشتات الإلكترونية • فاحص التداخلات • التوريدات والموردين ومرتجع الشراء • صلاحية FEFO • ZATCA QR والمحاسبة وHR' },
-    dental:    { name: 'نظام عيادات ومراكز طب الأسنان (Dental Pro)', slug: 'dental',    spec: 'مخطط 32 سن (FDI) • 8 تخصصات وإجراءات أسنان • تتبع معامل التركيبات السنية • طلب أشعة OPG/CBCT ومعمل وعلاج • صور قبل وبعد • الباقات والمحاسبة وHR' },
-    derma:     { name: 'نظام عيادات الجلدية والليزر والتجميل (Derma & Laser Pro)', slug: 'derma',     spec: 'كل تخصصات وإجراءات الجلدية • سجل جلسات الليزر (الجهاز/المناطق/النبضات) • الفيلر والبوتوكس ومخطط الوجه • صور قبل وبعد • الباقات • طلب معمل وأشعة وعلاج' },
-    physio:    { name: 'نظام مراكز العلاج الطبيعي والتأهيل (Physio & Rehab Pro)', slug: 'physio',    spec: 'كل تخصصات العلاج الطبيعي • بطاقة تقييم سريري (VAS/ROM/MMT) • الأجهزة العلاجية • باقات الجلسات • طلب أشعة MRI/X-Ray وتحاليل وعلاج • المحاسبة وHR' }
+    hospital:  { name: 'نظام المستشفيات الشامل (HIS 360° — v5.0 Global)', slug: 'hospital',  spec: 'خريطة 16 سرير وتسكين • الطوارئ ER • العمليات وCost/Case • التمريض MAR • فاتورة الخروج الموحدة • NEWS2 وبنك الدم (JCI/CBAHI) • العيادات + LIS + RIS + الصيدلية + 4 مخازن + HR' },
+    clinics:   { name: 'نظام المراكز الطبية ومجمعات العيادات (Polyclinic ERP v5.0)', slug: 'clinics',   spec: 'الاستقبال وقوائم العيادات • Q-System • الحجز الأونلاين QR • طلب أشعة ومعمل وعلاج • الاستشارة الأونلاين Telemedicine • الملف العائلي والأمراض المزمنة • الباقات والـ CRM • المحاسبة وHR' },
+    lab:       { name: 'نظام معامل التحاليل المتطور (LIS Pro v5.0 — ISO 15189)', slug: 'lab',       spec: '+200 تحليل بمعدلات مرجعية • باركود حراري وأنابيب • TAT وDelta Check والقيم الحرجة • ضبط الجودة Levey-Jennings & Westgard • السحب المنزلي • بوابة نتائج QR • مخزن الكواشف وHR' },
+    radiology: { name: 'نظام مراكز الأشعة التشخيصية (RIS Pro v5.0)', slug: 'radiology', spec: '+170 فحص MRI/CT/X-Ray/US • جدولة الأجهزة وأمان الصبغة • الإملاء الصوتي للتقارير AR/EN • عارض صور مدمج بأدوات القياس • سجل جرعة الإشعاع DLP/mGy • بوابة نتائج QR والمحاسبة وHR' },
+    pharmacy:  { name: 'نظام الصيدليات والتوريدات المتكامل (Pharmacy ERP v5.0)', slug: 'pharmacy',  spec: 'POS بالباركود • صرف الروشتات وفاحص التداخلات • البيع بالعلبة/الشريط/القرص • البديل الدوائي الذكي • التوريدات والموردين ومرتجع الشراء • رادار الصلاحية FEFO ونقاط الولاء • ZATCA وHR' },
+    dental:    { name: 'نظام عيادات ومراكز طب الأسنان (Dental Pro v5.0)', slug: 'dental',    spec: 'مخطط 32 سن بالغ + 20 لبني للأطفال • مخطط اللثة 6-Point • 7 أقسام أسنان + تتبع معمل التركيبات • جواز الزراعة وسجل تعقيم الأوتوكلاف • طلب OPG/CBCT ومعمل وعلاج • قبل وبعد وHR' },
+    derma:     { name: 'نظام عيادات الجلدية والليزر والتجميل (Derma & Laser Pro v5.0)', slug: 'derma',     spec: 'خريطة الوجه التفاعلية SVG للحقن • عداد نبضات الليزر والخصم الآلي لسرنجات الفيلر/البوتوكس • كافة تخصصات الجلدية • صور قبل وبعد • باقات الجلسات • طلب معمل وأشعة وعلاج وCRM' },
+    physio:    { name: 'نظام مراكز العلاج الطبيعي والتأهيل (Physio & Rehab Pro v5.0)', slug: 'physio',    spec: 'خريطة الجسم للألم SVG • منحنى تحسن المريض VAS/ROM • بطاقة التقييم والأجهزة (Shockwave/HILT/TENS) • مكتبة التمارين المنزلية HEP بواتساب • الباقات • طلب MRI/X-Ray وتحاليل وعلاج' }
   },
 
   compute() {
@@ -259,7 +259,7 @@ const ProposalBuilder = {
           <img src="../assets/logo-mark.svg" alt="Logo" style="width:54px;height:54px;border-radius:14px;border:2px solid #0d9488;padding:4px">
           <div>
             <div style="font-size:21px;font-weight:900;color:#0f766e">AL WAGIH MEDICAL ERP — نظام الوجيه الطبي المتكامل</div>
-            <div style="font-size:12px;font-weight:700;color:#475569">عرض فني ومالي رسمي (Commercial &amp; Technical Proposal — v4.21) • مبني بخبرة +11 عاماً في الإدارة والتشغيل الطبي (PMO)</div>
+            <div style="font-size:12px;font-weight:700;color:#475569">عرض فني ومالي رسمي (Commercial &amp; Technical Proposal — v5.0 Global Edition) • معايير JCI / CBAHI / ISO 15189 • خبرة +11 عاماً (PMO)</div>
           </div>
         </div>
         <div style="text-align:left">
@@ -339,7 +339,7 @@ const ProposalBuilder = {
   sendWhatsApp() {
     const d = this.compute();
     const msg = [
-      `🏥 *عرض سعر رسمي — AL WAGIH MEDICAL ERP (v4.21)*`,
+      `🏥 *عرض سعر رسمي — AL WAGIH MEDICAL ERP (v5.0 Global Edition)*`,
       `مُقدّم إلى: *${d.client}* (${d.contact})`,
       `رقم العرض: ${d.refNo}`,
       `━━━━━━━━━━━━━━━`,

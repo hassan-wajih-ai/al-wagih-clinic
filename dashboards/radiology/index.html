@@ -76,7 +76,8 @@
                 <button type="button" id="rad-tab-btn-catalog" onclick="RadiologyApp.switchTab('catalog')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">📚 دليل وأسعار الأشعة (170+)</button>
                 <button type="button" id="rad-tab-btn-finance" onclick="RadiologyApp.switchTab('finance')" class="btn-press px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">💰 حسابات وإيرادات الأشعة</button>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="typeof RadiologyGlobalV5!=='undefined' && RadiologyGlobalV5.openModal('voice')" class="btn-press px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-sm">🎙️ إملاء صوتي + عارض صور + جرعة الإشعاع</button>
                 <button type="button" onclick="WarehouseEngine.openWarehouseModal('stock')" class="btn-press px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black">📦 مخزن الأشعة</button>
                 <button type="button" onclick="RadiologyApp.exportRadExcel()" class="btn-press px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">📗 تصدير Excel</button>
             </div>
@@ -226,12 +227,13 @@
     <script src="../../js/clinical_standards.js?v=20261224v19"></script>
     <script src="../../js/growth_crm_engine.js?v=20261224v19"></script>
     <script src="../../js/clinical_pro_engine.js?v=20261224v19"></script>
-    <script src="../../js/edition_manager.js?v=20261229v24"></script>
-    <script src="../../js/specialty_editions_engine.js?v=20261229v24"></script>
-    <script src="../../js/auth.js?v=20261229v24"></script>
+    <script src="../../js/edition_manager.js?v=20261229v25"></script>
+    <script src="../../js/specialty_editions_engine.js?v=20261229v25"></script>
+    <script src="../../js/global_v5_engine.js?v=20261229v25"></script>
+    <script src="../../js/auth.js?v=20261229v25"></script>
     <script src="../../js/patient_registry.js?v=20261224v19"></script>
     <script src="../../js/daily_report_center.js?v=20261224v22"></script>
-    <script src="../../js/role_command_menu.js?v=20261229v24"></script>
+    <script src="../../js/role_command_menu.js?v=20261229v25"></script>
     <script src="../../js/floating_chatbot.js?v=20261224v19"></script>
     <script src="../../js/branch_manager.js?v=20261224v19"></script>
     <script src="../../js/center_branding.js?v=20261224v19"></script>

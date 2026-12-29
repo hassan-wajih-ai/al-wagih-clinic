@@ -469,18 +469,32 @@ const RoleCommandMenu = {
             const specItems = [];
             if (fMode.key === 'poly') {
                 specItems.push({ icon: '🏥', label: 'مركز تشغيل المستشفيات (الأسرة • الطوارئ • العمليات • التمريض)', desc: 'خريطة 16 سرير وتسكين وخروج • فرز الطوارئ ER • غرف العمليات وCost/Case • سجل التمريض MAR', badge: 'Hospital HIS', badgeColor: 'sky', action: () => this._openSpecialtyStudio('HospitalHIS', 'beds') });
+                specItems.push({ icon: '🚨', label: 'الاعتماد العالمي للمستشفيات (فاتورة الخروج • NEWS2 • بنك الدم)', desc: 'فاتورة الإقامة الموحدة + مقياس الإنذار المبكر NEWS2 + بنك الدم Cross-Match (JCI/CBAHI)', badge: 'v5.0 Global', badgeColor: 'emerald', action: () => this._openGlobalV5('HospitalGlobalV5', 'final_bill') });
+            }
+            if (fMode.key === 'clinics_only' || fMode.key === 'poly' || page === 'doctor' || page === 'receptionist') {
+                specItems.push({ icon: '📹', label: 'الاستشارة الأونلاين Telemedicine + الملف العائلي والأمراض المزمنة', desc: 'جلسات فيديو بالدفع المسبق + ربط الأسرة تحت ملف واحد + متابعة السكر والضغط', badge: 'v5.0 Global', badgeColor: 'emerald', action: () => this._openGlobalV5('ClinicsGlobalV5', 'telemed') });
+            }
+            if (fMode.key === 'lab_only' || page === 'lab' || fMode.key === 'poly') {
+                specItems.push({ icon: '📊', label: 'ضبط الجودة Levey-Jennings (ISO 15189) والسحب المنزلي', desc: 'مخطط ضبط الجودة الداخلي وقواعد Westgard + جدولة السحب المنزلي', badge: 'ISO 15189', badgeColor: 'sky', action: () => this._openGlobalV5('LabGlobalV5', 'qc') });
+            }
+            if (fMode.key === 'radiology_only' || page === 'radiology' || fMode.key === 'poly') {
+                specItems.push({ icon: '🎙️', label: 'الإملاء الصوتي للتقارير + عارض صور الأشعة + جرعة الإشعاع', desc: 'كتابة التقارير بالصوت AR/EN + أدوات تكبير وتباين الصور + توثيق DLP/mGy', badge: 'v5.0 Global', badgeColor: 'sky', action: () => this._openGlobalV5('RadiologyGlobalV5', 'voice') });
             }
             if (fMode.key === 'dental_only' || page === 'dentist' || fMode.key === 'poly') {
                 specItems.push({ icon: '🦷', label: 'استوديو تخصصات الأسنان الـ 8 ومعمل التركيبات', desc: 'عصب • تركيبات • زراعة • تقويم • لثة • جراحة + تتبع معمل التركيبات + أشعة OPG/CBCT ومعمل وعلاج', badge: 'Dental Pro', badgeColor: 'sky', action: () => this._openSpecialtyStudio('DentalPro', 'specialties') });
+                specItems.push({ icon: '👶', label: 'أسنان الأطفال (20) + اللثة 6-Point + جواز الزراعة والتعقيم', desc: 'مخطط لبني FDI 51–85 + قياس الجيوب اللثوية + Implant Passport وسجل الأوتوكلاف', badge: 'v5.0 Global', badgeColor: 'emerald', action: () => this._openGlobalV5('DentalGlobalV5', 'pedo') });
             }
             if (fMode.key === 'derma_only' || page === 'doctor') {
                 specItems.push({ icon: '✨', label: 'استوديو الجلدية والليزر والفيلر والبوتوكس', desc: 'كافة تخصصات الجلدية • سجل جلسات الليزر (الجهاز/النبضات) • حقن الفيلر والبوتوكس • طلب أشعة ومعمل وعلاج', badge: 'Derma Pro', badgeColor: 'rose', action: () => this._openSpecialtyStudio('DermaLaserPro', 'laser') });
+                specItems.push({ icon: '🗺️', label: 'خريطة الوجه التفاعلية SVG + عداد نبضات الليزر والسرنجات', desc: 'تحديد نقاط الفيلر والبوتوكس على رسم الوجه + خصم آلي لسرنجات الحقن وعمر لمبة الليزر', badge: 'v5.0 Global', badgeColor: 'rose', action: () => this._openGlobalV5('DermaGlobalV5', 'face_map') });
             }
             if (fMode.key === 'physio_only' || page === 'doctor') {
                 specItems.push({ icon: '⚡', label: 'استوديو العلاج الطبيعي والتأهيل (VAS • ROM • MMT)', desc: 'تخصصات العلاج الطبيعي • بطاقة التقييم السريري والأجهزة (Shockwave/Laser/TENS) • طلب أشعة وتحليل وعلاج', badge: 'Physio Pro', badgeColor: 'amber', action: () => this._openSpecialtyStudio('PhysioRehabPro', 'assess') });
+                specItems.push({ icon: '📈', label: 'خريطة الألم SVG + منحنى التحسن VAS/ROM + التمارين المنزلية HEP', desc: 'توثيق الألم على رسم الجسم + شهادة تحسن بالرسم البياني + إرسال التمارين واتساب', badge: 'v5.0 Global', badgeColor: 'amber', action: () => this._openGlobalV5('PhysioGlobalV5', 'body_map') });
             }
             if (fMode.key === 'pharmacy_only' || page === 'pharmacy' || page === 'purchasing' || page === 'warehouse' || fMode.key === 'poly') {
                 specItems.push({ icon: '🚚', label: 'توريدات الصيدلية والموردين ومرتجع الشراء', desc: 'فواتير التوريد بالباتش والصلاحية، تحديث مخزون الصيدلية آلياً، مرتجع الموردين، وكشف حساب A4', badge: 'التوريدات', badgeColor: 'emerald', action: () => this._openSpecialtyStudio('PharmacySuppliersPro', 'supply') });
+                specItems.push({ icon: '🧬', label: 'البيع بالشريط/القرص + البديل الدوائي الذكي + رادار الهالك والولاء', desc: 'خصم كسري دقيق + اقتراح البدائل بنفس المادة الفعالة + نقاط ولاء وكاش باك', badge: 'v5.0 Global', badgeColor: 'emerald', action: () => this._openGlobalV5('PharmacyGlobalV5', 'fractional') });
             }
             if (specItems.length) {
                 sections.unshift({
@@ -1055,7 +1069,31 @@ const RoleCommandMenu = {
         if (!document.getElementById('alwagih-spec-auto-script')) {
             const sc = document.createElement('script');
             sc.id = 'alwagih-spec-auto-script';
-            sc.src = this._rel('js/specialty_editions_engine.js?v=20261229v24');
+            sc.src = this._rel('js/specialty_editions_engine.js?v=20261229v25');
+            sc.onload = launch;
+            document.body.appendChild(sc);
+        } else {
+            setTimeout(launch, 200);
+        }
+    },
+
+    _openGlobalV5(engineName, defaultTab) {
+        const launch = () => {
+            const eng = window[engineName];
+            if (eng && typeof eng.openModal === 'function') {
+                eng.openModal(defaultTab);
+            } else if (typeof Utils !== 'undefined') {
+                Utils.showToast('⚠️ جاري تحميل ميزات النسخة العالمية v5.0...', 'warning');
+            }
+        };
+        if (window[engineName]) {
+            launch();
+            return;
+        }
+        if (!document.getElementById('alwagih-g5-auto-script')) {
+            const sc = document.createElement('script');
+            sc.id = 'alwagih-g5-auto-script';
+            sc.src = this._rel('js/global_v5_engine.js?v=20261229v25');
             sc.onload = launch;
             document.body.appendChild(sc);
         } else {

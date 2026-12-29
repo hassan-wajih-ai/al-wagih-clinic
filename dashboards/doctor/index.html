@@ -208,13 +208,29 @@
                     <span>✨</span>
                     <span>استوديو الجلدية والليزر والفيلر</span>
                 </button>
+                <button type="button" onclick="typeof DermaGlobalV5!=='undefined' && DermaGlobalV5.openModal('face_map')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-fuchsia-600 hover:bg-fuchsia-700 text-white shadow-sm flex items-center gap-1.5">
+                    <span>🗺️</span>
+                    <span>خريطة الوجه SVG وعداد الليزر</span>
+                </button>
                 <button type="button" id="doc-btn-physio-studio" onclick="typeof PhysioRehabPro!=='undefined' && PhysioRehabPro.openModal('assess')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-amber-600 hover:bg-amber-700 text-white shadow-sm flex items-center gap-1.5">
                     <span>⚡</span>
                     <span>استوديو العلاج الطبيعي (VAS/ROM)</span>
                 </button>
+                <button type="button" onclick="typeof PhysioGlobalV5!=='undefined' && PhysioGlobalV5.openModal('body_map')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-orange-600 hover:bg-orange-700 text-white shadow-sm flex items-center gap-1.5">
+                    <span>📈</span>
+                    <span>خريطة الألم + منحنى التحسن + HEP</span>
+                </button>
+                <button type="button" onclick="typeof ClinicsGlobalV5!=='undefined' && ClinicsGlobalV5.openModal('telemed')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-teal-700 hover:bg-teal-800 text-white shadow-sm flex items-center gap-1.5">
+                    <span>📹</span>
+                    <span>Telemedicine + الملف العائلي</span>
+                </button>
                 <button type="button" id="doc-btn-his-studio" onclick="typeof HospitalHIS!=='undefined' && HospitalHIS.openModal('beds')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-sky-700 hover:bg-sky-800 text-white shadow-sm flex items-center gap-1.5">
                     <span>🏥</span>
                     <span>الأسرة والطوارئ والعمليات (HIS)</span>
+                </button>
+                <button type="button" onclick="typeof HospitalGlobalV5!=='undefined' && HospitalGlobalV5.openModal('news2')" class="btn-press px-3 py-1.5 rounded-xl text-xs font-black bg-rose-700 hover:bg-rose-800 text-white shadow-sm flex items-center gap-1.5">
+                    <span>🚨</span>
+                    <span>NEWS2 + بنك الدم + فاتورة الخروج</span>
                 </button>
             </div>
 
@@ -942,12 +958,13 @@
     <script src="../../js/growth_crm_engine.js?v=20261224v19"></script>
     <script src="../../js/clinical_pro_engine.js?v=20261224v19"></script>
     <script src="../../js/audit_log.js?v=20261224v19"></script>
-    <script src="../../js/edition_manager.js?v=20261229v24"></script>
-    <script src="../../js/specialty_editions_engine.js?v=20261229v24"></script>
-    <script src="../../js/auth.js?v=20261229v24"></script>
+    <script src="../../js/edition_manager.js?v=20261229v25"></script>
+    <script src="../../js/specialty_editions_engine.js?v=20261229v25"></script>
+    <script src="../../js/global_v5_engine.js?v=20261229v25"></script>
+    <script src="../../js/auth.js?v=20261229v25"></script>
     <script src="../../js/doctor_commissions.js?v=20261224v19"></script>
     <script src="../../js/daily_report_center.js?v=20261224v22"></script>
-    <script src="../../js/role_command_menu.js?v=20261229v24"></script>
+    <script src="../../js/role_command_menu.js?v=20261229v25"></script>
     <script src="../../js/floating_chatbot.js?v=20261224v19"></script>
     <script src="../../js/branch_manager.js?v=20261224v19"></script>
     <script src="../../js/center_branding.js?v=20261224v19"></script>
