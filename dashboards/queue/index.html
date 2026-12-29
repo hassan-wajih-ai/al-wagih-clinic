@@ -63,7 +63,7 @@
                         مجمع الوجيه الطبي التخصصي
                     </h1>
                     <p class="text-xs text-sky-400 font-medium">
-                        نظام شاشات الانتظار والنداء الصوتي الذكي (Smart TV Queue Display)
+                        نظام الدور والانتظار والنداء الصوتي الذكي للحالات (Q-System / Smart TV Queue)
                     </p>
                 </div>
             </div>
@@ -110,15 +110,28 @@
                 </span>
             </div>
 
+            <!-- Live Spotlight Call Banner (Flashes on Doctor/Receptionist Call) -->
+            <div id="qsystem-spotlight-banner" class="hidden p-4 rounded-3xl bg-gradient-to-l from-emerald-900/90 to-sky-900/90 border-2 border-emerald-400 shadow-2xl"></div>
+
             <!-- Active Called Cards Grid -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5" id="now-serving-container">
                 <!-- Dynamically populated via queue.js -->
             </div>
 
-            <!-- Quick TV Simulation / Control Panel -->
-            <div class="p-4 rounded-3xl bg-slate-900/60 border border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div class="flex items-center gap-2">
-                    <span class="text-slate-400">تحكم شاشة الصالة:</span>
+            <!-- Quick Walk-in Q-Ticket Dispenser & TV Controls -->
+            <div class="p-4 rounded-3xl bg-slate-900/70 border border-slate-800 space-y-3 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="font-black text-sky-400 flex items-center gap-1.5"><span>🎫</span><span>إصدار تذكرة دور سريعة (Q-Ticket Kiosk):</span></div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="qs-new-patient" placeholder="اسم المريض / المراجع" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white w-40">
+                        <input type="text" id="qs-new-clinic" placeholder="العيادة / القسم" value="عيادة الكشف" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white w-36">
+                        <input type="text" id="qs-new-room" placeholder="الغرفة" value="غرفة 1" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-white w-24">
+                        <button type="button" onclick="QueueApp.issueQuickTicket()" class="btn-press px-3.5 py-1.5 rounded-xl font-black bg-sky-600 hover:bg-sky-500 text-white">➕ إصدار تذكرة</button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400">تحكم شاشة الصالة:</span>
                     <button onclick="QueueApp.callNextRandom()" class="btn-press px-3.5 py-1.5 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm flex items-center gap-1.5">
                         <span>🔊</span>
                         <span>نداء صوتي للحالة التالية</span>
@@ -131,6 +144,7 @@
                     <span>مستوى صوت النداء:</span>
                     <input type="range" id="voice-volume" min="0" max="1" step="0.1" value="1" onchange="QueueApp.setVolume(this.value)" class="w-20 accent-emerald-500">
                 </div>
+            </div>
             </div>
 
         </div>
@@ -162,7 +176,7 @@
                     <span>تابع دورك مباشرة من هاتفك</span>
                 </div>
                 <div class="mx-auto w-24 h-24 bg-white rounded-2xl p-2 shadow-inner flex items-center justify-center">
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=https://hassan-wajih-ai.github.io/al-wagih-clinic/dashboards/patient/index.html" alt="QR Code" class="w-full h-full object-contain">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=https://al-wagih-clinic.vercel.app/dashboards/patient/index.html" alt="QR Code" class="w-full h-full object-contain">
                 </div>
                 <p class="text-[11px] text-slate-400 leading-tight">
                     امسح الكود بكاميرا هاتفك لمتابعة عدد الحالات المتبقية والتنبيه بالاهتزاز عند اقتراب دورك.
@@ -201,6 +215,6 @@
     <script src="../../js/branch_manager.js?v=20261224v19"></script>
     <script src="../../js/center_branding.js?v=20261224v19"></script>
     <script src="../../js/sheets_sync.js?v=20261224v19"></script>
-    <script src="queue.js?v=20261224v19"></script>
+    <script src="queue.js?v=20261229v23"></script>
 </body>
 </html>

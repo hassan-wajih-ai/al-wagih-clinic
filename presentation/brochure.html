@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>دليل ومميزات نظام الوجيه الطبي المتكامل v4.19 | كتيّب PDF للطباعة</title>
+<title>الكتيّب التعريفي الشامل والمفصّل | AL WAGIH MEDICAL ERP v4.20 (8 صفحات PDF)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
@@ -14,12 +14,12 @@
     --teal-soft: #e6f7f5;
     --sky: #0284c7;
     --sky-soft: #e0f2fe;
+    --indigo: #4f46e5;
     --navy: #0f172a;
     --slate: #334155;
     --muted: #64748b;
     --border: #d7e6ea;
     --emerald: #059669;
-    --amber: #b45309;
     --bg: #eef6f8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -27,7 +27,7 @@
     font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
     background: var(--bg);
     color: var(--navy);
-    line-height: 1.65;
+    line-height: 1.58;
     padding: 18px 14px 40px;
   }
 
@@ -46,23 +46,13 @@
     gap: 10px;
     box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
   }
-  .topbar-title { font-size: 15px; font-weight: 900; color: var(--teal-dark); }
+  .topbar-title { font-size: 14.5px; font-weight: 900; color: var(--teal-dark); }
   .topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .btn {
-    border: 1.5px solid var(--border);
-    background: #f8fbfc;
-    color: var(--navy);
-    padding: 8px 14px;
-    border-radius: 12px;
-    font-family: inherit;
-    font-size: 12.5px;
-    font-weight: 800;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.2s;
+    border: 1.5px solid var(--border); background: #f8fbfc; color: var(--navy);
+    padding: 8px 13px; border-radius: 12px; font-family: inherit;
+    font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;
   }
   .btn:hover { background: var(--teal-soft); border-color: var(--teal); color: var(--teal-dark); }
   .btn-pdf { background: linear-gradient(135deg, #059669, #0d9488); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(5,150,105,0.25); }
@@ -70,7 +60,7 @@
   .btn-print { background: linear-gradient(135deg, #0d9488, #0284c7); color: #fff; border-color: transparent; }
   .btn-print:hover { background: linear-gradient(135deg, #0f766e, #0369a1); color: #fff; }
 
-  /* A4 Pages Container */
+  /* A4 Page Frame */
   .page {
     width: 210mm;
     min-height: 294mm;
@@ -78,7 +68,7 @@
     background: #ffffff;
     border: 1.5px solid var(--border);
     border-radius: 16px;
-    padding: 15mm 15mm 14mm;
+    padding: 13mm 14mm 12mm;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.07);
     display: flex;
     flex-direction: column;
@@ -87,175 +77,131 @@
     overflow: hidden;
   }
   .page-top-stripe {
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 6px;
+    position: absolute; top: 0; left: 0; right: 0; height: 6px;
     background: linear-gradient(90deg, #0284c7, #0d9488, #059669);
   }
   .page-hdr {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 2px solid var(--teal-soft);
-    padding-bottom: 10px;
-    margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 2px solid var(--teal-soft); padding-bottom: 8px; margin-bottom: 12px;
   }
   .page-hdr-brand { display: flex; align-items: center; gap: 10px; }
   .logo-box {
-    width: 38px; height: 38px; border-radius: 11px; background: #fff;
-    border: 2px solid var(--teal); display: flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #0d9488, #0284c7);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
-  .page-hdr-name { font-size: 14.5px; font-weight: 900; color: var(--teal-dark); }
-  .page-hdr-sub { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .page-hdr-name { font-size: 14px; font-weight: 900; color: var(--teal-dark); }
+  .page-hdr-sub { font-size: 10.5px; font-weight: 700; color: var(--muted); }
   .page-badge {
     background: var(--teal-soft); color: var(--teal-dark);
     border: 1px solid #99f6e4; border-radius: 99px;
-    padding: 4px 12px; font-size: 11px; font-weight: 900;
+    padding: 3px 11px; font-size: 10.5px; font-weight: 900; white-space: nowrap;
   }
   .page-ftr {
-    margin-top: 14px;
-    padding-top: 8px;
-    border-top: 1.5px dashed #cbd5e1;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--muted);
+    margin-top: 10px; padding-top: 7px; border-top: 1.5px dashed #cbd5e1;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; font-weight: 700; color: var(--muted);
   }
 
-  /* Cover Hero */
+  /* Cover Components */
   .cover-hero {
     background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 100%);
-    border: 2px solid #99f6e4;
-    border-radius: 20px;
-    padding: 22px 24px;
-    text-align: center;
-    margin-bottom: 16px;
+    border: 2px solid #99f6e4; border-radius: 20px; padding: 18px 22px; text-align: center; margin-bottom: 12px;
   }
   .cover-eyebrow {
-    display: inline-block;
-    background: #ffffff;
-    border: 1.5px solid var(--teal);
-    color: var(--teal-dark);
-    padding: 4px 16px;
-    border-radius: 99px;
-    font-size: 12px;
-    font-weight: 900;
-    margin-bottom: 10px;
+    display: inline-block; background: #ffffff; border: 1.5px solid var(--teal); color: var(--teal-dark);
+    padding: 3px 15px; border-radius: 99px; font-size: 11.5px; font-weight: 900; margin-bottom: 8px;
   }
-  .cover-hero h1 { font-size: 27px; font-weight: 900; color: var(--navy); margin-bottom: 6px; }
-  .cover-hero p { font-size: 13.5px; font-weight: 700; color: var(--slate); max-width: 92%; margin: 0 auto; }
+  .cover-hero h1 { font-size: 25px; font-weight: 900; color: var(--navy); margin-bottom: 5px; }
+  .cover-hero p { font-size: 12.5px; font-weight: 700; color: var(--slate); max-width: 96%; margin: 0 auto; }
 
-  .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-  .kpi-card {
-    background: #fafefe; border: 1.4px solid var(--border); border-radius: 14px;
-    padding: 11px 12px; text-align: center;
+  .exp-box {
+    background: linear-gradient(135deg, #0f172a 0%, #0f766e 100%);
+    color: #ffffff; border-radius: 16px; padding: 13px 16px; margin-bottom: 12px;
   }
-  .kpi-val { font-size: 19px; font-weight: 900; color: var(--teal-dark); }
-  .kpi-lbl { font-size: 11.5px; font-weight: 700; color: var(--slate); }
+  .exp-box h3 { font-size: 13.5px; font-weight: 900; color: #5eead4; margin-bottom: 4px; }
+  .exp-box p { font-size: 11.2px; font-weight: 600; color: #e2e8f0; line-height: 1.65; }
 
-  .sec-h {
-    font-size: 15.5px; font-weight: 900; color: var(--teal-dark);
-    margin: 10px 0 8px;
-    display: flex; align-items: center; gap: 6px;
-  }
-  .modes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
-  .mode-card {
-    background: #f8fbfc; border: 1.5px solid var(--border); border-radius: 14px;
-    padding: 12px;
-  }
-  .mode-card h4 { font-size: 13px; font-weight: 900; color: var(--navy); margin-bottom: 4px; }
-  .mode-card p { font-size: 11.3px; font-weight: 600; color: var(--slate); }
+  .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .kpi-card { background: #fafefe; border: 1.4px solid var(--border); border-radius: 13px; padding: 9px 10px; text-align: center; }
+  .kpi-val { font-size: 17px; font-weight: 900; color: var(--teal-dark); }
+  .kpi-lbl { font-size: 10.8px; font-weight: 700; color: var(--slate); }
 
-  .flow-box {
-    background: #f0fdfa; border: 1.5px solid #99f6e4; border-radius: 16px;
-    padding: 12px 14px;
-  }
-  .flow-steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; }
+  .sec-h { font-size: 14px; font-weight: 900; color: var(--teal-dark); margin: 8px 0 6px; display: flex; align-items: center; gap: 6px; }
+  .modes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .mode-card { background: #f8fbfc; border: 1.4px solid var(--border); border-radius: 13px; padding: 9px 11px; }
+  .mode-card h4 { font-size: 12px; font-weight: 900; color: var(--navy); margin-bottom: 2px; }
+  .mode-card p { font-size: 10.5px; font-weight: 600; color: var(--slate); }
+
+  .flow-box { background: #f0fdfa; border: 1.5px solid #99f6e4; border-radius: 14px; padding: 10px 12px; }
+  .flow-steps { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 7px; }
   .flow-step {
-    background: #ffffff; border: 1.3px solid #bcece6; border-radius: 10px;
-    padding: 7px 6px; text-align: center; font-size: 10.5px; font-weight: 800; color: var(--navy);
+    background: #ffffff; border: 1.2px solid #bcece6; border-radius: 9px;
+    padding: 6px 4px; text-align: center; font-size: 9.6px; font-weight: 800; color: var(--navy);
   }
-  .flow-step span { display: block; font-size: 16px; margin-bottom: 2px; }
+  .flow-step span { display: block; font-size: 14px; margin-bottom: 2px; }
 
   /* Feature Detail Cards */
-  .mod-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
-  .mod-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mod-grid { display: flex; flex-direction: column; gap: 9px; }
   .mod-card {
-    background: #fafefe; border: 1.4px solid var(--border); border-radius: 14px;
-    padding: 11px 14px;
+    background: #fafefe; border: 1.4px solid var(--border); border-radius: 14px; padding: 10px 13px;
   }
   .mod-card.hl { background: #f0fdfa; border-color: var(--teal); }
+  .mod-card.sky { background: #f0f9ff; border-color: #7dd3fc; }
   .mod-card h3 {
-    font-size: 13.5px; font-weight: 900; color: var(--teal-dark);
-    margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; font-weight: 900; color: var(--teal-dark);
+    margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
   .mod-tag {
-    font-size: 10px; font-weight: 900; background: #e0f2fe; color: #0369a1;
-    padding: 2px 8px; border-radius: 99px;
+    font-size: 9.8px; font-weight: 900; background: #e0f2fe; color: #0369a1;
+    padding: 2px 9px; border-radius: 99px; white-space: nowrap;
   }
-  .mod-card ul { list-style: none; display: flex; flex-direction: column; gap: 3.5px; }
+  .mod-tag.em { background: #d1fae5; color: #065f46; }
+  .mod-card ul { list-style: none; display: flex; flex-direction: column; gap: 3px; }
   .mod-card li {
-    font-size: 11.4px; font-weight: 600; color: var(--slate);
-    padding-right: 16px; position: relative;
+    font-size: 11px; font-weight: 600; color: var(--slate);
+    padding-right: 15px; position: relative;
   }
   .mod-card li::before {
-    content: "✓";
-    position: absolute; right: 0; top: 0;
-    color: var(--teal); font-weight: 900;
+    content: "✓"; position: absolute; right: 0; top: 0; color: var(--teal); font-weight: 900;
   }
+  .mod-card li strong { color: var(--navy); }
 
-  /* Tables */
-  table.tbl { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 10px; }
-  table.tbl th, table.tbl td { border: 1.2px solid var(--border); padding: 6px 8px; text-align: right; }
+  /* Tables & Competitor Cards */
+  table.tbl { width: 100%; border-collapse: collapse; font-size: 10.4px; margin-bottom: 8px; }
+  table.tbl th, table.tbl td { border: 1.1px solid var(--border); padding: 5px 7px; text-align: right; }
   table.tbl thead th { background: #f0fdfa; color: var(--teal-dark); font-weight: 900; }
   table.tbl td.win, table.tbl th.win { background: #ecfdf5; color: #065f46; font-weight: 900; text-align: center; }
   table.tbl td.c, table.tbl th.c { text-align: center; }
 
-  .timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; }
-  .tl-box {
-    background: #f8fbfc; border: 1.4px solid var(--border); border-radius: 14px;
-    padding: 10px 12px; text-align: center;
-  }
-  .tl-box strong { display: block; color: var(--sky); font-size: 12.5px; margin-bottom: 3px; }
-  .tl-box p { font-size: 11px; font-weight: 600; color: var(--slate); }
+  .comp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .comp-card { background: #f8fbfc; border: 1.3px solid var(--border); border-radius: 12px; padding: 8px 11px; }
+  .comp-card h4 { font-size: 11.8px; font-weight: 900; color: var(--navy); margin-bottom: 3px; }
+  .comp-card p { font-size: 10.4px; font-weight: 600; color: var(--slate); line-height: 1.55; }
+
+  .timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+  .tl-box { background: #f8fbfc; border: 1.3px solid var(--border); border-radius: 12px; padding: 8px 10px; text-align: center; }
+  .tl-box strong { display: block; color: var(--sky); font-size: 11.8px; margin-bottom: 2px; }
+  .tl-box p { font-size: 10.3px; font-weight: 600; color: var(--slate); }
 
   .cta-box {
-    background: linear-gradient(135deg, #0f766e, #0284c7);
-    color: #ffffff;
-    border-radius: 16px;
-    padding: 14px 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 10px;
+    background: linear-gradient(135deg, #0f766e, #0284c7); color: #ffffff;
+    border-radius: 14px; padding: 11px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px;
   }
-  .cta-box h4 { font-size: 15px; font-weight: 900; margin-bottom: 2px; }
-  .cta-box p { font-size: 11.5px; opacity: 0.95; font-weight: 600; }
+  .cta-box h4 { font-size: 13.5px; font-weight: 900; margin-bottom: 2px; }
+  .cta-box p { font-size: 10.8px; opacity: 0.95; font-weight: 600; }
   .cta-pill {
-    background: #ffffff; color: #0f766e; padding: 8px 14px; border-radius: 12px;
-    font-family: ui-monospace, monospace; font-size: 12px; font-weight: 900; white-space: nowrap;
+    background: #ffffff; color: #0f766e; padding: 7px 13px; border-radius: 10px;
+    font-family: ui-monospace, monospace; font-size: 11.5px; font-weight: 900; white-space: nowrap;
   }
 
-  @page {
-    size: A4 portrait;
-    margin: 0;
-  }
+  @page { size: A4 portrait; margin: 0; }
   @media print {
     body { background: #ffffff !important; padding: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .no-print { display: none !important; }
     .page {
-      width: 210mm;
-      height: 297mm;
-      min-height: 297mm;
-      margin: 0 !important;
-      border: none !important;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-      page-break-after: always;
-      break-after: page;
+      width: 210mm; height: 297mm; min-height: 297mm; margin: 0 !important;
+      border: none !important; border-radius: 0 !important; box-shadow: none !important;
+      page-break-after: always; break-after: page;
     }
     .page:last-of-type { page-break-after: auto; break-after: auto; }
   }
@@ -263,346 +209,496 @@
 </head>
 <body>
 
-<!-- Top Navigation & Direct Download Toolbar (Hidden in Print / PDF) -->
+<!-- Floating Action Bar -->
 <div class="topbar no-print">
-  <div class="topbar-title">📘 الكتيّب التعريفي الشامل لمميزات وشرح «نظام الوجيه الطبي v4.19» (5 صفحات A4 للطباعة)</div>
+  <div class="topbar-title">📘 الكتيّب التعريفي الشامل والمفصّل — AL WAGIH MEDICAL ERP v4.20 (8 صفحات A4)</div>
   <div class="topbar-actions">
-    <a href="Al-Wagih-Medical-ERP-Brochure.pdf" download="Al-Wagih-Medical-ERP-Brochure-v4.19.pdf" class="btn btn-pdf">⬇️ تحميل ملف PDF جاهز فوراً</a>
+    <a href="Al-Wagih-Medical-ERP-Brochure.pdf" download="Al-Wagih-Medical-ERP-Brochure-v4.20.pdf" class="btn btn-pdf">⬇️ تحميل ملف PDF الكامل (8 صفحات)</a>
     <button type="button" class="btn btn-print" onclick="window.print()">🖨️ طباعة الكتيّب / حفظ PDF</button>
     <a href="proposal.html" class="btn" style="background:#fef3c7;color:#92400e;border-color:#fcd34d">📄 مولّد عرض السعر PDF</a>
-    <a href="index.html" class="btn">🎬 الفيديو التعريفي بالصوت</a>
-    <a href="../index.html" class="btn">🏠 فتح السيستم الحي</a>
+    <a href="index.html" class="btn">🎬 الفيديو التعريفي</a>
+    <a href="marketing/index.html" class="btn" style="background:#f3e8ff;color:#6d28d9;border-color:#d8b4fe">📣 حقيبة الإعلانات</a>
+    <a href="../index.html" class="btn">🏠 السيستم الحي</a>
   </div>
 </div>
 
-<!-- ==================== PAGE 1: COVER & OVERVIEW ==================== -->
+<!-- ==================== PAGE 1: COVER, 11-YEAR OPERATIONS CREDIBILITY & 6 MODES ==================== -->
 <section class="page">
   <div class="page-top-stripe"></div>
   <div>
     <div class="page-hdr">
       <div class="page-hdr-brand">
-        <div class="logo-box">
-          <svg width="22" height="22" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#0d9488" stroke-width="4.5" stroke-linecap="round"/></svg>
-        </div>
+        <div class="logo-box"><svg width="20" height="20" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></div>
         <div>
-          <div class="page-hdr-name">نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP</div>
-          <div class="page-hdr-sub">الدليل التنفيذي الشامل للمميزات وطريقة العمل والمقارنة السوقية</div>
+          <div class="page-hdr-name">AL WAGIH MEDICAL ERP — نظام الوجيه الطبي المتكامل</div>
+          <div class="page-hdr-sub">الدليل التنفيذي المفصّل لكافة المميزات والأقسام والمقارنة الصريحة مع أنظمة السوق</div>
         </div>
       </div>
-      <div class="page-badge">الإصدار الاحترافي v4.19 • مصر والخليج</div>
+      <div class="page-badge">الإصدار الشامل v4.20 • مصر والخليج</div>
     </div>
 
     <div class="cover-hero">
-      <div class="cover-eyebrow">🏥 منظومة طبية ومالية وإدارية شاملة بهوية وشعار منشأتك</div>
-      <h1>نظام الوجيه الطبي المتكامل (v4.19)</h1>
-      <p>أسرع منظومة سحابية حديثة لإدارة العيادات والمراكز الطبية والمستشفيات ومعامل التحاليل ومراكز الأشعة في مصر والسعودية والإمارات والكويت وقطر والخليج — تجمع التشغيل الطبي، الحجز الأونلاين بدون عمولات، المحاسبة بالقرش، الفوترة الضريبية ZATCA QR، والـ CRM الذكي في منصة واحدة.</p>
+      <div class="cover-eyebrow">🏥 منظومة طبية ومالية وإدارية سحابية متكاملة بهوية وشعار منشأتك</div>
+      <h1>AL WAGIH MEDICAL ERP (v4.20)</h1>
+      <p>أحدث منظومة سحابية متكاملة لإدارة العيادات التخصصية، المراكز الطبية، المستشفيات، معامل التحاليل (LIS)، مراكز الأشعة (RIS)، وعيادات الأسنان في مصر والسعودية والإمارات والكويت وقطر والخليج — تجمع التشغيل الطبي، نظام الدور والنداء الصوتي (Q-System)، الحجز الأونلاين بدون عمولات، الفوترة الضريبية ZATCA QR، والضبط المالي الكامل في منصة واحدة.</p>
+    </div>
+
+    <div class="exp-box">
+      <h3>🏆 بُني من قلب الإدارة الطبية الفعلية — خبرة تشغيلية تتجاوز 11 عاماً (Operations &amp; PMO)</h3>
+      <p>على عكس البرامج التقليدية التي يصمّمها مبرمجون بعيداً عن ضغط العمل الطبي اليومي، صُمّم <strong>Al Wagih Medical ERP</strong> استناداً إلى خبرة تنفيذية تتجاوز <strong>11 عاماً</strong> في إدارة وتشغيل المستشفيات والمراكز الطبية الكبرى، وإدارة وتسويق معامل التحاليل ومراكز الأشعة، وتسويق المجتمعات والشركات والتعاقدات، والعمل كمدير تشغيلي ومكتب إدارة مشروعات (<strong>Operations Director &amp; PMO</strong>) لمجموعة طبية كبرى في مصر — لذلك يعالج كل ثغرة مالية وتشغيلية يواجهها المركز الطبي يومياً.</p>
     </div>
 
     <div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-val">3 أوضاع تشغيل</div><div class="kpi-lbl">عيادات • مستشفى شامل • معمل وأشعة</div></div>
-      <div class="kpi-card"><div class="kpi-val">8 عملات + VAT</div><div class="kpi-lbl">مصر والخليج + باركود ZATCA QR</div></div>
-      <div class="kpi-card"><div class="kpi-val">0% عمولة حجز</div><div class="kpi-lbl">بوابة حجز أونلاين وباركود باسم المركز</div></div>
-      <div class="kpi-card"><div class="kpi-val">370+ فحص طبي</div><div class="kpi-lbl">200+ تحليل معمل و170+ فحص أشعة</div></div>
-      <div class="kpi-card"><div class="kpi-val">100% عزل فروع</div><div class="kpi-lbl">فروع متعددة معزولة + Audit Log</div></div>
-      <div class="kpi-card"><div class="kpi-val">72 ساعة فقط</div><div class="kpi-lbl">التأسيس ونقل الإكسل والتشغيل الفعلي</div></div>
+      <div class="kpi-card"><div class="kpi-val">6 أوضاع تشغيل</div><div class="kpi-lbl">عيادات • مستشفى • معمل • أشعة • أسنان • صيدلية</div></div>
+      <div class="kpi-card"><div class="kpi-val">15 لوحة متخصصة</div><div class="kpi-lbl">صلاحيات معزولة RBAC وأيقونة «صلاحياتي»</div></div>
+      <div class="kpi-card"><div class="kpi-val">0% عمولة حجز</div><div class="kpi-lbl">بوابة حجز أونلاين وباركود QR باسم المركز</div></div>
+      <div class="kpi-card"><div class="kpi-val">8 عملات + ZATCA</div><div class="kpi-lbl">مصر والخليج + VAT + باركود الزكاة Offline</div></div>
+      <div class="kpi-card"><div class="kpi-val">Q-System مدمج</div><div class="kpi-lbl">شاشة انتظار TV + نداء صوتي + تذاكر دور</div></div>
+      <div class="kpi-card"><div class="kpi-val">72 ساعة فقط</div><div class="kpi-lbl">التأسيس ونقل الإكسل والتشغيل الكامل</div></div>
     </div>
 
-    <div class="sec-h">🧭 أولاً: ثلاثة أوضاع تشغيل مرنة تختارها قبل الدخول</div>
+    <div class="sec-h">🧭 6 أوضاع تشغيل مرنة تختارها قبل الدخول حسب طبيعة منشأتك</div>
     <div class="modes-grid">
-      <div class="mode-card">
-        <h4>🩺 1. المراكز والعيادات التخصصية</h4>
-        <p>الاستقبال، قوائم العيادات اليومية والشهرية، الأطباء، طب الأسنان، الباقات والـ CRM، المحاسبة والخزنة، المخازن، والموارد البشرية.</p>
-      </div>
-      <div class="mode-card">
-        <h4>🏥 2. المستشفى الشامل المتكامل</h4>
-        <p>جميع أقسام العيادات مدمجة لحظياً مع المعمل (LIS) والأشعة (RIS) والصيدلية والمخازن الأربعة والأقسام الداخلية والعمليات.</p>
-      </div>
-      <div class="mode-card">
-        <h4>🔬 3. معامل التحاليل ومراكز الأشعة</h4>
-        <p>بوابة مستقلة سريعة لإدارة العينات، الباركود الحراري، ألوان الأنابيب، جدولة الأجهزة، بوابة النتائج بالـ QR، والخزنة المستقلة.</p>
-      </div>
+      <div class="mode-card"><h4>🩺 1. المراكز والعيادات التخصصية</h4><p>الاستقبال، القوائم اليومية والشهرية، الأطباء، Q-System، الباقات والـ CRM، المحاسبة، HR، والمخازن.</p></div>
+      <div class="mode-card"><h4>🏥 2. المستشفى الشامل المتكامل</h4><p>ربط لحظي كامل بين العيادات، المعمل (LIS)، الأشعة (RIS)، الصيدلية، المخازن الأربعة، والعمليات الصغرى.</p></div>
+      <div class="mode-card"><h4>🔬 3. معامل التحاليل (LIS) والأشعة (RIS)</h4><p>بوابة مستقلة سريعة للعينات، الباركود الحراري، ألوان الأنابيب، جدولة الأجهزة، وبوابة نتائج QR.</p></div>
+    </div>
+    <div class="modes-grid" style="margin-bottom:10px;">
+      <div class="mode-card"><h4>🦷 4. مراكز وعيادات طب الأسنان</h4><p>مخطط 32 سن (FDI)، خطة العلاج والتسعير، طلبات OPG / CBCT، روشتات الأسنان، والمستلزمات.</p></div>
+      <div class="mode-card"><h4>💊 5. بوابة الصيدلية والمخازن (FEFO)</h4><p>صرف الروشتات الإلكترونية، متابعة التشغيلة وتواريخ الصلاحية الأقرب أولاً، والموردين والمشتريات.</p></div>
+      <div class="mode-card"><h4>🏢 6. المجموعات متعددة الفروع</h4><p>إضافة أي عدد من الفروع بعزل بيانات وخزنة وحسابات 100% ومراقبة مركزية للمالك والـ PMO.</p></div>
     </div>
 
     <div class="flow-box">
-      <div style="font-size:13px;font-weight:900;color:#0f766e">⚡ رحلة المريض الذكية داخل النظام (من الموبايل حتى واتساب المالك):</div>
+      <div style="font-size:12px;font-weight:900;color:#0f766e">⚡ رحلة المريض المتكاملة داخل النظام (بدون أوراق وبدون أخطاء):</div>
       <div class="flow-steps">
-        <div class="flow-step"><span>📱</span>1. حجز أونلاين<br>أو بالاستقبال</div>
-        <div class="flow-step"><span>✍️</span>2. تأكيد ودفع<br>+ توقيع إقرار</div>
-        <div class="flow-step"><span>🩺</span>3. كشف وSOAP<br>+ روشتة AR/EN</div>
-        <div class="flow-step"><span>🔬</span>4. معمل/أشعة<br>+ نتيجة QR</div>
-        <div class="flow-step"><span>💰</span>5. فاتورة ZATCA<br>+ خزنة ومجمّع</div>
-        <div class="flow-step"><span>⭐</span>6. تقييم Google<br>+ ملخص المالك</div>
+        <div class="flow-step"><span>📱</span>1. حجز أونلاين<br>QR أو استقبال</div>
+        <div class="flow-step"><span>📺</span>2. تذكرة دور<br>Q-System TV</div>
+        <div class="flow-step"><span>✍️</span>3. تأكيد ودفع<br>+ توقيع إقرار</div>
+        <div class="flow-step"><span>🩺</span>4. كشف وSOAP<br>+ روشتة AR/EN</div>
+        <div class="flow-step"><span>🔬</span>5. معمل / أشعة<br>+ نتيجة QR</div>
+        <div class="flow-step"><span>🧾</span>6. فاتورة ZATCA<br>+ تقرير يومي</div>
+        <div class="flow-step"><span>⭐</span>7. تقييم Google<br>+ واتساب المالك</div>
       </div>
     </div>
   </div>
-
   <div class="page-ftr">
-    <span>نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP v4.19</span>
-    <span>صفحة 1 من 5 • https://al-wagih-clinic.vercel.app</span>
+    <span>AL WAGIH MEDICAL ERP v4.20 — خبرة +11 عاماً في الإدارة والتشغيل الطبي (PMO)</span>
+    <span>صفحة 1 من 8 • https://al-wagih-clinic.vercel.app</span>
   </div>
 </section>
 
-<!-- ==================== PAGE 2: RECEPTION, ONLINE BOOKING, DOCTOR & DENTISTRY ==================== -->
+<!-- ==================== PAGE 2: RECEPTION, ONLINE BOOKING QR & LIVE Q-SYSTEM ==================== -->
 <section class="page">
   <div class="page-top-stripe"></div>
   <div>
     <div class="page-hdr">
       <div class="page-hdr-brand">
-        <div class="logo-box"><svg width="20" height="20" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#0d9488" stroke-width="4.5" stroke-linecap="round"/></svg></div>
-        <div><div class="page-hdr-name">ثانياً: شرح أقسام الاستقبال والحجز الأونلاين وغرفة الطبيب</div><div class="page-hdr-sub">التشغيل اليومي السريع في ساعات الذروة</div></div>
+        <div class="logo-box"><svg width="18" height="18" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div><div class="page-hdr-name">القسم الأول: الاستقبال، الحجز الأونلاين (QR)، ونظام الدور (Q-System)</div><div class="page-hdr-sub">إدارة ساعات الذروة بدون زحام أو تضارب مواعيد وبعمولة 0%</div></div>
       </div>
-      <div class="page-badge">التشغيل الطبي والعيادات</div>
+      <div class="page-badge">الاستقبال والانتظار</div>
     </div>
 
     <div class="mod-grid">
       <div class="mod-card hl">
-        <h3><span>🌐 1. بوابة الحجز الأونلاين المباشر للمريض (بدون عمولات)</span><span class="mod-tag">جديد v4.19</span></h3>
+        <h3><span>📺 1. نظام الدور والنداء الصوتي الذكي للحالات (Q-System / Smart TV Queue)</span><span class="mod-tag em">مدمج بالكامل v4.20</span></h3>
         <ul>
-          <li>صفحة حجز أونلاين مدمجة ومخصّصة باسم وشعار المركز (<code>/book.html</code>) توضع على إنستغرام، فيسبوك، خرائط جوجل، وواتساب.</li>
-          <li>المريض يختار العيادة والطبيب واليوم والوقت المتاح فقط (Time Slot) ويؤكد حجزه في 30 ثانية بدون إنشاء حساب أو تعقيد.</li>
-          <li>يقرأ المواعيد الفعلية للأطباء ويمنع الحجز المزدوج تلقائياً، وينزل الطلب فوراً في شاشة الاستقبال بعلامة «🌐 حجز أونلاين».</li>
-          <li>بوستر <strong>QR Code</strong> احترافي جاهز للطباعة A4 لوضعه على مكتب الاستقبال — يوفّر 100% من عمولات فيزيتا وكلينيدو.</li>
+          <li><strong>شاشة انتظار تلفزيونية احترافية (Full-Screen TV Display):</strong> تعرض الحالات الموجودة حالياً داخل غرف الكشف (Now Serving) مع رقم التذكرة، اسم المريض، العيادة، ورقم الغرفة بوضوح تام.</li>
+          <li><strong>ربط لحظي مباشر مع الاستقبال والطبيب:</strong> فور تأكيد حضور المريض في الاستقبال يظهر تلقائياً في قائمة الانتظار، وفور ضغط الطبيب على «🔊 نداء المريض» يومض شريط النداء الفوري (Spotlight Banner) على شاشة الصالة.</li>
+          <li><strong>نداء صوتي عربي وجرس مستشفيات ثنائي النغمة (2-Tone Chime):</strong> يطلق رنين جرس أنيق متبوعاً بنداء صوتي عربي واضح لرقم التذكرة واسم المريض ورقم الغرفة مع التحكم في الصوت وكتمه.</li>
+          <li><strong>محطة إصدار تذاكر دور فورية (Q-Ticket Kiosk):</strong> إمكانية إصدار تذكرة دور للمراجعين المباشرين وطباعتها فوراً على الطابعة الحرارية 80mm + باركود QR لمتابعة المريض دوره من هاتفه.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card sky">
+        <h3><span>🌐 2. بوابة الحجز الأونلاين المباشر للمريض (بدون عمولات وسيطة)</span><span class="mod-tag">0% عمولة</span></h3>
+        <ul>
+          <li><strong>صفحة حجز مدمجة باسم وشعار مركزك (<code>/book.html</code>):</strong> تُنشر مباشرة على إنستغرام، فيسبوك، خرائط جوجل، وواتساب دون الحاجة لتصميم موقع خارجي مكلف.</li>
+          <li><strong>حجز ذاتي في 30 ثانية:</strong> يختار المريض نوع الزيارة (كشف/متابعة أو جلسات)، العيادة والطبيب، والوقت المتاح فقط من جدول الـ Time Slots الفعلي.</li>
+          <li><strong>وصول فوري لشاشة الاستقبال:</strong> ينزل الطلب تلقائياً في الاستقبال بعلامة «🌐 حجز أونلاين» مع منع الحجز المزدوج وتأكيد الموعد عبر واتساب.</li>
+          <li><strong>بوستر QR Code احترافي جاهز للطباعة A4:</strong> يُوضع على مكتب الاستقبال ليمسحه المرضى ويحجزوا مواعيدهم القادمة مباشرة — يوفّر 100% من عمولات Vezeeta وClinido.</li>
         </ul>
       </div>
 
       <div class="mod-card">
-        <h3><span>🛎️ 2. الاستقبال وقوائم العيادات والمواعيد الذكية</span><span class="mod-tag">تنظيم يوم بيومه</span></h3>
+        <h3><span>🛎️ 3. الاستقبال وقوائم العيادات اليومية والأسبوعية والشهرية</span><span class="mod-tag">تنظيم يوم بيومه</span></h3>
         <ul>
-          <li>شريط جانبي للتقويم (يومي • أسبوعي • شهري) يعزل حالات كل يوم على حدة بحيث لا تتداخل الحالات القديمة مع اليوم الحالي.</li>
-          <li>فصل كامل داخل كل عيادة بين قائمة «حالات الحجز» وقائمة «حالات التأكيد» مع إمكانية إضافة العيادات والأطباء وتعديل الأسعار يدوياً.</li>
-          <li>جدول المواعيد الزمنية (Time Slots كل 15 إلى 60 دقيقة) مع مانع تلقائي لتضارب حجز نفس الطبيب في نفس التوقيت.</li>
-          <li>سجل مرضى موحّد لمنع التكرار (برقم الموبايل أو الهوية) مع استيراد مباشر من Excel، وشاشة انتظار TV، وتقفيل وردية تفصيلي بأسماء الحالات.</li>
-        </ul>
-      </div>
-
-      <div class="mod-card">
-        <h3><span>✍️ 3. إقرار موافقة المريض بالتوقيع الإلكتروني الحي</span><span class="mod-tag">قانوني AR/EN</span></h3>
-        <ul>
-          <li>5 قوالب طبية جاهزة ثنائية اللغة (كشف عام • جلسات علاج طبيعي • إجراء جراحي/أسنان • أشعة بالصبغة • إقرار مخصص).</li>
-          <li>يوقّع المريض أو ولي أمره مباشرة باللمس على التابلت أو بالماوس مع حفظ رقم الهوية/الإقامة وكود تحقق فريد (CNS-Verify).</li>
-          <li>أرشفة تلقائية داخل ملف المريض وسجل التدقيق (Audit Log) مع طباعة رسمية A4 ثنائية اللغة.</li>
+          <li><strong>شريط جانبي للتقويم (يومي • أسبوعي • شهري):</strong> عزل صارم لحالات كل يوم على حدة بحيث لا تتداخل الحالات القديمة مع جدول اليوم الحالي.</li>
+          <li><strong>فصل واضح بين «حالات الحجز» و«حالات التأكيد» داخل كل عيادة:</strong> سهولة متابعة المؤكد والمعلّق وإتمام التحويل من كشف إلى جلسات بضغطة واحدة.</li>
+          <li><strong>إنشاء العيادات والأطباء وتسعير الإجراءات بمرونة كاملة:</strong> صلاحية فتح عيادات جديدة، إضافة أطباء، إدخال الأسعار يدوياً، والتعديل على الإجراء حتى بعد المحاسبة مع توثيق كامل في Audit Log.</li>
+          <li><strong>سجل مرضى موحّد (Patient Registry) واستيراد Excel:</strong> منع تكرار ملفات المرضى برقم الهاتف أو الهوية، ونقل بيانات المرضى القديمة من شيت Excel بضغطة زر.</li>
+          <li><strong>جدول المواعيد الزمنية (Time Slots كل 15–60 دقيقة):</strong> يعرض الفترات الحرة والمحجوزة لكل طبيب مع حارس تلقائي يمنع تضارب المواعيد نهائياً.</li>
         </ul>
       </div>
 
       <div class="mod-card hl">
-        <h3><span>🩺 4. غرفة الطبيب الاحترافية (ICD-10 • SOAP • قبل وبعد)</span><span class="mod-tag">جديد v4.19</span></h3>
+        <h3><span>🖨️ 4. محطة تقفيل الوردية وطباعة التقارير اليومية الانتقائية (v4.20)</span><span class="mod-tag em">متاح لكل اليوزرات</span></h3>
         <ul>
-          <li>ملف مريض 360° يعرض الشكوى والتشخيص والحساسيات والأمراض المزمنة وتاريخ كل الزيارات والروشتات والتحاليل السابقة.</li>
-          <li>قاموس مدمج لأكواد التشخيص العالمية <strong>ICD-10</strong> وأكواد الخدمات <strong>CPT/SBS</strong> المطلوبة لمطالبات التأمين في مصر والخليج.</li>
-          <li>توثيق <strong>SOAP</strong> القياسي مع العلامات الحيوية وحساب مؤشر كتلة الجسم <strong>BMI</strong> تلقائياً + طباعة تقرير طبي A4.</li>
-          <li>مقارن صور <strong>«قبل وبعد العلاج» (Before &amp; After Slider)</strong> بضغط تلقائي للصور — مثالي لعيادات التجميل والجلدية والليزر والأسنان.</li>
-          <li>روشتة إلكترونية ثنائية اللغة (عربي + English) بمقاس A4 وحراري 80mm مع فاحص التداخلات الدوائية وإرسال مباشر على واتساب.</li>
-        </ul>
-      </div>
-
-      <div class="mod-card">
-        <h3><span>🦷 5. بوابة عيادات ومراكز طب الأسنان المستقلة</span><span class="mod-tag">32 سن FDI</span></h3>
-        <ul>
-          <li>مخطط أسنان رقمي تفاعلي لـ 32 سن بنظام FDI لتوثيق التسوس، الحشو، علاج العصب، التركيبات، الخلع، والزراعة بالألوان.</li>
-          <li>تحويل مباشر لأشعة البانوراما (OPG) والمقطعية ثلاثية الأبعاد (CBCT) وتحاليل السيولة والسكر + تسعير خطة العلاج الكاملة.</li>
+          <li><strong>اختيار ذكي لنوع التقرير اليومي والإحصائية قبل الطباعة:</strong>
+            <br>• <strong>التقرير اليومي الشامل (حالات التأكيد فقط):</strong> يطبع المؤكد والمدفوع فقط بدون المعلّق والملغي.
+            <br>• <strong>تقرير حجز جلسات اليوم:</strong> يطبع كشف وإحصائية جلسات اليوم فقط (الكل / معلّق فقط / مؤكد فقط).
+            <br>• <strong>التقرير اليومي الكامل (حجز + تأكيد):</strong> كشف تفصيلي شامل بحالة كل مريض ومجمّع الأطباء والإجراءات والمصروفات.
+          </li>
+          <li><strong>تقفيل الوردية ومطابقة الدرج:</strong> حصر تفصيلي بأسماء الحالات والإجراءات والقيم (كاش / فيزا / محافظ / تعاقد) ومقارنة النقد الفعلي بالمتوقع مع طباعة A4 وحراري 80mm وتصدير Excel.</li>
         </ul>
       </div>
     </div>
   </div>
-
   <div class="page-ftr">
-    <span>نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP v4.19</span>
-    <span>صفحة 2 من 5 • التشغيل الطبي والعيادات</span>
+    <span>AL WAGIH MEDICAL ERP v4.20 — الدليل التفصيلي للمميزات</span>
+    <span>صفحة 2 من 8 • الاستقبال والحجز الأونلاين ونظام الدور Q-System</span>
   </div>
 </section>
 
-<!-- ==================== PAGE 3: LAB, RADIOLOGY, PACKAGES, CRM & OWNER ==================== -->
+<!-- ==================== PAGE 3: DIGITAL CONSENT, DOCTOR PRO & DENTISTRY ==================== -->
 <section class="page">
   <div class="page-top-stripe"></div>
   <div>
     <div class="page-hdr">
       <div class="page-hdr-brand">
-        <div class="logo-box"><svg width="20" height="20" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#0d9488" stroke-width="4.5" stroke-linecap="round"/></svg></div>
-        <div><div class="page-hdr-name">ثالثاً: المعامل (LIS) والأشعة (RIS) وأدوات مضاعفة الأرباح</div><div class="page-hdr-sub">الأقسام التشخيصية + الباقات + CRM + التقرير التنفيذي للمالك</div></div>
+        <div class="logo-box"><svg width="18" height="18" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div><div class="page-hdr-name">القسم الثاني: غرفة الطبيب المتقدمة، التوقيع الإلكتروني، وطب الأسنان</div><div class="page-hdr-sub">توثيق سريري بمعايير الاعتماد الطبي العالمية والخليجية</div></div>
       </div>
-      <div class="page-badge">التشخيص ونمو المبيعات</div>
-    </div>
-
-    <div class="mod-grid">
-      <div class="mod-card">
-        <h3><span>🧪 6. منظومة معامل التحاليل المتقدمة (LIS Pro)</span><span class="mod-tag">200+ تحليل</span></h3>
-        <ul>
-          <li>كتالوج شامل لأكثر من 200 تحليل بمعدلات مرجعية دقيقة حسب السن والنوع مع إمكانية إضافة وتعديل أي تحليل.</li>
-          <li>إصدار باركود حراري للعينات، تحديد ألوان أنابيب السحب (EDTA / SST / Citrate)، وتتبع رحلة العينة وزمن الإخراج (TAT).</li>
-          <li>فحص <strong>Delta Check</strong> التلقائي لمقارنة النتيجة الحالية بالسابقة + إنذار فوري للقيم الحرجة (Critical Values).</li>
-          <li>إصدار تقرير معمل مجمّع A4 + بوابة نتائج للمريض عبر رابط أو QR Code مع إرسال تنبيه جاهزية النتيجة على واتساب.</li>
-        </ul>
-      </div>
-
-      <div class="mod-card">
-        <h3><span>🩻 7. منظومة الأشعة التشخيصية (RIS)</span><span class="mod-tag">170+ فحص</span></h3>
-        <ul>
-          <li>أكثر من 170 فحص أشعة (رنين MRI، مقطعية CT، سونار، دوبلر، إيكو، أشعة سينية) مع جدولة الأجهزة لمنع التضارب.</li>
-          <li>بروتوكول أمان الصبغة (التأكد من وظائف الكلى Creatinine وساعات الصيام والحساسية قبل الحقن).</li>
-          <li>قوالب تقارير إشعاعية جاهزة للاعتماد + إرفاق روابط الصور الطبية <strong>DICOM Viewer</strong> لتظهر فوراً في ملف المريض والطبيب.</li>
-        </ul>
-      </div>
-
-      <div class="mod-card hl">
-        <h3><span>🎁 8. محرّك باقات الجلسات والتقسيط المرن</span><span class="mod-tag">جديد v4.18</span></h3>
-        <ul>
-          <li>مثالي لعيادات الليزر، الجلدية، العلاج الطبيعي، الأسنان والتقويم، والتخسيس — بيع باقة (6 / 8 / 12 جلسة) بدفعة كاملة أو أقساط.</li>
-          <li>خصم تلقائي لرصيد الجلسات بضغطة زر عند حضور المريض مع تسميع فوري لأي قسط محصّل داخل رصيد الخزنة والمحاسبة.</li>
-          <li>تنبيه تلقائي قبل آخر جلستين لتجديد الباقة + فصل محاسبي دقيق بين <strong>الإيراد المحقق (Realized)</strong> و<strong>الإيراد المؤجل (Deferred)</strong>.</li>
-        </ul>
-      </div>
-
-      <div class="mod-card hl">
-        <h3><span>💬 9. مركز الـ CRM الذكي وتقييمات Google Maps</span><span class="mod-tag">يقلل الغياب 40%</span></h3>
-        <ul>
-          <li>قائمة تلقائية بمواعيد الغد لإرسال رسالة تذكير جاهزة على واتساب تشمل الموعد والطبيب ورابط موقع المركز (Google Maps).</li>
-          <li>كشف آلي للمرضى المنقطعين وأصحاب الباقات التي قاربت على الانتهاء لإرسال رسائل متابعة وعروض تجديد تزيد المبيعات.</li>
-          <li>إرسال رابط تقييم <strong>Google Maps</strong> للمرضى بعد الزيارة بضغطة واحدة لرفع تقييم المركز وجلب مرضى جدد مجاناً.</li>
-        </ul>
-      </div>
-
-      <div class="mod-card">
-        <h3><span>📱 10. التقرير التنفيذي اليومي للمالك (Owner Daily Digest)</span><span class="mod-tag">على واتساب المالك</span></h3>
-        <ul>
-          <li>كارت ملخص يومي متكامل يجمع: إجمالي الإيرادات، المحصّل الفعلي، المصروفات، رصيد الخزنة الآن، عدد المرضى الجدد، وأنجح طبيب.</li>
-          <li>يُرسل لواتساب صاحب المركز أو المدير العام بضغطة زر في نهاية اليوم، مع إمكانية طباعته كوثيقة إقفال يومي A4.</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-
-  <div class="page-ftr">
-    <span>نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP v4.19</span>
-    <span>صفحة 3 من 5 • المعامل والأشعة ونمو الأرباح</span>
-  </div>
-</section>
-
-<!-- ==================== PAGE 4: GULF ZATCA, FINANCE EXCEL, HR, WAREHOUSE & SECURITY ==================== -->
-<section class="page">
-  <div class="page-top-stripe"></div>
-  <div>
-    <div class="page-hdr">
-      <div class="page-hdr-brand">
-        <div class="logo-box"><svg width="20" height="20" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#0d9488" stroke-width="4.5" stroke-linecap="round"/></svg></div>
-        <div><div class="page-hdr-name">رابعاً: الجاهزية الخليجية، المحاسبة والإكسل، الموارد البشرية، والأمان</div><div class="page-hdr-sub">الضبط المالي والإداري الكامل بالقرش</div></div>
-      </div>
-      <div class="page-badge">المالية والإدارة والأمان</div>
+      <div class="page-badge">العيادات والطبيب</div>
     </div>
 
     <div class="mod-grid">
       <div class="mod-card hl">
-        <h3><span>🌍 11. الجاهزية الخليجية والدولية (VAT &amp; ZATCA QR)</span><span class="mod-tag">8 دول وعملات</span></h3>
+        <h3><span>🩺 5. غرفة الطبيب الاحترافية وملف المريض الموحّد (EMR 360°)</span><span class="mod-tag em">معايير عالمية</span></h3>
         <ul>
-          <li>تبديل فوري للسوق والعملة لكل فرع بين 8 دول: مصر (EGP)، السعودية (SAR)، الإمارات (AED)، الكويت (KWD)، قطر (QAR)، عُمان (OMR)، البحرين (BHD)، وUSD.</li>
-          <li>حساب دقيق لضريبة القيمة المضافة VAT (شامل الضريبة / غير شامل / إعفاء ضريبي للمواطن 0%) بكسور العملة الصحيحة.</li>
-          <li>إصدار فاتورة ضريبية مبسطة ثنائية اللغة (عربي + English) تتضمن باركود هيئة الزكاة والضريبة السعودية <strong>ZATCA Phase-1 TLV QR</strong> (يعمل Offline 100%).</li>
-          <li>دعم كامل لطابعات الشبكة الحرارية 80mm والطابعات الورقية A4 مع إعدادات طباعة مرنة لكل مستخدم.</li>
+          <li><strong>ملف مريض 360° متكامل:</strong> يعرض الشكوى الحالية، التاريخ المرضي، الحساسيات الدوائية، الأمراض المزمنة، كافة الزيارات والروشتات السابقة، ونتائج المعمل والأشعة في شاشة واحدة.</li>
+          <li><strong>نموذج توثيق SOAP القياسي وحاسبة BMI التلقائية:</strong> تسجيل العلامات الحيوية (الضغط، النبض، الحرارة، الوزن، الطول) مع حساب مؤشر كتلة الجسم <strong>BMI</strong> وتصنيفه تلقائياً وطباعة تقرير طبي A4 فوري.</li>
+          <li><strong>قاموس أكواد التشخيص العالمية (ICD-10) وأكواد الخدمات (CPT / SBS):</strong> بحث فوري وإدراج للأكواد القياسية المطلوبة لمطالبات التأمين الطبي والمنصات الخليجية (NPHIES / Malaffi).</li>
+          <li><strong>الروشتة الإلكترونية ثنائية اللغة (AR / EN) وفاحص التداخلات الدوائية:</strong> طباعة فورية بمقاس A4 و A5 وحراري 80mm بشعار المركز مع تنبيه ذكي عند وجود تداخل دوائي أو حساسية وإرسال مباشر لواتساب المريض.</li>
+          <li><strong>تحويلات داخلية لحظية:</strong> طلب تحاليل معمل (LIS)، أو فحوصات أشعة (RIS)، أو جلسات وإجراءات طبية، أو تحويل لصرف الصيدلية بضغطة زر واحدة، مع استدعاء المريض التالي على شاشة الـ Q-System.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card sky">
+        <h3><span>📸 6. مقارن صور «قبل وبعد العلاج» التفاعلي (Before &amp; After Slider)</span><span class="mod-tag">جلدية • ليزر • تجميل • أسنان</span></h3>
+        <ul>
+          <li><strong>شريط مقارنة حي تفاعلي:</strong> رفع صور المريض قبل وبعد الجلسات مع ضغط ذكي تلقائي للصور، وسحب الشريط أمام المريض لإظهار التحسن الفعلي ورفع ثقة المرضى ونسبة تجديد الباقات.</li>
+          <li><strong>طباعة تقرير مقارنة رسمي A4:</strong> طباعة ورقة مقارنة أنيقة باسم المريض والتواريخ وملاحظات الطبيب للاحتفاظ بها أو مشاركتها مع المريض.</li>
         </ul>
       </div>
 
       <div class="mod-card">
-        <h3><span>💰 12. المحاسبة، قراءة الإكسل الشهري، ومعادلة الخزنة بالقرش</span><span class="mod-tag">تسميع لحظي</span></h3>
+        <h3><span>✍️ 7. إقرار موافقة المريض المستنيرة بالتوقيع الإلكتروني الحي</span><span class="mod-tag">حماية قانونية AR/EN</span></h3>
         <ul>
-          <li>استيراد شيت شغل الشهر (الإيرادات) وشيت المصروفات من Excel لكل أوراق العمل (مع دعم الأرقام العربية وتواريخ إكسل).</li>
-          <li>شاشة «إجراءات اليوم بيومه» + شاشة «مجمّع حالات كل طبيب (🩺 كشف • 🔁 متابعة • ⚡ جلسات)» تلقائياً بدون أي عمليات يدوية.</li>
-          <li>معادلة رصيد الخزنة الفعلي بالقرش: (الرصيد الافتتاحي + المحصّل الفعلي كاش/فيزا/محافظ − المصروفات) + تتبع إجمالي VAT.</li>
-          <li>تعدد لوائح الأسعار (كاش، شركات، نقابات، تأمين) مع نسبة التحمل (Co-pay)، تجميع المطالبات الشهرية، ومتابعة المرفوضات.</li>
+          <li><strong>5 قوالب طبية ثنائية اللغة جاهزة:</strong> (كشف عام • برنامج جلسات وتأهيل • إجراء جراحي أو أسنان • أشعة بالصبغة • إقرار مخصص).</li>
+          <li><strong>توقيع مباشر باللمس أو الماوس (Touch / Mouse Canvas):</strong> يسجّل توقيع المريض أو ولي الأمر مع رقم الهوية الوطنية/الإقامة وكود تحقق فريد (CNS-Verify).</li>
+          <li><strong>أرشفة إلكترونية وطباعة A4 رسمية:</strong> يُحفظ الإقرار الموقّع في ملف المريض ويوثّق في سجل التدقيق (Audit Log) للاستغناء التام عن الأوراق.</li>
         </ul>
       </div>
 
-      <div class="mod-card">
-        <h3><span>👥 13. الموارد البشرية (HR) وشيت البصمة ونسب الأطباء</span><span class="mod-tag">رواتب وعمولات</span></h3>
+      <div class="mod-card hl">
+        <h3><span>🦷 8. بوابة عيادات ومراكز طب الأسنان المستقلة (32 سن FDI)</span><span class="mod-tag em">بوابة متكاملة</span></h3>
         <ul>
-          <li>رفع شيت جهاز البصمة من Excel لحساب أيام الحضور والغياب والتأخيرات والإضافي وإصدار مسيّر الرواتب الشهري آلياً.</li>
-          <li>احتساب دقيق لنسب ومستحقات كل طبيب (نسبة مئوية أو مبلغ ثابت) من الكشوفات والجلسات وتحويلات المعمل والأشعة (كاش + تعاقد).</li>
-        </ul>
-      </div>
-
-      <div class="mod-card">
-        <h3><span>📦 14. المخازن الأربعة (FEFO)، الصيدلية، الفروع المعزولة، والأمان</span><span class="mod-tag">Multi-Tenant</span></h3>
-        <ul>
-          <li>4 مخازن فرعية (المخزن الطبي الرئيسي • مستلزمات العيادات والأسنان • كواشف المعمل • الصيدلية وأفلام الأشعة) بسياسة الصلاحية FEFO وتنبيه النقص وقرب الانتهاء.</li>
-          <li>إضافة أي عدد من الفروع بعزل تام 100% للبيانات والخزنة والمستخدمين، مع أيقونة «🧭 صلاحياتي» المنظمة في الشريط العلوي لكل مستخدم.</li>
-          <li>سجل تدقيق ورقابة كامل (Audit Log) يوثّق كل تعديل أو حذف أو خصم أو مرتجع، مع خزنة نسخ احتياطي مشفّر بتقنية <strong>AES-256</strong>.</li>
+          <li><strong>مخطط أسنان رقمي تفاعلي (FDI Odontogram):</strong> ترقيم كامل للـ 32 سن مع ترميز لوني واضح لكل حالة (تسوس • حشو • علاج عصب • تركيبة/طربوش • خلع • زراعة • تقويم).</li>
+          <li><strong>خطة علاج وتسعير تفصيلية لكل سن:</strong> حساب تكلفة الخطة الكاملة والدفعات والأقساط وربطها مباشرة بالاستقبال والخزنة.</li>
+          <li><strong>تحويلات أشعة الأسنان والتحاليل:</strong> إصدار فوري لطلبات أشعة البانوراما (OPG) والمقطعية ثلاثية الأبعاد (CBCT) وباقات تحاليل ما قبل الجراحة (السيولة والسكر وصورة الدم).</li>
+          <li><strong>أوضاع عمليات اليوم الواحد والتقارير الطبية:</strong> قوالب جاهزة لتوثيق الجراحات الصغرى، الإجازات المرضية، وتقارير الحالة المعتمدة.</li>
         </ul>
       </div>
     </div>
   </div>
-
   <div class="page-ftr">
-    <span>نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP v4.19</span>
-    <span>صفحة 4 من 5 • المالية والإدارة والأمان</span>
+    <span>AL WAGIH MEDICAL ERP v4.20 — الدليل التفصيلي للمميزات</span>
+    <span>صفحة 3 من 8 • الطبيب والتوقيع الإلكتروني وصور قبل وبعد وطب الأسنان</span>
   </div>
 </section>
 
-<!-- ==================== PAGE 5: ROLES, COMPETITOR COMPARISON & 72-HOUR LAUNCH ==================== -->
+<!-- ==================== PAGE 4: LAB (LIS PRO), RADIOLOGY (RIS) & PHARMACY ==================== -->
 <section class="page">
   <div class="page-top-stripe"></div>
   <div>
     <div class="page-hdr">
       <div class="page-hdr-brand">
-        <div class="logo-box"><svg width="20" height="20" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#0d9488" stroke-width="4.5" stroke-linecap="round"/></svg></div>
-        <div><div class="page-hdr-name">خامساً: دليل الصلاحيات، المقارنة بالمنافسين، وخطة التشغيل</div><div class="page-hdr-sub">لماذا يختار أصحاب المراكز الطبية «نظام الوجيه»؟</div></div>
+        <div class="logo-box"><svg width="18" height="18" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div><div class="page-hdr-name">القسم الثالث: المعامل (LIS Pro)، الأشعة التشخيصية (RIS)، والصيدلية</div><div class="page-hdr-sub">تعمل كأقسام مدمجة داخل المستشفى أو كمنظومات مستقلة بالكامل</div></div>
       </div>
-      <div class="page-badge">القرار التنفيذي والتشغيل</div>
+      <div class="page-badge">الأقسام التشخيصية</div>
     </div>
 
-    <div class="sec-h">🔑 خريطة المستخدمين والصلاحيات (RBAC) — كل دور يعمل في واجهته المعزولة</div>
-    <table class="tbl">
-      <thead>
-        <tr><th style="width:24%">الدور الوظيفي</th><th>المهام والصلاحيات الرئيسية داخل النظام</th></tr>
-      </thead>
-      <tbody>
-        <tr><td><strong>مدير العيادات / المالك</strong></td><td>لوحة مؤشرات KPIs، التقرير اليومي على واتساب، مراجعة كل الفروع والعيادات، تعديل/حذف الإيرادات والمصروفات، وسجل التدقيق Audit Log.</td></tr>
-        <tr><td><strong>الاستقبال (Reception)</strong></td><td>قوائم العيادات اليومية والشهرية، Time Slots، تأكيد الحجوزات الأونلاين، توقيع الإقرارات، طباعة الإيصالات، وتقفيل الوردية.</td></tr>
-        <tr><td><strong>الطبيب / طب الأسنان</strong></td><td>ملف المريض 360°، توثيق SOAP &amp; BMI، أكواد ICD-10، صور قبل وبعد، مخطط 32 سن FDI، الروشتة AR/EN، وطلبات المعمل والأشعة.</td></tr>
-        <tr><td><strong>المحاسب والمدير المالي</strong></td><td>رفع الإكسل الشهري، إجراءات اليوم بيومه، مجمّع حالات الأطباء، رصيد الخزنة بالقرش، الفوترة الضريبية ZATCA، ومطالبات التأمين.</td></tr>
-        <tr><td><strong>المعمل / الأشعة / الصيدلية</strong></td><td>إدارة العينات والباركود وDelta Check وبوابة نتائج QR، جدولة أجهزة الأشعة وDICOM، وصرف الروشتات ومخازن FEFO.</td></tr>
-        <tr><td><strong>الموارد البشرية والمخازن</strong></td><td>رفع شيت البصمة إكسل، مسيّر الرواتب، نسب الأطباء، إدارة المخازن الأربعة والمشتريات والموردين والربط المباشر مع الخزنة.</td></tr>
-      </tbody>
-    </table>
+    <div class="mod-grid">
+      <div class="mod-card hl">
+        <h3><span>🔬 9. منظومة معامل التحاليل المتقدمة (LIS Pro — 200+ تحليل)</span><span class="mod-tag em">متكامل ومستقل</span></h3>
+        <ul>
+          <li><strong>كتالوج شامل لأكثر من 200 تحليل طبي:</strong> مزوّد بالمعدلات المرجعية الدقيقة حسب السن والنوع، ووحدات القياس، وتعليمات التحضير، مع مرونة إضافة وتعديل الأسعار.</li>
+          <li><strong>إدارة دورة العينة الكاملة والباركود الحراري:</strong> استقبال طلبات الأطباء أو Walk-In، تحديد ألوان أنابيب السحب (EDTA بنفسجي • SST أصفر • Citrate أزرق)، طباعة ملصقات باركود العينات، وتتبع الحالة (تم السحب ← قيد التحليل ← معتمد).</li>
+          <li><strong>قياس زمن إخراج النتيجة (TAT) وDelta Check والقيم الحرجة:</strong> حساب تلقائي لسرعة إخراج النتيجة، مقارنة تلقائية مع نتائج المريض السابقة (Delta Check)، وإنذار أحمر فوري عند تسجيل أي قيمة حرجة (Critical / Panic Value).</li>
+          <li><strong>التقرير المجمّع وبوابة النتائج بالـ QR وواتساب:</strong> طباعة تقرير معمل احترافي A4 يجمع تحاليل المريض بوضوح، مع رابط أو QR Code يفتح منه المريض النتيجة فور اعتمادها وإشعار فوري على واتساب.</li>
+          <li><strong>حسابات المعمل ومخزن الكواشف:</strong> متابعة إيرادات المعمل، نسب إحالة الأطباء، واستهلاك الكواشف والأنابيب وتواريخ صلاحيتها.</li>
+        </ul>
+      </div>
 
-    <div class="sec-h">🏆 مقارنة صريحة وموضوعية بأشهر أنظمة السوق المصري والخليجي</div>
+      <div class="mod-card sky">
+        <h3><span>🩻 10. منظومة الأشعة التشخيصية (RIS — 170+ فحص أشعة)</span><span class="mod-tag">170+ فحص + DICOM</span></h3>
+        <ul>
+          <li><strong>تغطية كافة وحدات الأشعة:</strong> الرنين المغناطيسي (MRI)، الأشعة المقطعية (CT)، السونار، الدوبلر، الإيكو، الأشعة السينية (X-Ray)، الماموجرام، وبانوراما الأسنان.</li>
+          <li><strong>جدولة الأجهزة لمنع تضارب المواعيد:</strong> تنظيم جدول كل جهاز على حدة لتفادي تكدس المرضى وتعظيم استغلال الأجهزة اليومي.</li>
+          <li><strong>بروتوكول أمان الصبغة (Contrast Safety Checklist):</strong> قائمة فحص إلزامية قبل الحقن تشمل وظائف الكلى (Creatinine)، ساعات الصيام، وحساسية الصبغة لضمان أقصى معايير سلامة المرضى.</li>
+          <li><strong>قوالب التقارير الإشعاعية الجاهزة وروابط DICOM Viewer:</strong> تسريع كتابة واعتماد تقارير الاستشاريين مع إرفاق الصور أو روابط الـ DICOM لتظهر فوراً في ملف المريض وشاشة الطبيب وبوابة المريض.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card">
+        <h3><span>💊 11. بوابة الصيدلية الداخلية وصرف الروشتات الإلكترونية</span><span class="mod-tag">ربط مباشر بالروشتة</span></h3>
+        <ul>
+          <li><strong>استقبال فوري لروشتات الأطباء:</strong> تظهر الروشتة الإلكترونية تلقائياً في شاشة الصيدلي دون الحاجة لقراءة خط اليد أو أخطاء الصرف.</li>
+          <li><strong>خصم تلقائي من الرصيد وسياسة FEFO:</strong> صرف الدواء بالأقدم صلاحية أولاً مع تنبيه فوري للنواقص والأدوية قريبة الانتهاء.</li>
+          <li><strong>فواتير الصيدلية وإقفال الوردية:</strong> إصدار إيصال صرف حراري أو A4 وترحيل المبيعات مباشرة إلى الخزنة والمحاسبة، مع إمكانية تشغيل الصيدلية كبوابة مستقلة تماماً.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="page-ftr">
+    <span>AL WAGIH MEDICAL ERP v4.20 — الدليل التفصيلي للمميزات</span>
+    <span>صفحة 4 من 8 • المعامل LIS والأشعة RIS والصيدلية</span>
+  </div>
+</section>
+
+<!-- ==================== PAGE 5: PACKAGES, SMART CRM, OWNER DIGEST & CALL CENTER ==================== -->
+<section class="page">
+  <div class="page-top-stripe"></div>
+  <div>
+    <div class="page-hdr">
+      <div class="page-hdr-brand">
+        <div class="logo-box"><svg width="18" height="18" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div><div class="page-hdr-name">القسم الرابع: منظومة مضاعفة الأرباح (الباقات • CRM • المالك • الكول سنتر)</div><div class="page-hdr-sub">أدوات تسويق وتشغيل حقيقية تحوّل السيستم من مصروف إلى مصدر ربح</div></div>
+      </div>
+      <div class="page-badge">النمو والمبيعات</div>
+    </div>
+
+    <div class="mod-grid">
+      <div class="mod-card hl">
+        <h3><span>🎁 12. محرّك باقات الجلسات والتقسيط الآلي (Session Packages &amp; Installments)</span><span class="mod-tag em">زيادة السيولة النقدية</span></h3>
+        <ul>
+          <li><strong>مثالي لعيادات الليزر، الجلدية، التجميل، العلاج الطبيعي، التخسيس، وتقويم الأسنان:</strong> إنشاء وبيع باقات (6 / 8 / 12 / 20 جلسة) بدفعة كاملة أو نظام أقساط مرن.</li>
+          <li><strong>خصم تلقائي لرصيد الجلسات بضغطة زر:</strong> عند حضور المريض يُسجّل استخدام الجلسة مع التاريخ واسم الأخصائي والرصيد المتبقي بدقة كاملة.</li>
+          <li><strong>تنبيهات التجديد المبكر:</strong> ينبّه النظام موظف الاستقبال وخدمة العملاء قبل آخر جلستين لتجديد الباقة وزيادة مبيعات المركز.</li>
+          <li><strong>فصل محاسبي احترافي بين الإيراد المحقق والمؤجل:</strong> يفرّق تلقائياً بين <strong>الإيراد المحقق (Realized Revenue)</strong> للجلسات المنفّذة و<strong>الإيراد المؤجل (Deferred Revenue)</strong> للجلسات المتبقية، مع ترحيل فوري لكل قسط محصّل إلى الخزنة.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card sky">
+        <h3><span>💬 13. مركز الـ CRM الذكي وتقليل الغياب وتقييمات Google Maps</span><span class="mod-tag">يقلل الغياب 40%</span></h3>
+        <ul>
+          <li><strong>تذكيرات مواعيد الغد عبر واتساب بضغطة زر:</strong> يجمع النظام تلقائياً كل مواعيد الغد ويجهّز رسالة أنيقة تتضمن اسم المريض، الطبيب، الساعة، ورابط موقع المركز على خرائط جوجل — مما يقلل نسبة الغياب (No-Show) حتى 40%.</li>
+          <li><strong>استرجاع المرضى المنقطعين (Inactive Patient Recall):</strong> كشف تلقائي للمرضى الذين لم يزوروا المركز منذ فترة أو أوشكت باقاتهم على الانتهاء لإرسال رسائل متابعة وعروض خاصة تعيدهم للمركز.</li>
+          <li><strong>محرّك رفع تقييم Google Maps تلقائياً:</strong> إرسال رسالة شكر لطيفة بعد الزيارة تحتوي رابط التقييم المباشر للمركز على Google Maps لرفع ترتيب المركز وجذب مرضى جدد مجاناً.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card hl">
+        <h3><span>📱 14. التقرير التنفيذي اليومي للمالك على واتساب (Owner Daily Executive Digest)</span><span class="mod-tag em">متابعة من أي مكان</span></h3>
+        <ul>
+          <li><strong>صورة يومية كاملة في 10 ثوانٍ:</strong> كارت تنفيذي جاهز يجمع: إجمالي الإيرادات، المحصّل الفعلي، المصروفات، رصيد الخزنة الحالي، عدد الحالات المؤكدة والمرضى الجدد، وأعلى طبيب إنتاجية خلال اليوم.</li>
+          <li><strong>إرسال مباشر لواتساب المالك أو طباعة A4:</strong> يُرسل بضغطة زر واحدة عند إقفال اليوم، ليطمئن صاحب المركز على أدق الأرقام حتى لو كان خارج البلاد.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card">
+        <h3><span>🎧 15. بوابة الكول سنتر وخدمة العملاء (Call Center &amp; Zero No-Show)</span><span class="mod-tag">متابعة العملاء والـ Leads</span></h3>
+        <ul>
+          <li><strong>تسجيل الحجوزات الهاتفية وتحويلها لحظياً للاستقبال:</strong> متابعة استفسارات الأسعار ومواعيد الأطباء والتعاقدات وإدراج الحجز مباشرة في قوائم العيادات.</li>
+          <li><strong>إدارة عملاء إعلانات السوشيال ميديا (CRM Leads):</strong> متابعة كل عميل محتمل من أول اتصال حتى تحويله لحجز مؤكد وقياس معدل التحويل (Conversion Rate) ورضا المرضى (NPS) وحل الشكاوى.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="page-ftr">
+    <span>AL WAGIH MEDICAL ERP v4.20 — الدليل التفصيلي للمميزات</span>
+    <span>صفحة 5 من 8 • باقات الجلسات والـ CRM وملخص المالك والكول سنتر</span>
+  </div>
+</section>
+
+<!-- ==================== PAGE 6: GULF ZATCA, FINANCE, EXCEL, TREASURY & INSURANCE ==================== -->
+<section class="page">
+  <div class="page-top-stripe"></div>
+  <div>
+    <div class="page-hdr">
+      <div class="page-hdr-brand">
+        <div class="logo-box"><svg width="18" height="18" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div><div class="page-hdr-name">القسم الخامس: الجاهزية الخليجية (ZATCA &amp; VAT) والمركز المالي والمحاسبة</div><div class="page-hdr-sub">ضبط مالي وإداري متكامل بمطابقة 100% ومناسب لمصر والسعودية والإمارات والخليج</div></div>
+      </div>
+      <div class="page-badge">المالية والخليج</div>
+    </div>
+
+    <div class="mod-grid">
+      <div class="mod-card hl">
+        <h3><span>🌍 16. محرّك الجاهزية الخليجية والدولية (8 عملات + VAT + ZATCA QR)</span><span class="mod-tag em">متوافق مع الخليج 100%</span></h3>
+        <ul>
+          <li><strong>تبديل فوري بين 8 أسواق وعملات لكل فرع:</strong> مصر (EGP) • السعودية (SAR) • الإمارات (AED) • الكويت (KWD) • قطر (QAR) • عُمان (OMR) • البحرين (BHD) • والدولار الأمريكي (USD) بكسور العملة الدقيقة.</li>
+          <li><strong>احتساب دقيق لضريبة القيمة المضافة (VAT Engine):</strong> يدعم التسعير الشامل للضريبة (Inclusive)، وغير الشامل (Exclusive)، والإعفاء الضريبي للمواطن السعودي (0%) مع فصل إجمالي الضريبة المحصّلة في تقارير المحاسب.</li>
+          <li><strong>فاتورة ضريبية مبسطة ثنائية اللغة وباركود ZATCA Phase-1 TLV QR:</strong> توليد مشفّر 100% Offline (وفق معيار ISO/IEC 18004 وهيئة الزكاة والضريبة والجمارك السعودية) يظهر مباشرة على الفاتورة المطبوعة A4 والحرارية 80mm.</li>
+          <li><strong>إدارة طابعات الشبكة الحرارية والورقية:</strong> ربط مرن لطابعات الإيصالات الحرارية (80mm/58mm) وطابعات A4/A5 عبر الشبكة المحلية لكل مستخدم.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card sky">
+        <h3><span>📊 17. استيراد الإكسل الشهري، إجراءات اليوم بيومه، ومجمّع حالات الأطباء</span><span class="mod-tag">وداعاً لأخطاء الإكسل</span></h3>
+        <ul>
+          <li><strong>قراءة ذكية لشيتات Excel (الإيرادات والمصروفات):</strong> ارفع شيت شغل الشهر (متعدد الأوراق) وشيت المصروفات مع قراءة تلقائية لتواريخ إكسل والأرقام العربية ليسمّع تلقائياً في المحاسب ومدير العيادات والخزنة.</li>
+          <li><strong>تقرير «إجراءات اليوم بيومه» و«مجمّع حالات كل طبيب»:</strong> تفصيل فوري لكل يوم على حدة + إجمالي عدد حالات كل طبيب مقسّمة بدقة إلى (🩺 كشف • 🔁 متابعة • ⚡ جلسات) وقيمة إيراد كل طبيب.</li>
+          <li><strong>استوديو التقارير المخصصة (يومي / شهري / فترة / 12 شهر):</strong> مقارنة تفصيلية لأشهر السنة الـ 12 + اختيار دقيق لنطاق الحالات (حالات التأكيد فقط • حجز جلسات اليوم • الكل) مع طباعة A4 وتصدير Excel.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card">
+        <h3><span>🏦 18. معادلة رصيد الخزنة الفعلي، الصلاحيات المالية، والتعاقدات والمطالبات</span><span class="mod-tag">رقابة مالية صارمة</span></h3>
+        <ul>
+          <li><strong>معادلة الخزنة المعتمدة (دقة 100%):</strong> (الرصيد الافتتاحي + المحصّل الفعلي كاش/فيزا/محافظ − إجمالي المصروفات) مع فصل الدرج النقدي عن التحصيل الإلكتروني وتحديث لحظي عند كل عملية.</li>
+          <li><strong>صلاحية تعديل وحذف الإيرادات والمصروفات للإدارة والمحاسب فقط:</strong> إمكانية مراجعة وتصحيح أي قيد في أي يوزر مع تسجيل السبب واسم المستخدم والتوقيت تلقائياً في سجل التدقيق (Audit Log).</li>
+          <li><strong>تعدد لوائح الأسعار والمطالبات والمرفوضات (Insurance Claims):</strong> فصل أسعار الكاش عن شركات التأمين والنقابات، حساب نسبة التحمل (Co-Pay)، تتبع الموافقات المسبقة، تجميع المطالبة الشهرية لكل شركة، وتسجيل التحصيل وأسباب الرفض.</li>
+          <li><strong>لوحة مؤشرات الأداء التنفيذية (Executive KPIs):</strong> مقارنة إيراد الكاش مقابل التعاقدات، إيراد كل قسم وفرع، نسب الغياب (No-Show)، ومتوسط وقت الانتظار والـ TAT.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="page-ftr">
+    <span>AL WAGIH MEDICAL ERP v4.20 — الدليل التفصيلي للمميزات</span>
+    <span>صفحة 6 من 8 • الجاهزية الخليجية والمحاسبة والإكسل والتعاقدات</span>
+  </div>
+</section>
+
+<!-- ==================== PAGE 7: HR, COMMISSIONS, WAREHOUSES, MULTI-BRANCH & SECURITY ==================== -->
+<section class="page">
+  <div class="page-top-stripe"></div>
+  <div>
+    <div class="page-hdr">
+      <div class="page-hdr-brand">
+        <div class="logo-box"><svg width="18" height="18" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div><div class="page-hdr-name">القسم السادس: الموارد البشرية، المخازن، تعدد الفروع، والأمان والحوكمة</div><div class="page-hdr-sub">إدارة مؤسسية محكمة تمنع الهالك والتلاعب وتدعم التوسع لأي عدد من الفروع</div></div>
+      </div>
+      <div class="page-badge">الموارد والأمان</div>
+    </div>
+
+    <div class="mod-grid">
+      <div class="mod-card hl">
+        <h3><span>👥 19. الموارد البشرية (HR)، شيت البصمة Excel، ونسب الأطباء</span><span class="mod-tag em">أتمتة كاملة للرواتب</span></h3>
+        <ul>
+          <li><strong>استيراد شيت جهاز البصمة من Excel:</strong> رفع ملف الحضور والانصراف الشهري لحساب أيام الحضور، الغياب، التأخيرات، والإضافي تلقائياً وحفظها بملف كل موظف.</li>
+          <li><strong>مسيّر الرواتب الشهري وقسائم القبض:</strong> دمج الراتب الأساسي، الإضافي، المكافآت، السلف، والجزاءات لإصدار مسيّر رواتب رسمي معتمد جاهز للطباعة والتصدير إلى Excel.</li>
+          <li><strong>حساب نسب ومستحقات الأطباء (كاش + تعاقد + تحويلات):</strong> احتساب تلقائي لنسبة الطبيب (نسبة مئوية % أو مبلغ ثابت) من الكشوفات والجلسات وتحويلات المعمل والأشعة وإصدار كشف مستحقات رسمي للصرف دون أي إكسل خارجي.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card">
+        <h3><span>📦 20. المخازن الأربعة (FEFO) وإدارة المشتريات والموردين</span><span class="mod-tag">منع الهالك والنواقص</span></h3>
+        <ul>
+          <li><strong>4 مخازن فرعية متخصصة:</strong> (1) المخزن الطبي الرئيسي • (2) مستلزمات العيادات والأسنان • (3) كواشف وأنابيب المعمل • (4) الصيدلية وأفلام الأشعة.</li>
+          <li><strong>سياسة الصلاحية FEFO (الأقرب انتهاءً يُصرف أولاً):</strong> تتبع رقم التشغيلة وتاريخ الصلاحية مع تنبيهات تلقائية عند اقتراب النقص (حد إعادة الطلب) أو قرب انتهاء الصلاحية.</li>
+          <li><strong>دورة المشتريات الكاملة:</strong> طلب شراء (PR) ← عرض سعر (RFQ) ← أمر شراء (PO) ← إذن استلام مخزني (GRN) ← مطابقة فاتورة المورد والربط التلقائي مع مصروفات الخزنة بدون أرصدة وهمية.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card sky">
+        <h3><span>🏢 21. تعدد الفروع المعزولة 100%، الصلاحيات (RBAC)، والأمان (Security Shield)</span><span class="mod-tag">Multi-Tenant &amp; AES-256</span></h3>
+        <ul>
+          <li><strong>هيكلة متعددة الفروع والمنشآت معزولة 100%:</strong> إضافة أي عدد من الفروع تحت نفس الإدارة مع فصل كامل لبيانات المرضى والخزنة والمخازن والمستخدمين والعملة لكل فرع.</li>
+          <li><strong>أيقونة «🧭 صلاحياتي» العلوية المنظمة + دليل تشغيل (SOP) لكل يوزر:</strong> واجهة نظيفة وغير مزدحمة؛ كل مستخدم يجد كافة أدواته ومهامه اليومية المرتبة بخطوات واضحة (1 ← 2 ← 3) من قائمة واحدة في الشريط العلوي.</li>
+          <li><strong>سجل التدقيق والرقابة الشامل (Audit Log):</strong> توثيق غير قابل للتلاعب لكل عملية تعديل أو حذف أو خصم أو مرتجع أو إلغاء فاتورة أو إقفال وردية باسم المستخدم والوقت والسبب.</li>
+          <li><strong>درع الأمان والنسخ الاحتياطي المشفّر (AES-256):</strong> قفل تلقائي للشاشة عند الخمول، حماية كلمات المرور، صلاحيات متدرجة لإنشاء واعتماد الحسابات، وخزنة نسخ احتياطي مشفّرة لحفظ واستعادة البيانات بأمان تام.</li>
+        </ul>
+      </div>
+
+      <div class="mod-card">
+        <h3><span>🔑 ملخص الصلاحيات والأدوار الـ 15 داخل النظام (RBAC)</span><span class="mod-tag">كل دور بواجهته</span></h3>
+        <table class="tbl" style="margin:4px 0 0;">
+          <thead><tr><th style="width:24%">الدور الوظيفي</th><th>المهام والصلاحيات الأساسية</th></tr></thead>
+          <tbody>
+            <tr><td><strong>مدير العيادات / المالك / السوبر أدمن</strong></td><td>لوحة KPIs، الفروع المعزولة، التقرير اليومي للمالك، تعديل/حذف القيود، منح الصلاحيات، المرور الفوري لأي يوزر، وAudit Log.</td></tr>
+            <tr><td><strong>الاستقبال ومدير الريسبشن</strong></td><td>القوائم اليومية والشهرية، Time Slots، تأكيد الحجز الأونلاين، Q-System، التوقيع الإلكتروني، الإيصالات، وتقفيل الوردية.</td></tr>
+            <tr><td><strong>الطبيب / طبيب الأسنان</strong></td><td>ملف المريض 360°، SOAP &amp; BMI، ICD-10/CPT، صور قبل/بعد، مخطط 32 سن، الروشتة AR/EN، وطلبات المعمل والأشعة والنداء الصوتي.</td></tr>
+            <tr><td><strong>المحاسب والمدير المالي</strong></td><td>شيت الإكسل الشهري، إجراءات اليوم بيومه، مجمّع الأطباء، الخزنة، ضريبة VAT وZATCA، مطالبات التأمين، والتقارير الـ 12 شهراً.</td></tr>
+            <tr><td><strong>المعمل / الأشعة / الصيدلية / المخازن / HR / الكول سنتر</strong></td><td>كل قسم يعمل في بوابته المستقلة المتصلة لحظياً بالخزنة وملف المريض (عينات وباركود، DICOM، FEFO، بصمة ورواتب، ومتابعة الـ Leads).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="page-ftr">
+    <span>AL WAGIH MEDICAL ERP v4.20 — الدليل التفصيلي للمميزات</span>
+    <span>صفحة 7 من 8 • الموارد البشرية والمخازن والفروع والأمان</span>
+  </div>
+</section>
+
+<!-- ==================== PAGE 8: DETAILED COMPETITOR ADVANTAGE + 72-HOUR LAUNCH ==================== -->
+<section class="page">
+  <div class="page-top-stripe"></div>
+  <div>
+    <div class="page-hdr">
+      <div class="page-hdr-brand">
+        <div class="logo-box"><svg width="18" height="18" viewBox="0 0 32 32" fill="none"><path d="M16 5v22M5 16h22" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></div>
+        <div><div class="page-hdr-name">القسم السابع: لماذا يتفوّق «Al Wagih Medical ERP» على كل أنظمة السوق؟</div><div class="page-hdr-sub">شرح موضوعي ومقارنة صريحة مع Odoo وCodeZone وVezeeta وبرامج سطح المكتب والأنظمة الأجنبية</div></div>
+      </div>
+      <div class="page-badge">التفوّق التنافسي والقرار</div>
+    </div>
+
+    <div class="sec-h">🎯 شرح مميزات النظام وتفوّقه المباشر أمام أشهر 4 فئات منافسة في مصر والخليج</div>
+    <div class="comp-grid">
+      <div class="comp-card">
+        <h4>1️⃣ أمام أنظمة ERP العامة مثل Odoo (أودو):</h4>
+        <p><strong>Odoo</strong> نظام تجاري عام غير متخصص طبياً؛ يحتاج شهوراً من التخصيص المكلف (35–90 ألف ريال) لإضافة معمل وأشعة وروشتة ومخطط أسنان وQ-System وباقات جلسات، وواجهته ثقيلة في الزحمة. أما <strong>Al Wagih ERP</strong> فجاهز طبياً بنسبة 100% من اليوم الأول، سريع في ساعات الذروة، ويوفر <strong>50% إلى 70%</strong> من التكلفة والوقت.</p>
+      </div>
+      <div class="comp-card">
+        <h4>2️⃣ أمام الأنظمة الطبية الكبرى مثل CodeZone:</h4>
+        <p>تتسم بتكلفة تأسيس مرتفعة جداً ورسوم إضافية لكل موديول أو فرع أو ميزة مثل الحجز الأونلاين أو التوقيع الإلكتروني أو صور قبل وبعد. بينما يقدّم <strong>Al Wagih ERP</strong> حزمة متكاملة واحدة تشمل <strong>8 عملات خليجية + ZATCA QR Offline + استيراد إكسل والبصمة + Q-System + CRM</strong> بمرونة أعلى وتكلفة استثمارية أقل بكثير.</p>
+      </div>
+      <div class="comp-card">
+        <h4>3️⃣ أمام منصات الحجز مثل Vezeeta و Clinido:</h4>
+        <p>منصات الحجز تركز على جلب الحجز مقابل <strong>عمولة شهرية أو على كل مريض</strong> وتفتقر لمنظومة ERP حقيقية (لا خزنة، لا معمل LIS، لا أشعة RIS، لا مخازن FEFO، لا بصمة ورواتب، لا فواتير ZATCA). نظامنا يمنحك <strong>بوابة حجز أونلاين وQR باسم مركزك بعمولة 0%</strong> بالإضافة لنظام إداري ومالي وطبي شامل.</p>
+      </div>
+      <div class="comp-card">
+        <h4>4️⃣ أمام برامج سطح المكتب (Desktop) والأنظمة الأجنبية:</h4>
+        <p>برامج الديسكتوب مقيدة بجهاز واحد ومعرضة لتلف الهارد والفيروسات، والأنظمة الأجنبية ضعيفة في العربية والـ RTL وتقفيل الوردية وإكسل البصمة. أما <strong>Al Wagih ERP</strong> فسحابي عصري يعمل من أي جهاز وموبايل، عربي RTL أصيل وثنائي اللغة AR/EN، وبُني بخبرة 11 عاماً في السوق الطبي العربي.</p>
+      </div>
+    </div>
+
+    <div class="sec-h">📊 جدول المقارنة الشاملة بين AL WAGIH MEDICAL ERP ومنافسي السوق</div>
     <table class="tbl">
       <thead>
         <tr>
-          <th style="width:34%">الميزة التشغيلية والمالية</th>
-          <th class="win">نظام الوجيه v4.19</th>
+          <th style="width:36%">المعيار التشغيلي والمالي</th>
+          <th class="win">AL WAGIH v4.20</th>
           <th class="c">Odoo (أودو)</th>
           <th class="c">CodeZone</th>
           <th class="c">Vezeeta / Clinido</th>
-          <th class="c">برامج Desktop</th>
+          <th class="c">Desktop ERP</th>
         </tr>
       </thead>
       <tbody>
-        <tr><td>جاهزية طبية شاملة (عيادات + معمل + أشعة + أسنان + SOAP)</td><td class="win">✅ جاهز من أول يوم</td><td class="c">⚠️ شهور تخصيص</td><td class="c">✅ بتكلفة عالية</td><td class="c">❌ حجوزات فقط</td><td class="c">⚠️ موديولات متفرقة</td></tr>
-        <tr><td>8 عملات خليجية + VAT + ZATCA QR + طباعة AR/EN + ICD-10</td><td class="win">✅ مدمج بضغطة زر</td><td class="c">⚠️ إضافات مدفوعة</td><td class="c">⚠️ حسب الباقة</td><td class="c">❌ غير مكتمل</td><td class="c">❌ غير مدعوم</td></tr>
-        <tr><td>حجز أونلاين بـ QR (0% عمولة) + توقيع إلكتروني + صور قبل وبعد</td><td class="win">✅ مدمج بالكامل</td><td class="c">❌ غير طبي أصلاً</td><td class="c">⚠️ إضافات مكلفة</td><td class="c">⚠️ عمولة حجز</td><td class="c">❌ غير متوفر</td></tr>
-        <tr><td>باقات الجلسات + CRM وتقييم Google + ملخص واتساب للمالك</td><td class="win">✅ تلقائي بالكامل</td><td class="c">❌ يحتاج برمجة</td><td class="c">⚠️ غير متكامل</td><td class="c">⚠️ محدود جداً</td><td class="c">❌ غير موجود</td></tr>
-        <tr><td>رفع الإكسل الشهري + مجمّع الأطباء + الخزنة + البصمة والرواتب</td><td class="win">✅ الكل في واحد</td><td class="c">⚠️ باقات غالية</td><td class="c">✅ Enterprise</td><td class="c">❌ غير موجود</td><td class="c">❌ برامج منفصلة</td></tr>
-        <tr><td>التكلفة السنوية وسرعة الاستخدام في ساعات الذروة</td><td class="win">🏆 الأوفر 50–70%</td><td class="c">❌ معقد وغالي</td><td class="c">⚠️ تأسيس مرتفع</td><td class="c">⚠️ عمولات مستمرة</td><td class="c">❌ مهدد بالفيروسات</td></tr>
+        <tr><td>جاهزية طبية كاملة (عيادات + معمل + أشعة + أسنان + صيدلية + SOAP)</td><td class="win">✅ جاهز من أول يوم</td><td class="c">⚠️ شهور تخصيص</td><td class="c">✅ بتكلفة عالية</td><td class="c">❌ حجوزات فقط</td><td class="c">⚠️ موديولات متفرقة</td></tr>
+        <tr><td>نظام دور ونداء صوتي مدمج للحالات (Q-System TV + تذاكر حرارية)</td><td class="win">✅ مدمج مجاناً</td><td class="c">❌ إضافة مكلفة</td><td class="c">⚠️ باقة إضافية</td><td class="c">❌ غير متوفر</td><td class="c">❌ برنامج منفصل</td></tr>
+        <tr><td>بوابة حجز أونلاين + QR باسم المركز بدون عمولة وسطاء (0%)</td><td class="win">✅ مدمج 0% عمولة</td><td class="c">⚠️ تطوير خارجي</td><td class="c">⚠️ إضافة مدفوعة</td><td class="c">⚠️ عمولة حجز</td><td class="c">❌ غير متوفر</td></tr>
+        <tr><td>8 عملات خليجية + VAT + باركود ZATCA QR Offline + أكواد ICD-10</td><td class="win">✅ بضغطة زر</td><td class="c">⚠️ إضافات مدفوعة</td><td class="c">⚠️ حسب الباقة</td><td class="c">❌ غير مكتمل</td><td class="c">❌ غير مدعوم</td></tr>
+        <tr><td>باقات جلسات وتقسيط + صور قبل وبعد + توقيع إلكتروني + تقييم Google</td><td class="win">✅ مدمج بالكامل</td><td class="c">❌ غير طبي أصلاً</td><td class="c">⚠️ غير متكامل</td><td class="c">⚠️ محدود جداً</td><td class="c">❌ غير موجود</td></tr>
+        <tr><td>استيراد إكسل الشهري + تقارير (التأكيد فقط / جلسات) + بصمة ورواتب</td><td class="win">✅ الكل في واحد</td><td class="c">⚠️ باقات غالية</td><td class="c">✅ Enterprise</td><td class="c">❌ غير موجود</td><td class="c">❌ برامج منفصلة</td></tr>
+        <tr><td>ملخص تنفيذي يومي على واتساب المالك + فروع معزولة + Audit Log</td><td class="win">✅ تلقائي ومؤمّن</td><td class="c">⚠️ تخصيص برمجي</td><td class="c">⚠️ باقات عليا</td><td class="c">❌ غير موجود</td><td class="c">❌ غير متوفر</td></tr>
+        <tr><td>سرعة التشغيل والتدريب والتكلفة الإجمالية للمركز الطبي</td><td class="win">🏆 72 ساعة • أوفر 60%</td><td class="c">❌ أشهر وتكلفة عالية</td><td class="c">⚠️ تأسيس مرتفع</td><td class="c">⚠️ عمولات مستمرة</td><td class="c">❌ معرض للأعطال</td></tr>
       </tbody>
     </table>
 
-    <div class="sec-h">⚡ خطة التأسيس والتشغيل الفعلي داخل مركزك (خلال 72 ساعة فقط)</div>
+    <div class="sec-h">⚡ خطة التأسيس والتشغيل الفعلي داخل مركزك (جاهز خلال 72 ساعة فقط)</div>
     <div class="timeline">
-      <div class="tl-box"><strong>اليوم الأول: التأسيس والهوية</strong><p>تخصيص النظام باسم وشعار المركز، تفعيل الاستضافة السحابية، وضبط الفروع والعيادات والأطباء والضريبة والطابعات.</p></div>
-      <div class="tl-box"><strong>اليوم الثاني: نقل البيانات والتدريب</strong><p>استيراد سجل المرضى ولائحة الأسعار من Excel، وتدريب عملي مباشر للاستقبال والأطباء والمحاسبة على كل خطوة.</p></div>
-      <div class="tl-box"><strong>اليوم الثالث: الانطلاق المباشر</strong><p>بدء العمل الحقيقي مع بوابة الحجز الأونلاين وبوستر الـ QR، ومتابعة فنية مباشرة لضمان استقرار التشغيل 100%.</p></div>
+      <div class="tl-box"><strong>اليوم الأول: التأسيس والهوية</strong><p>تجهيز النسخة السحابية المعزولة باسم وشعار المركز، ضبط الفروع والعيادات والأطباء والعملة والضريبة والطابعات.</p></div>
+      <div class="tl-box"><strong>اليوم الثاني: نقل البيانات والتدريب</strong><p>استيراد سجل المرضى ولائحة الأسعار من Excel، وتدريب عملي مباشر للاستقبال والأطباء والمحاسبة والمعمل.</p></div>
+      <div class="tl-box"><strong>اليوم الثالث: الانطلاق المباشر</strong><p>تشغيل فعلي كامل مع Q-System وبوابة الحجز الأونلاين وبوستر الـ QR، ومتابعة تشغيلية مباشرة لاستقرار العمل 100%.</p></div>
     </div>
 
     <div class="cta-box">
       <div>
-        <h4>🚀 جرّب النظام الحي وشاهد الفيديو التعريفي بالصوت الآن</h4>
+        <h4>🚀 احجز عرضاً حياً (Demo) واستشارة تشغيلية مجانية لمركزك الآن</h4>
         <p>النظام جاهز للتخصيص الفوري بهوية مركزك الطبي أو مستشفاك في مصر والخليج • دعم فني مستمر وتحديثات مجانية.</p>
       </div>
       <div class="cta-pill">al-wagih-clinic.vercel.app</div>
     </div>
   </div>
-
   <div class="page-ftr">
-    <span>نظام الوجيه الطبي المتكامل — Al Wagih Medical ERP v4.19</span>
-    <span>صفحة 5 من 5 • الفيديو التعريفي: /presentation/ • عرض السعر: /presentation/proposal.html</span>
+    <span>AL WAGIH MEDICAL ERP v4.20 — خبرة +11 عاماً في الإدارة والتشغيل الطبي (PMO)</span>
+    <span>صفحة 8 من 8 • الفيديو: /presentation/ • عرض السعر: /presentation/proposal.html</span>
   </div>
 </section>
 
