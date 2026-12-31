@@ -9,6 +9,7 @@
 
 const DailyReportCenter = {
     _state: {
+        period: 'daily',             // 'daily' | 'weekly' | 'monthly'
         scope: 'confirmed_only',     // 'confirmed_only' | 'sessions_today' | 'all_today'
         sessionSubFilter: 'all',     // 'all' | 'pending' | 'confirmed'
         date: '',
@@ -17,6 +18,22 @@ const DailyReportCenter = {
         includeDoctors: true,
         includeProcedures: true,
         printFormat: 'a4'            // 'a4' | 'thermal'
+    },
+
+    _matchPeriod(isoDate, anchorDate, period = 'daily') {
+        const d = this._normDate(isoDate);
+        if (!d) return false;
+        if (period === 'monthly') return d.slice(0, 7) === anchorDate.slice(0, 7);
+        if (period === 'weekly') {
+            const p = anchorDate.split('-').map(Number);
+            const dt = new Date(p[0], p[1] - 1, p[2]);
+            const diffToSat = (dt.getDay() + 1) % 7;
+            const sat = new Date(dt); sat.setDate(dt.getDate() - diffToSat);
+            const fri = new Date(sat); fri.setDate(sat.getDate() + 6);
+            const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+            return d >= fmt(sat) && d <= fmt(fri);
+        }
+        return d === anchorDate;
     },
 
     _todayStr() {
@@ -137,16 +154,17 @@ const DailyReportCenter = {
     },
 
     /**
-     * تجميع وتوحيد كافة حالات اليوم المختار من كل مصادر الفرع النشط مع منع التكرار
+     * تجميع وتوحيد كافة حالات الفترة المختارة (يومي / أسبوعي / شهري) من كل مصادر الفرع النشط مع منع التكرار
      */
-    collectDayData(targetDate) {
+    collectDayData(targetDate, periodMode = null) {
         const dateStr = this._normDate(targetDate) || this._todayStr();
+        const period = periodMode || this._state.period || 'daily';
         const seen = new Map();
         const allCases = [];
 
         const pushCase = (norm) => {
             if (!norm || this._isCancelled(norm.status)) return;
-            if (norm.date !== dateStr) return;
+            if (!this._matchPeriod(norm.date, dateStr, period)) return;
             const key = norm.code
                 ? `code:${String(norm.code).trim().toLowerCase()}`
                 : `fp:${norm.patient_name}|${norm.procedure_name}|${norm.doctor_name}|${norm.gross}`;
@@ -289,8 +307,42 @@ const DailyReportCenter = {
             });
         });
 
-        // 5. مصروفات اليوم المختار
+        // 4.5 مبيعات الصيدلية (Pharmacy POS)
+        const pharmSales = this._safeJson(this._storageKey('alwagih_pharmacy_sales'), []);
+        const pharmFallback = pharmSales.length ? pharmSales : this._safeJson('alwagih_pharmacy_sales', []);
+        (Array.isArray(pharmFallback) ? pharmFallback : []).forEach((s, idx) => {
+            const d = this._normDate(s.date || s.created_at);
+            const gross = Number(s.total ?? s.amount ?? s.grand_total ?? 0);
+            if (gross <= 0) return;
+            const paid = Number(s.paid ?? gross);
+            pushCase({
+                code: s.invoice_no || s.id || `PH-${idx + 1}`,
+                date: d,
+                time: s.time || '',
+                patient_name: s.patient_name || s.customer_name || 'عميل صيدلية',
+                patient_phone: s.patient_phone || '',
+                clinic_name: 'الصيدلية (Pharmacy POS)',
+                doctor_name: s.pharmacist || 'الصيدلي',
+                procedure_name: s.items_summary || s.drug_name || 'صرف أدوية / مبيعات صيدلية',
+                kind: 'exam',
+                status: 'completed',
+                isConfirmed: true,
+                payment_method: s.payment_method || 'كاش',
+                gross,
+                paid,
+                company_claim: Number(s.company_claim || 0),
+                remaining: Math.max(0, gross - paid),
+                source: 'pharmacy'
+            });
+        });
+
+        // 5. مصروفات الفترة المختارة (شامل alwagih_local_expenses الخاص بـ SheetsSync!)
+        const syncExps = (typeof SheetsSync !== 'undefined' && typeof SheetsSync.getAllExpenses === 'function')
+            ? (SheetsSync.getAllExpenses() || [])
+            : [];
         const expSources = [
+            ...syncExps,
+            ...this._safeJson(this._storageKey('alwagih_local_expenses'), []),
             ...this._safeJson(this._storageKey('alwagih_expenses'), []),
             ...this._safeJson(this._storageKey('alwagih_sheets_local_expenses'), []),
             ...this._safeJson(this._storageKey('alwagih_sheet_expenses_cache_v1'), [])
@@ -300,7 +352,7 @@ const DailyReportCenter = {
         expSources.forEach((e, idx) => {
             if (!e) return;
             const d = this._normDate(e.date || e.expense_date || e.created_at);
-            if (d !== dateStr) return;
+            if (!this._matchPeriod(d, dateStr, period)) return;
             const key = e.id ? `id:${e.id}` : `fp:${e.description || e.title || ''}|${e.amount || 0}|${d}`;
             if (expSeen.has(key)) return;
             expSeen.add(key);
@@ -496,10 +548,18 @@ const DailyReportCenter = {
                     <button type="button" onclick="DailyReportCenter.setSessionSubFilter('confirmed')" id="drc-sub-confirmed" class="px-3 py-1 rounded-xl font-bold border">✅ جلسات مؤكدة فقط</button>
                 </div>
 
-                <!-- 2. التاريخ والعيادة وخيارات الطباعة -->
-                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <!-- 2. الفترة والتاريخ والعيادة وخيارات الطباعة -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
                     <div>
-                        <label class="block font-black text-slate-700 dark:text-slate-300 mb-1">📅 تاريخ التقرير</label>
+                        <label class="block font-black text-slate-700 dark:text-slate-300 mb-1">🗓️ فترة التجميع</label>
+                        <select id="drc-period-select" onchange="DailyReportCenter.setPeriod(this.value)" class="w-full px-3 py-2 rounded-xl border border-teal-400 dark:border-teal-700 bg-white dark:bg-slate-900 font-black text-teal-800 dark:text-teal-300">
+                            <option value="daily" ${this._state.period === 'daily' ? 'selected' : ''}>📅 تجميع يومي (يوم واحد)</option>
+                            <option value="weekly" ${this._state.period === 'weekly' ? 'selected' : ''}>📆 تجميع أسبوعي (سبت ← جمعة)</option>
+                            <option value="monthly" ${this._state.period === 'monthly' ? 'selected' : ''}>🗓️ تجميع شهري (الشهر بالكامل)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-black text-slate-700 dark:text-slate-300 mb-1">📅 التاريخ المرجعي</label>
                         <input type="date" id="drc-date-input" value="${this._state.date}" onchange="DailyReportCenter.setDate(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold">
                     </div>
                     <div>
@@ -544,6 +604,11 @@ const DailyReportCenter = {
 
     closeModal() {
         document.getElementById('drc-daily-report-modal')?.classList.add('hidden');
+    },
+
+    setPeriod(p) {
+        this._state.period = ['daily', 'weekly', 'monthly'].includes(p) ? p : 'daily';
+        this.refreshPreview();
     },
 
     setScope(scope) {

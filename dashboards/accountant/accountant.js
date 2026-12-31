@@ -114,7 +114,7 @@ const AccountantApp = {
         if (storedAppts) {
             try {
                 const appts = JSON.parse(storedAppts);
-                appts.filter(a => !a.from_google_sheet && !String(a.id).startsWith('10')).forEach(a => {
+                appts.filter(a => !a.from_google_sheet).forEach(a => {
                     const code = a.booking_code || a.id;
                     if (!this.financialRecords.some(r => r.id === code)) {
                         this.financialRecords.unshift({
@@ -166,31 +166,62 @@ const AccountantApp = {
         this.updateFinancialKPIs();
     },
 
+    _periodBreakdownMode: 'daily',
+
+    switchPeriodBreakdown(mode = 'daily') {
+        this._periodBreakdownMode = mode;
+        ['daily', 'weekly', 'monthly'].forEach(m => {
+            const btn = document.getElementById(`acc-pb-btn-${m}`);
+            if (!btn) return;
+            btn.className = m === mode
+                ? 'btn-press px-2.5 py-1 rounded-xl text-[11px] font-black bg-sky-600 text-white shadow-sm'
+                : 'btn-press px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+        });
+        const colLbl = document.getElementById('acc-pb-col-label');
+        if (colLbl) colLbl.textContent = mode === 'weekly' ? 'الأسبوع (سبت ← جمعة)' : (mode === 'monthly' ? 'الشهر' : 'التاريخ');
+        this.renderDailyBreakdownTable();
+    },
+
     renderDailyBreakdownTable() {
         const tbody = document.getElementById('acc-daily-breakdown-tbody');
-        if (!tbody || !this.sheetBundle) return;
-        const rows = this.sheetBundle.dailyBreakdown || [];
+        if (!tbody) return;
+        const exact = (typeof SheetsSync !== 'undefined' && typeof SheetsSync.computeExactFinancialSummary === 'function')
+            ? SheetsSync.computeExactFinancialSummary()
+            : null;
+        const mode = this._periodBreakdownMode || 'daily';
+        let rows = [];
+        if (mode === 'weekly') {
+            rows = (exact && exact.weeklyBreakdown) || (this.sheetBundle && this.sheetBundle.weeklyBreakdown) || [];
+        } else if (mode === 'monthly') {
+            rows = (exact && exact.monthlyBreakdown) || (this.sheetBundle && this.sheetBundle.monthlyBreakdown) || [];
+        } else {
+            rows = (exact && exact.dailyBreakdown) || (this.sheetBundle && this.sheetBundle.dailyBreakdown) || [];
+        }
+        const unitLabel = mode === 'weekly' ? 'أسبوع' : (mode === 'monthly' ? 'شهر' : 'يوم');
         if (rows.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">لا توجد بيانات يومية</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">لا توجد بيانات مؤكدة في هذه الفترة</td></tr>`;
             return;
         }
-        const totRev = rows.reduce((s, r) => s + r.revenue, 0);
-        const totExp = rows.reduce((s, r) => s + r.expenses, 0);
+        const totRev = rows.reduce((s, r) => s + Number(r.revenue || 0), 0);
+        const totExp = rows.reduce((s, r) => s + Number(r.expenses || 0), 0);
         tbody.innerHTML = `
             <tr class="bg-slate-100 font-black">
-                <td class="py-2 px-3">الإجمالي (${rows.length} يوم)</td>
+                <td class="py-2 px-3">الإجمالي (${rows.length} ${unitLabel})</td>
                 <td class="py-2 px-3 font-mono text-emerald-700">${totRev.toLocaleString()} ج.م</td>
                 <td class="py-2 px-3 font-mono text-rose-600">${totExp.toLocaleString()} ج.م</td>
                 <td class="py-2 px-3 font-mono text-sky-700">${(totRev - totExp).toLocaleString()} ج.م</td>
             </tr>
-        ` + rows.map(d => `
+        ` + rows.map(d => {
+            const label = mode === 'weekly' ? d.weekLabel : (mode === 'monthly' ? d.month : d.date);
+            const cnt = d.casesCount ? ` <span class="text-[10px] text-slate-400">(${d.casesCount} حالة)</span>` : '';
+            return `
             <tr class="hover:bg-slate-50">
-                <td class="py-2 px-3 font-mono font-bold text-slate-800">${d.date}</td>
-                <td class="py-2 px-3 font-mono font-bold text-emerald-700">+${d.revenue.toLocaleString()} ج.م</td>
-                <td class="py-2 px-3 font-mono text-rose-600">-${d.expenses.toLocaleString()} ج.م</td>
-                <td class="py-2 px-3 font-mono font-black ${d.net >= 0 ? 'text-sky-700' : 'text-rose-600'}">${d.net.toLocaleString()} ج.م</td>
-            </tr>
-        `).join('');
+                <td class="py-2 px-3 font-mono font-bold text-slate-800">${label}${cnt}</td>
+                <td class="py-2 px-3 font-mono font-bold text-emerald-700">+${Number(d.revenue || 0).toLocaleString()} ج.م</td>
+                <td class="py-2 px-3 font-mono text-rose-600">-${Number(d.expenses || 0).toLocaleString()} ج.م</td>
+                <td class="py-2 px-3 font-mono font-black ${Number(d.net || 0) >= 0 ? 'text-sky-700' : 'text-rose-600'}">${Number(d.net || 0).toLocaleString()} ج.م</td>
+            </tr>`;
+        }).join('');
     },
 
     renderExpensesTable() {

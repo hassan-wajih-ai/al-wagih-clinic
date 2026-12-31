@@ -704,6 +704,7 @@ const SheetsSync = {
             kpis,
             financialSummary: fin,
             dailyBreakdown,
+            weeklyBreakdown: fin.weeklyBreakdown,
             monthlyBreakdown: fin.monthlyBreakdown,
             latestDaySummary: todayRow,
             supervisingDoctors: Object.entries(supMap).map(([name, sessions]) => ({ name, sessions })).sort((a, b) => b.sessions - a.sessions),
@@ -1700,7 +1701,94 @@ function doPost(e) {
         try { list = JSON.parse(localStorage.getItem(apptKey) || '[]') || []; } catch (e) { list = []; }
         let delSet = new Set();
         try { delSet = new Set(JSON.parse(localStorage.getItem(this._k('alwagih_deleted_visits_v1')) || '[]')); } catch (e) {}
-        return list.filter(a => !delSet.has(String(a.id)) && !delSet.has(String(a.booking_code || '')));
+
+        const merged = [];
+        const seen = new Set();
+        const pushRec = (rec) => {
+            if (!rec) return;
+            const idStr = String(rec.id || '');
+            const codeStr = String(rec.booking_code || '');
+            if ((idStr && delSet.has(idStr)) || (codeStr && delSet.has(codeStr))) return;
+            const k = codeStr ? ('c:' + codeStr.toLowerCase()) : ('id:' + idStr.toLowerCase());
+            if (k && k !== 'id:' && seen.has(k)) return;
+            if (k && k !== 'id:') seen.add(k);
+            merged.push(rec);
+        };
+
+        (Array.isArray(list) ? list : []).forEach(pushRec);
+
+        // دمج إيرادات المعمل (LIS) والأشعة (RIS) والصيدلية (POS) تلقائياً في الإجماليات المالية والخزنة
+        const readArr = (base) => {
+            try {
+                const raw = localStorage.getItem(this._k(base)) || localStorage.getItem(base);
+                const p = raw ? JSON.parse(raw) : [];
+                return Array.isArray(p) ? p : [];
+            } catch (e) { return []; }
+        };
+
+        readArr('alwagih_lab_orders').forEach((o, i) => {
+            const amt = Number(o.total_price ?? o.amount ?? o.price ?? 0);
+            const paid = Number(o.paid_amount ?? o.patient_paid_amount ?? 0);
+            if (amt <= 0 && paid <= 0) return;
+            pushRec({
+                id: o.id || `lab_${i}`,
+                booking_code: o.sample_code || o.order_code || o.id || `LAB-${i + 1}`,
+                date: String(o.date || o.order_date || o.created_at || new Date().toISOString()).slice(0, 10),
+                patient_name: o.patient_name || 'مريض معمل',
+                doctor_name: o.referring_doctor || o.doctor_name || 'معمل التحاليل',
+                procedure_name: Array.isArray(o.tests) ? o.tests.map(t => t.name || t).join(' + ') : (o.test_name || 'تحاليل معمل'),
+                amount: amt,
+                patient_paid_amount: paid,
+                company_claim_amount: Number(o.company_claim || 0),
+                payment_type: Number(o.company_claim || 0) > 0 ? 'corporate' : 'cash',
+                payment_method_label: o.payment_method || 'كاش',
+                status: paid > 0 ? 'confirmed' : (o.status || 'pending'),
+                source_dept: 'lab'
+            });
+        });
+
+        readArr('alwagih_rad_orders').forEach((o, i) => {
+            const amt = Number(o.total_price ?? o.amount ?? o.price ?? 0);
+            const paid = Number(o.paid_amount ?? o.patient_paid_amount ?? 0);
+            if (amt <= 0 && paid <= 0) return;
+            pushRec({
+                id: o.id || `rad_${i}`,
+                booking_code: o.order_code || o.id || `RAD-${i + 1}`,
+                date: String(o.date || o.order_date || o.created_at || new Date().toISOString()).slice(0, 10),
+                patient_name: o.patient_name || 'مريض أشعة',
+                doctor_name: o.referring_doctor || o.radiologist || 'الأشعة التشخيصية',
+                procedure_name: o.exam_name || o.study_name || 'فحص أشعة',
+                amount: amt,
+                patient_paid_amount: paid,
+                company_claim_amount: Number(o.company_claim || 0),
+                payment_type: Number(o.company_claim || 0) > 0 ? 'corporate' : 'cash',
+                payment_method_label: o.payment_method || 'كاش',
+                status: paid > 0 ? 'confirmed' : (o.status || 'pending'),
+                source_dept: 'radiology'
+            });
+        });
+
+        readArr('alwagih_pharmacy_sales').forEach((s, i) => {
+            const amt = Number(s.total ?? s.amount ?? s.grand_total ?? 0);
+            if (amt <= 0) return;
+            pushRec({
+                id: s.id || `ph_${i}`,
+                booking_code: s.invoice_no || s.id || `PH-${i + 1}`,
+                date: String(s.date || s.created_at || new Date().toISOString()).slice(0, 10),
+                patient_name: s.patient_name || s.customer_name || 'عميل صيدلية',
+                doctor_name: s.pharmacist || 'الصيدلية POS',
+                procedure_name: s.items_summary || s.drug_name || 'صرف أدوية صيدلية',
+                amount: amt,
+                patient_paid_amount: Number(s.paid ?? amt),
+                company_claim_amount: Number(s.company_claim || 0),
+                payment_type: 'cash',
+                payment_method_label: s.payment_method || 'كاش',
+                status: 'completed',
+                source_dept: 'pharmacy'
+            });
+        });
+
+        return merged;
     },
 
     updateRevenueRecord(recordId, updates = {}) {
@@ -2043,12 +2131,35 @@ function doPost(e) {
         let vatC = 0;
         let activeCount = 0;
         let confirmedCount = 0;
+        let pendingCount = 0;
 
         const dailyMap = {};
+        const weeklyMap = {};
         const monthlyMap = {};
+        const getWeekKey = (isoDate) => {
+            try {
+                const parts = String(isoDate || '').slice(0, 10).split('-').map(Number);
+                if (parts.length !== 3 || !parts[0]) return { key: '0000-W00', label: isoDate };
+                const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+                // أسبوع العمل الطبي (السبت ← الجمعة)
+                const diffToSat = (dt.getDay() + 1) % 7;
+                const sat = new Date(dt);
+                sat.setDate(dt.getDate() - diffToSat);
+                const fri = new Date(sat);
+                fri.setDate(sat.getDate() + 6);
+                const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+                const sStr = fmt(sat), fStr = fmt(fri);
+                return { key: sStr, label: `${sStr} ← ${fStr}` };
+            } catch (e) { return { key: isoDate, label: isoDate }; }
+        };
         const ensureDay = (d) => {
-            if (!dailyMap[d]) dailyMap[d] = { date: d, revC: 0, colC: 0, expC: 0 };
+            if (!dailyMap[d]) dailyMap[d] = { date: d, casesCount: 0, revC: 0, colC: 0, expC: 0 };
             return dailyMap[d];
+        };
+        const ensureWeek = (d) => {
+            const wk = getWeekKey(d);
+            if (!weeklyMap[wk.key]) weeklyMap[wk.key] = { weekStart: wk.key, weekLabel: wk.label, casesCount: 0, revC: 0, colC: 0, expC: 0, corpC: 0 };
+            return weeklyMap[wk.key];
         };
         const ensureMonth = (m) => {
             if (!monthlyMap[m]) monthlyMap[m] = { month: m, casesCount: 0, revC: 0, colC: 0, expC: 0, corpC: 0 };
@@ -2061,10 +2172,23 @@ function doPost(e) {
             const st = String(c.status || 'confirmed').toLowerCase();
             const rC = Math.max(0, this._toCents(c.refund_amount || 0));
             refC += rC;
-            if (st === 'cancelled' || st === 'voided') continue;
+            if (st === 'cancelled' || st === 'canceled' || st === 'voided' || st === 'deleted') continue;
+
+            // تمييز الحجز المعلّق غير المؤكد (Pending) حتى لا يدخل في الخزنة أو الإيراد قبل التأكيد والدفع!
+            const explicitPaidRaw = (c.patient_paid_amount !== undefined && c.patient_paid_amount !== null && c.patient_paid_amount !== '')
+                ? c.patient_paid_amount
+                : ((c.patient_paid !== undefined && c.patient_paid !== null && c.patient_paid !== '') ? c.patient_paid : null);
+            const explicitPaidC = explicitPaidRaw !== null ? Math.max(0, this._toCents(explicitPaidRaw)) : null;
+            const isPendingUnpaid = ['pending', 'booked', 'scheduled', 'online_pending', 'unconfirmed', 'waiting_confirm', 'حجز', 'معلق'].includes(st)
+                && c.is_confirmed !== true
+                && !(explicitPaidC !== null && explicitPaidC > 0);
+            if (isPendingUnpaid) {
+                pendingCount++;
+                continue;
+            }
 
             activeCount++;
-            if (st === 'confirmed' || st === 'completed' || st === 'in_progress') confirmedCount++;
+            confirmedCount++;
 
             const gC = Math.max(0, this._toCents(c.amount !== undefined ? c.amount : (c.gross_amount || 0)));
             const dC = Math.max(0, Math.min(gC, this._toCents(c.discount_amount || 0)));
@@ -2072,10 +2196,8 @@ function doPost(e) {
             const isCorp = c.payment_type === 'corporate' || String(c.payment_method_label || '').includes('تعاقد');
 
             let paidC = 0;
-            if (c.patient_paid_amount !== undefined && c.patient_paid_amount !== null && c.patient_paid_amount !== '') {
-                paidC = Math.max(0, this._toCents(c.patient_paid_amount));
-            } else if (c.patient_paid !== undefined && c.patient_paid !== null && c.patient_paid !== '') {
-                paidC = Math.max(0, this._toCents(c.patient_paid));
+            if (explicitPaidC !== null) {
+                paidC = explicitPaidC;
             } else {
                 paidC = isCorp ? 0 : Math.max(0, gC - dC);
             }
@@ -2117,11 +2239,18 @@ function doPost(e) {
                 cashPaidC += paidC;
             }
 
-            const dateStr = String(c.date || new Date().toISOString().split('T')[0]).slice(0, 10);
+            const dateStr = String(c.appointment_date || c.date || new Date().toISOString().split('T')[0]).slice(0, 10);
             const monthStr = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : new Date().toISOString().slice(0, 7);
             const dRow = ensureDay(dateStr);
+            dRow.casesCount++;
             dRow.revC += netCaseC;
             dRow.colC += Math.max(0, paidC - rC);
+
+            const wRow = ensureWeek(dateStr);
+            wRow.casesCount++;
+            wRow.revC += netCaseC;
+            wRow.colC += Math.max(0, paidC - rC);
+            wRow.corpC += claimC;
 
             const mRow = ensureMonth(monthStr);
             mRow.casesCount++;
@@ -2149,6 +2278,7 @@ function doPost(e) {
             const dateStr = String(e.date || new Date().toISOString().split('T')[0]).slice(0, 10);
             const monthStr = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : new Date().toISOString().slice(0, 7);
             ensureDay(dateStr).expC += amtC;
+            ensureWeek(dateStr).expC += amtC;
             ensureMonth(monthStr).expC += amtC;
         }
 
@@ -2163,12 +2293,26 @@ function doPost(e) {
         const dailyBreakdown = Object.values(dailyMap)
             .map(r => ({
                 date: r.date,
+                casesCount: r.casesCount || 0,
                 revenue: this._fromCents(r.revC),
                 collected: this._fromCents(r.colC),
                 expenses: this._fromCents(r.expC),
                 net: this._fromCents(r.revC - r.expC)
             }))
             .sort((a, b) => b.date.localeCompare(a.date));
+
+        const weeklyBreakdown = Object.values(weeklyMap)
+            .map(r => ({
+                weekStart: r.weekStart,
+                weekLabel: r.weekLabel,
+                casesCount: r.casesCount,
+                revenue: this._fromCents(r.revC),
+                collected: this._fromCents(r.colC),
+                expenses: this._fromCents(r.expC),
+                net: this._fromCents(r.revC - r.expC),
+                corporateClaims: this._fromCents(r.corpC)
+            }))
+            .sort((a, b) => b.weekStart.localeCompare(a.weekStart));
 
         const monthlyBreakdown = Object.values(monthlyMap)
             .map(r => ({
@@ -2204,10 +2348,11 @@ function doPost(e) {
             treasuryBalance: this._fromCents(treasuryTotalC),
             totalBookings: activeCount,
             confirmedBookings: confirmedCount,
+            pendingBookings: pendingCount,
             avgSessionPrice: activeCount > 0 ? this._fromCents(Math.round(netRevC / activeCount)) : 0
         };
 
-        return { kpis, dailyBreakdown, monthlyBreakdown };
+        return { kpis, dailyBreakdown, weeklyBreakdown, monthlyBreakdown };
     },
 
     /**

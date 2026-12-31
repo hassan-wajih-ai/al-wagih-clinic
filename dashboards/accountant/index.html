@@ -131,26 +131,31 @@
 
         <!-- Daily Revenues vs Daily Expenses & Detailed Expenses Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <!-- Daily Breakdown Table -->
+            <!-- Daily / Weekly / Monthly Breakdown Table -->
             <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-3">
-                <div class="flex items-center justify-between border-b pb-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                     <div>
-                        <h3 class="text-sm font-black text-slate-900 dark:text-white">📅 إجمالي الإيرادات والمصروفات اليومية</h3>
-                        <p class="text-[11px] text-slate-500">متابعة يومية دقيقة للإيراد والمصروف وصافي الربح لكل يوم عمل</p>
+                        <h3 id="acc-period-breakdown-title" class="text-sm font-black text-slate-900 dark:text-white">📅 التجميع اليومي والأسبوعي والشهري للإيرادات والمصروفات</h3>
+                        <p class="text-[11px] text-slate-500">متابعة دقيقة للإيراد والمحصّل والمصروف وصافي الربح (يومي • أسبوعي • شهري)</p>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button type="button" id="acc-pb-btn-daily" onclick="AccountantApp.switchPeriodBreakdown('daily')" class="btn-press px-2.5 py-1 rounded-xl text-[11px] font-black bg-sky-600 text-white shadow-sm">📅 يومي</button>
+                        <button type="button" id="acc-pb-btn-weekly" onclick="AccountantApp.switchPeriodBreakdown('weekly')" class="btn-press px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">📆 أسبوعي</button>
+                        <button type="button" id="acc-pb-btn-monthly" onclick="AccountantApp.switchPeriodBreakdown('monthly')" class="btn-press px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">🗓️ شهري</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto max-h-72 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800">
                     <table class="w-full text-right text-xs">
                         <thead class="bg-sky-50 text-sky-900 sticky top-0 border-b">
                             <tr>
-                                <th class="py-2.5 px-3">التاريخ</th>
-                                <th class="py-2.5 px-3">الإيراد اليومي</th>
-                                <th class="py-2.5 px-3">المصروف اليومي</th>
-                                <th class="py-2.5 px-3">صافي اليوم</th>
+                                <th id="acc-pb-col-label" class="py-2.5 px-3">التاريخ</th>
+                                <th class="py-2.5 px-3">الإيراد</th>
+                                <th class="py-2.5 px-3">المصروف</th>
+                                <th class="py-2.5 px-3">الصافي</th>
                             </tr>
                         </thead>
                         <tbody id="acc-daily-breakdown-tbody" class="divide-y divide-slate-100">
-                            <tr><td colspan="4" class="py-6 text-center text-slate-400">جاري تحميل الإيرادات والمصروفات اليومية...</td></tr>
+                            <tr><td colspan="4" class="py-6 text-center text-slate-400">جاري تحميل الإيرادات والمصروفات...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -237,7 +242,7 @@
                         </tr>
                     </thead>
                     <tbody id="financial-table-body" class="divide-y divide-slate-100">
-                        <!-- يُملأ بواسطة accountant.js -->
+                        <!-- يُملأ بواسطة accountant.js?v=20261231v26 -->
                     </tbody>
                 </table>
             </div>
@@ -288,7 +293,7 @@
                         </tr>
                     </thead>
                     <tbody id="audit-table-body" class="divide-y divide-slate-100">
-                        <!-- يُملأ بواسطة accountant.js -->
+                        <!-- يُملأ بواسطة accountant.js?v=20261231v26 -->
                     </tbody>
                 </table>
             </div>
@@ -404,20 +409,20 @@
     <script src="../../js/insurance_claims.js?v=20261224v19"></script>
     <script src="../../js/executive_kpis.js?v=20261224v19"></script>
     <script src="../../js/patient_registry.js?v=20261224v19"></script>
-    <script src="../../js/daily_report_center.js?v=20261224v22"></script>
-    <script src="../../js/role_command_menu.js?v=20261229v25"></script>
+    <script src="../../js/daily_report_center.js?v=20261231v26"></script>
+    <script src="../../js/role_command_menu.js?v=20261231v26"></script>
     <script src="../../js/floating_chatbot.js?v=20261224v19"></script>
     <script src="../../js/branch_manager.js?v=20261224v19"></script>
     <script src="../../js/center_branding.js?v=20261224v19"></script>
-    <script src="../../js/sheets_sync.js?v=20261224v19"></script>
+    <script src="../../js/sheets_sync.js?v=20261231v26"></script>
     <script src="../../js/medical_catalog.js?v=20261224v19"></script>
     <script src="../../js/catalog_manager.js?v=20261224v19"></script>
     <script src="../../js/reports.js?v=20261224v19"></script>
-    <script src="../../js/financial_billing.js?v=20261224v19"></script>
+    <script src="../../js/financial_billing.js?v=20261231v26"></script>
     <script src="../../js/local_backup.js?v=20261224v19"></script>
     <script src="../../js/hr_payroll.js?v=20261224v19"></script>
     <script src="../../js/warehouse_engine.js?v=20261224v19"></script>
     <script src="../../js/enterprise_systems.js?v=20261224v19"></script>
-    <script src="accountant.js?v=20261224v19"></script>
+    <script src="accountant.js?v=20261231v26"></script>
 </body>
 </html>

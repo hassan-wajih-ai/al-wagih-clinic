@@ -569,7 +569,7 @@
                         </tr>
                     </thead>
                     <tbody id="appointments-table-body" class="divide-y divide-slate-100 dark:divide-slate-800">
-                        <!-- يُملأ آلياً بواسطة receptionist.js -->
+                        <!-- يُملأ آلياً بواسطة receptionist.js?v=20261231v26 -->
                     </tbody>
                 </table>
             </div>
@@ -791,6 +791,25 @@
             </div>
 
             <div class="space-y-3 text-xs">
+                <!-- شريط اختيار الفترة والتاريخ ونطاق التقفيل (يومي / أسبوعي / شهري + التأكيد فقط / الكل) -->
+                <div class="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="font-black text-sky-900 dark:text-sky-200">🗓️ فترة التقفيل:</span>
+                        <select id="closeout-period-mode" onchange="ReceptionistApp.openShiftCloseoutModal()" class="px-2.5 py-1.5 rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 font-black text-xs">
+                            <option value="daily" selected>📅 تقفيل يومي (اليوم المحدد)</option>
+                            <option value="weekly">📆 تجميع أسبوعي (7 أيام)</option>
+                            <option value="monthly">🗓️ تجميع شهري (الشهر المختار)</option>
+                            <option value="all">📚 إجمالي كل الحالات</option>
+                        </select>
+                        <input type="date" id="closeout-target-date" onchange="ReceptionistApp.openShiftCloseoutModal()" class="px-2.5 py-1.5 rounded-xl border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs">
+                        <select id="closeout-scope-mode" onchange="ReceptionistApp.openShiftCloseoutModal()" class="px-2.5 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 font-black text-xs text-emerald-800 dark:text-emerald-300">
+                            <option value="confirmed_only" selected>✅ حالات التأكيد والمدفوع فقط (دقيق 100%)</option>
+                            <option value="all">📋 الكل (مؤكد + حجز معلق)</option>
+                        </select>
+                    </div>
+                    <span id="closeout-period-label" class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 font-black text-[10.5px] text-sky-800 dark:text-sky-300">تقفيل اليوم</span>
+                </div>
+
                 <div class="grid grid-cols-3 gap-2.5">
                     <div class="p-3 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800">
                         <span class="text-slate-500 block">إجمالي الحالات:</span>
@@ -825,7 +844,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div class="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-2xl border border-amber-200 dark:border-amber-800">
                         <span class="text-amber-700 dark:text-amber-300 block text-[11px] font-bold">🏷️ إجمالي الخصومات</span>
                         <span id="modal-closeout-discounts" class="font-black text-sm font-mono text-amber-800 dark:text-amber-200">0 ج.م</span>
@@ -834,8 +853,12 @@
                         <span class="text-rose-700 dark:text-rose-300 block text-[11px] font-bold">↩️ إجمالي المرتجعات</span>
                         <span id="modal-closeout-refunds" class="font-black text-sm font-mono text-rose-700 dark:text-rose-300">0 ج.م</span>
                     </div>
-                    <div class="p-3 bg-slate-900 text-white rounded-2xl col-span-2 sm:col-span-1">
-                        <span class="text-sky-300 block text-[11px] font-bold">💰 صافي الكاش المتوقع بالخزنة</span>
+                    <div class="p-3 bg-rose-100/70 dark:bg-rose-950/40 rounded-2xl border border-rose-300 dark:border-rose-800">
+                        <span class="text-rose-800 dark:text-rose-300 block text-[11px] font-bold">💸 مصروفات الفترة (كاش)</span>
+                        <span id="modal-closeout-expenses" class="font-black text-sm font-mono text-rose-800 dark:text-rose-200">0 ج.م</span>
+                    </div>
+                    <div class="p-3 bg-slate-900 text-white rounded-2xl">
+                        <span class="text-sky-300 block text-[11px] font-bold">💰 صافي الكاش المتوقع بالدرج</span>
                         <span id="modal-closeout-revenue" class="font-black text-base font-mono text-emerald-400">0 ج.م</span>
                     </div>
                 </div>
@@ -1037,11 +1060,12 @@
     <script src="../../js/global_v5_engine.js?v=20261229v25"></script>
     <script src="../../js/auth.js?v=20261229v25"></script>
     <script src="../../js/doctor_commissions.js?v=20261224v19"></script>
-    <script src="../../js/daily_report_center.js?v=20261224v22"></script>
-    <script src="../../js/role_command_menu.js?v=20261229v25"></script>
+    <script src="../../js/daily_report_center.js?v=20261231v26"></script>
+    <script src="../../js/financial_billing.js?v=20261231v26"></script>
+    <script src="../../js/role_command_menu.js?v=20261231v26"></script>
     <script src="../../js/branch_manager.js?v=20261224v19"></script>
     <script src="../../js/center_branding.js?v=20261224v19"></script>
-    <script src="../../js/sheets_sync.js?v=20261224v19"></script>
+    <script src="../../js/sheets_sync.js?v=20261231v26"></script>
     <script src="../../js/catalog_manager.js?v=20261224v19"></script>
     <script src="../../js/clinic_lists.js?v=20261224v19"></script>
     <script src="../../js/patient_emr360.js?v=20261224v19"></script>
@@ -1050,6 +1074,6 @@
     <script src="../../js/reports.js?v=20261224v19"></script>
     <script src="../../js/enterprise_systems.js?v=20261224v19"></script>
     <script src="../../js/floating_chatbot.js?v=20261224v19"></script>
-    <script src="receptionist.js?v=20261224v19"></script>
+    <script src="receptionist.js?v=20261231v26"></script>
 </body>
 </html>

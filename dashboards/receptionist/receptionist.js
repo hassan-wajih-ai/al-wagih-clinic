@@ -1240,64 +1240,188 @@ const ReceptionistApp = {
         }
     },
 
+    _normCloseoutDate(raw) {
+        if (!raw) return '';
+        const s = String(raw).trim();
+        const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+        if (m) return m[1];
+        try {
+            const dt = new Date(s);
+            if (!isNaN(dt.getTime())) {
+                return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            }
+        } catch (e) {}
+        return s.slice(0, 10);
+    },
+
+    _todayIsoLocal() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+
+    _isConfirmedOrPaidApt(a) {
+        if (!a) return false;
+        const st = String(a.status || '').toLowerCase();
+        if (st === 'cancelled' || st === 'canceled' || st === 'voided' || st === 'deleted') return false;
+        if (a.is_confirmed === true) return true;
+        if (['confirmed', 'completed', 'in_progress', 'checked_in', 'paid', 'arrived', 'done', 'examined', 'مؤكد', 'مكتمل'].includes(st)) return true;
+        return Number(a.patient_paid_amount || 0) > 0;
+    },
+
+    _getCloseoutFilterOpts() {
+        const period = document.getElementById('closeout-period-mode')?.value || 'daily';
+        const targetDate = document.getElementById('closeout-target-date')?.value || this.wcSelectedDate || this._todayIsoLocal();
+        const scope = document.getElementById('closeout-scope-mode')?.value || 'confirmed_only';
+        return { period, targetDate, scope };
+    },
+
+    _matchCloseoutPeriod(isoDate, period, targetDate) {
+        const d = this._normCloseoutDate(isoDate);
+        if (period === 'all') return true;
+        if (!d) return false;
+        if (period === 'daily') return d === targetDate;
+        if (period === 'monthly') return d.slice(0, 7) === targetDate.slice(0, 7);
+        if (period === 'weekly') {
+            const p = targetDate.split('-').map(Number);
+            const dt = new Date(p[0], p[1] - 1, p[2]);
+            const diffToSat = (dt.getDay() + 1) % 7;
+            const sat = new Date(dt); sat.setDate(dt.getDate() - diffToSat);
+            const fri = new Date(sat); fri.setDate(sat.getDate() + 6);
+            const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+            return d >= fmt(sat) && d <= fmt(fri);
+        }
+        return true;
+    },
+
+    _getFilteredCloseoutPool(opts = null) {
+        const { period, targetDate, scope } = opts || this._getCloseoutFilterOpts();
+        const allApts = this.appointments || [];
+        const inPeriod = allApts.filter(a => this._matchCloseoutPeriod(a.appointment_date || a.date || a.created_at, period, targetDate));
+        const filtered = scope === 'confirmed_only'
+            ? inPeriod.filter(a => this._isConfirmedOrPaidApt(a) || Number(a.refund_amount || 0) > 0)
+            : inPeriod;
+
+        // مصروفات نفس الفترة (كاش وبنكي) من SheetsSync
+        let expList = [];
+        try {
+            if (typeof SheetsSync !== 'undefined' && typeof SheetsSync.getAllExpenses === 'function') {
+                expList = (SheetsSync.getAllExpenses() || []).filter(e => this._matchCloseoutPeriod(e.date || e.created_at, period, targetDate));
+            }
+        } catch (e) {}
+        return { period, targetDate, scope, inPeriod, filtered, expList };
+    },
+
     updateShiftSummaryKPIs() {
-        const totalAppointments = this.appointments.length;
-        const activeNonCancelled = this.appointments.filter(a => a.status !== 'cancelled');
-        const confirmedOrCompleted = this.appointments.filter(a => a.status === 'confirmed' || a.status === 'completed');
+        const targetDate = this.wcSelectedDate || this._todayIsoLocal();
+        const todayAll = (this.appointments || []).filter(a => this._normCloseoutDate(a.appointment_date || a.date || a.created_at) === targetDate);
+        const totalAppointments = todayAll.length;
+        const confirmedOrPaid = todayAll.filter(a => this._isConfirmedOrPaidApt(a));
 
-        const cashRevenue = activeNonCancelled
-            .filter(a => a.payment_type !== 'corporate')
-            .reduce((sum, a) => sum + Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : a.amount || 0), 0);
+        // جمع المحصّل الفعلي لليوم بدقة (شامل حصة المريض Co-Pay في التعاقدات بدون احتساب الحجوزات المعلّقة!)
+        let collectedToday = 0;
+        let totalRemaining = 0;
+        let corporateClaims = 0;
 
-        const totalRemaining = activeNonCancelled
-            .reduce((sum, a) => sum + Number(a.remaining_balance || 0), 0);
-
-        const corporateClaims = activeNonCancelled
-            .filter(a => a.payment_type === 'corporate')
-            .reduce((sum, a) => sum + Number(a.company_claim_amount || a.amount || 0), 0);
+        confirmedOrPaid.forEach(a => {
+            const isCorp = a.payment_type === 'corporate';
+            const gross = Number(a.amount || 0);
+            const disc = Number(a.discount_amount || 0);
+            const ref = Number(a.refund_amount || 0);
+            const paid = a.patient_paid_amount !== undefined && a.patient_paid_amount !== null && a.patient_paid_amount !== ''
+                ? Number(a.patient_paid_amount)
+                : (isCorp ? 0 : Math.max(0, gross - disc));
+            collectedToday += Math.max(0, paid - ref);
+            if (isCorp) {
+                corporateClaims += Number(a.company_claim_amount !== undefined ? a.company_claim_amount : Math.max(0, gross - disc - paid));
+            } else {
+                totalRemaining += Number(a.remaining_balance !== undefined ? a.remaining_balance : Math.max(0, gross - disc - paid));
+            }
+        });
 
         const revEl = document.getElementById('shift-revenue-display');
         const remEl = document.getElementById('shift-remaining-display');
         const corpEl = document.getElementById('shift-corporate-display');
         const countEl = document.getElementById('shift-count-display');
 
-        if (revEl) revEl.textContent = Utils.formatCurrency(cashRevenue);
+        if (revEl) revEl.textContent = Utils.formatCurrency(collectedToday);
         if (remEl) remEl.textContent = Utils.formatCurrency(totalRemaining);
         if (corpEl) corpEl.textContent = Utils.formatCurrency(corporateClaims);
-        if (countEl) countEl.textContent = `${confirmedOrCompleted.length} / ${totalAppointments}`;
+        if (countEl) countEl.textContent = `${confirmedOrPaid.length} / ${totalAppointments}`;
     },
 
-    _computeShiftBreakdown() {
-        const all = this.appointments || [];
+    _computeShiftBreakdown(opts = null) {
+        const pool = this._getFilteredCloseoutPool(opts);
+        const all = pool.filtered;
         let cashOnly = 0, visaTotal = 0, walletTotal = 0, corpClaims = 0, discountsTotal = 0, refundsTotal = 0;
+
         all.forEach(a => {
             const ref = Number(a.refund_amount || 0);
             refundsTotal += ref;
-            if (a.status === 'cancelled' && ref === 0) return;
+            const st = String(a.status || '').toLowerCase();
+            if ((st === 'cancelled' || st === 'canceled' || st === 'voided') && ref === 0) return;
+
+            const isConf = this._isConfirmedOrPaidApt(a);
             discountsTotal += Number(a.discount_amount || 0);
-            if (a.payment_type === 'corporate') {
-                corpClaims += Number(a.company_claim_amount || a.amount || 0);
-                return;
+
+            const isCorp = a.payment_type === 'corporate' || String(a.payment_method_label || '').includes('تعاقد');
+            const gross = Number(a.amount || 0);
+            const disc = Number(a.discount_amount || 0);
+            const explicitPaid = (a.patient_paid_amount !== undefined && a.patient_paid_amount !== null && a.patient_paid_amount !== '')
+                ? Number(a.patient_paid_amount)
+                : null;
+            // لا نحتسب الحجز المعلّق غير المؤكد ككاش مدفوع أبداً!
+            const paid = explicitPaid !== null
+                ? Math.max(0, explicitPaid)
+                : (isConf && !isCorp ? Math.max(0, gross - disc) : 0);
+
+            if (isCorp) {
+                const cl = (a.company_claim_amount !== undefined && a.company_claim_amount !== null && a.company_claim_amount !== '')
+                    ? Number(a.company_claim_amount)
+                    : Math.max(0, gross - disc - paid);
+                corpClaims += Math.max(0, cl);
             }
-            const paid = Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : (a.amount || 0));
-            const lbl = String(a.payment_method_label || 'كاش');
-            if (lbl.includes('فيزا') || lbl.toLowerCase().includes('visa')) visaTotal += paid;
-            else if (lbl.includes('فودافون') || lbl.includes('إنستا') || lbl.includes('محفظة')) walletTotal += paid;
-            else cashOnly += paid;
+
+            // إضافة حصة المريض المدفوعة فعلياً (سواء كاش أو Co-Pay تعاقد!) إلى وسيلة الدفع الصحيحة
+            if (paid > 0) {
+                const lbl = String(a.payment_method_label || 'كاش').toLowerCase();
+                if (lbl.includes('فيزا') || lbl.includes('visa') || lbl.includes('بطاق') || lbl.includes('بنك') || lbl.includes('تحويل')) visaTotal += paid;
+                else if (lbl.includes('فودافون') || lbl.includes('إنستا') || lbl.includes('انستا') || lbl.includes('محفظ') || lbl.includes('instapay')) walletTotal += paid;
+                else cashOnly += paid;
+            }
         });
-        const expectedDrawerCash = Math.max(0, cashOnly - refundsTotal);
+
+        let cashExpenses = 0, totalExpenses = 0;
+        (pool.expList || []).forEach(e => {
+            const amt = Math.max(0, Number(e.amount || 0));
+            totalExpenses += amt;
+            const ps = String(e.payment_method || e.notes || '').toLowerCase();
+            if (!ps.includes('بنك') && !ps.includes('تحويل') && !ps.includes('فيزا')) cashExpenses += amt;
+        });
+
+        const expectedDrawerCash = Math.max(0, Math.round((cashOnly - refundsTotal - cashExpenses) * 100) / 100);
+        const periodTag = pool.period === 'daily'
+            ? `تقفيل يوم ${pool.targetDate}`
+            : (pool.period === 'weekly' ? `تجميع أسبوع ${pool.targetDate}` : (pool.period === 'monthly' ? `تجميع شهر ${pool.targetDate.slice(0, 7)}` : 'إجمالي السجل بالكامل'));
+
         return {
-            totalCases: all.length,
-            confirmedOrCompleted: all.filter(a => a.status === 'confirmed' || a.status === 'completed' || a.status === 'in_progress').length,
-            cancelledCount: all.filter(a => a.status === 'cancelled' || Number(a.refund_amount || 0) > 0).length,
+            period: pool.period,
+            targetDate: pool.targetDate,
+            scope: pool.scope,
+            periodTag,
+            totalCases: pool.inPeriod.length,
+            confirmedOrCompleted: pool.inPeriod.filter(a => this._isConfirmedOrPaidApt(a)).length,
+            cancelledCount: pool.inPeriod.filter(a => a.status === 'cancelled' || Number(a.refund_amount || 0) > 0).length,
             cashOnly, visaTotal, walletTotal, corpClaims, discountsTotal, refundsTotal,
+            cashExpenses, totalExpenses,
             expectedDrawerCash,
-            grandCollected: Math.max(0, cashOnly + visaTotal + walletTotal - refundsTotal)
+            grandCollected: Math.max(0, Math.round((cashOnly + visaTotal + walletTotal - refundsTotal) * 100) / 100),
+            netAfterExpenses: Math.round((cashOnly + visaTotal + walletTotal - refundsTotal - totalExpenses) * 100) / 100
         };
     },
 
-    _computeDetailedShiftCases() {
-        const all = (this.appointments || []).filter(a => a.status !== 'cancelled' || Number(a.refund_amount || 0) > 0);
+    _computeDetailedShiftCases(opts = null) {
+        const pool = this._getFilteredCloseoutPool(opts);
+        const all = pool.filtered.filter(a => a.status !== 'cancelled' || Number(a.refund_amount || 0) > 0);
         const byProc = {};
         let totGross = 0, totPaid = 0, totRem = 0, totDisc = 0, totRef = 0;
 
@@ -1305,12 +1429,15 @@ const ReceptionistApp = {
             const pName = a.patient ? a.patient.full_name : (a.patient_name || 'مريض');
             const doc = a.exam_doctor || a.doctor_name || '—';
             const proc = a.procedure_name || a.procedure_notes || 'كشف / جلسة';
-            const payLbl = a.payment_type === 'corporate' ? ('تعاقد - ' + (a.contract_name || 'شركة')) : (a.payment_method_label || 'كاش');
+            const isCorp = a.payment_type === 'corporate' || String(a.payment_method_label || '').includes('تعاقد');
+            const payLbl = isCorp ? ('تعاقد - ' + (a.contract_name || 'شركة')) : (a.payment_method_label || 'كاش');
+            const isConf = this._isConfirmedOrPaidApt(a);
             const gross = Number(a.amount || 0);
-            const paid = a.payment_type === 'corporate' ? Number(a.patient_paid_amount || 0) : Number(a.patient_paid_amount !== undefined ? a.patient_paid_amount : gross);
             const disc = Number(a.discount_amount || 0);
             const ref = Number(a.refund_amount || 0);
-            const rem = Number(a.remaining_balance || 0);
+            const explicitPaid = (a.patient_paid_amount !== undefined && a.patient_paid_amount !== null && a.patient_paid_amount !== '') ? Number(a.patient_paid_amount) : null;
+            const paid = explicitPaid !== null ? Math.max(0, explicitPaid) : (isConf && !isCorp ? Math.max(0, gross - disc) : 0);
+            const rem = isCorp ? 0 : (a.remaining_balance !== undefined ? Number(a.remaining_balance) : Math.max(0, gross - disc - paid));
 
             totGross += gross;
             totPaid += paid;
@@ -1324,20 +1451,25 @@ const ReceptionistApp = {
             byProc[procKey].gross += gross;
             byProc[procKey].paid += paid;
 
-            return { num: idx + 1, code: a.booking_code || a.id, pName, doc, proc: procKey, payLbl, gross, paid, disc, ref, rem, date: a.date || 'مفتوح', status: a.status };
+            return { num: idx + 1, code: a.booking_code || a.id, pName, doc, proc: procKey, payLbl, gross, paid, disc, ref, rem, date: this._normCloseoutDate(a.appointment_date || a.date) || 'مفتوح', status: a.status };
         });
 
-        return { rows, procSummary: Object.values(byProc), totGross, totPaid, totRem, totDisc, totRef };
+        return { rows, procSummary: Object.values(byProc), totGross, totPaid, totRem, totDisc, totRef, expenses: pool.expList || [] };
     },
 
     openShiftCloseoutModal() {
         const modal = document.getElementById('shift-closeout-modal');
         if (!modal) return;
+        const dateInput = document.getElementById('closeout-target-date');
+        if (dateInput && !dateInput.value) {
+            dateInput.value = this.wcSelectedDate || this._todayIsoLocal();
+        }
         const b = this._computeShiftBreakdown();
         const det = this._computeDetailedShiftCases();
         this._lastShiftBreakdown = b;
 
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        set('closeout-period-label', `${b.periodTag} (${b.scope === 'confirmed_only' ? 'التأكيد فقط' : 'الكل'})`);
         set('modal-closeout-cases', b.totalCases);
         set('modal-closeout-completed', b.confirmedOrCompleted);
         set('modal-closeout-cancelled', b.cancelledCount);
@@ -1347,6 +1479,7 @@ const ReceptionistApp = {
         set('modal-closeout-corp', Utils.formatCurrency(b.corpClaims));
         set('modal-closeout-discounts', Utils.formatCurrency(b.discountsTotal));
         set('modal-closeout-refunds', Utils.formatCurrency(b.refundsTotal));
+        set('modal-closeout-expenses', Utils.formatCurrency(b.cashExpenses));
         set('modal-closeout-revenue', Utils.formatCurrency(b.expectedDrawerCash));
         set('modal-closeout-cases-count-tag', `${det.rows.length} حالة`);
 
@@ -1491,7 +1624,7 @@ const ReceptionistApp = {
             ${hdr}
             ${casesTableHtml}
             ${procSummaryHtml}
-            <h3 style="margin:14px 0 6px;font-size:13px;color:#0f172a;border-right:4px solid #0284c7;padding-right:8px;">ثالثاً: ملخص الخزنة وطرق الدفع ومطابقة الجرد الفعلي</h3>
+            <h3 style="margin:14px 0 6px;font-size:13px;color:#0f172a;border-right:4px solid #0284c7;padding-right:8px;">ثالثاً: ملخص الخزنة وطرق الدفع ومطابقة الجرد الفعلي (${b.periodTag || 'اليوم'})</h3>
             <table>
                 <tr><th>إجمالي الحالات / المؤكدة / الملغية</th><td>${b.totalCases} حالة (${b.confirmedOrCompleted} مؤكدة ومكتملة • ${b.cancelledCount} ملغية/مستردة)</td></tr>
                 <tr><th>💵 إجمالي المحصّل نقداً (كاش)</th><td><strong>${b.cashOnly.toLocaleString()} ج.م</strong></td></tr>
@@ -1500,6 +1633,7 @@ const ReceptionistApp = {
                 <tr><th>🏢 مطالبات شركات وتعاقدات آجلة</th><td>${b.corpClaims.toLocaleString()} ج.م</td></tr>
                 <tr><th>🏷️ إجمالي الخصومات المعتمدة</th><td>${b.discountsTotal.toLocaleString()} ج.م</td></tr>
                 <tr><th>↩️ إجمالي المرتجعات المعتمدة</th><td style="color:#be123c;">-${b.refundsTotal.toLocaleString()} ج.م</td></tr>
+                <tr><th>💸 إجمالي المصروفات النقدية للفترة</th><td style="color:#be123c;">-${(b.cashExpenses || 0).toLocaleString()} ج.م</td></tr>
                 <tr style="background:#f0fdf4;"><th>💰 صافي الكاش المتوقع بالخزنة</th><td><strong>${b.expectedDrawerCash.toLocaleString()} ج.م</strong></td></tr>
                 <tr style="background:#eff6ff;"><th>🧮 الجرد الفعلي بالدرج</th><td><strong>${actualCash.toLocaleString()} ج.م</strong> (${diff === 0 ? '✅ مطابق 100%' : (diff < 0 ? '⚠️ عجز ' + diff + ' ج.م' : 'ℹ️ زيادة +' + diff + ' ج.م')})</td></tr>
                 ${notes ? `<tr><th>ملاحظات التسليم</th><td>${notes}</td></tr>` : ''}

@@ -846,8 +846,9 @@ const FinancialBilling = {
                 <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3 text-xs">
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="fb-rep-tab-daily" onclick="FinancialBilling._switchReportPeriod('daily')" class="btn-press px-4 py-2 rounded-xl font-black text-xs ${defaultPeriod === 'daily' ? 'bg-sky-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700'}">📅 تقرير يومي</button>
-                        <button type="button" id="fb-rep-tab-monthly" onclick="FinancialBilling._switchReportPeriod('monthly')" class="btn-press px-4 py-2 rounded-xl font-black text-xs ${defaultPeriod === 'monthly' ? 'bg-sky-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700'}">📆 تقرير شهري</button>
-                        <button type="button" id="fb-rep-tab-range" onclick="FinancialBilling._switchReportPeriod('range')" class="btn-press px-4 py-2 rounded-xl font-black text-xs ${defaultPeriod === 'range' ? 'bg-sky-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700'}">🗓️ فترة مخصصة</button>
+                        <button type="button" id="fb-rep-tab-weekly" onclick="FinancialBilling._switchReportPeriod('weekly')" class="btn-press px-4 py-2 rounded-xl font-black text-xs ${defaultPeriod === 'weekly' ? 'bg-sky-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700'}">📆 تقرير أسبوعي</button>
+                        <button type="button" id="fb-rep-tab-monthly" onclick="FinancialBilling._switchReportPeriod('monthly')" class="btn-press px-4 py-2 rounded-xl font-black text-xs ${defaultPeriod === 'monthly' ? 'bg-sky-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700'}">🗓️ تقرير شهري</button>
+                        <button type="button" id="fb-rep-tab-range" onclick="FinancialBilling._switchReportPeriod('range')" class="btn-press px-4 py-2 rounded-xl font-black text-xs ${defaultPeriod === 'range' ? 'bg-sky-600 text-white shadow-sm' : 'bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700'}">📅 فترة مخصصة</button>
                         <button type="button" id="fb-rep-tab-all" onclick="FinancialBilling._switchReportPeriod('all')" class="btn-press px-4 py-2 rounded-xl font-black text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">📚 إجمالي السجل بالكامل</button>
                     </div>
                     <input type="hidden" id="fb-rep-period-mode" value="${defaultPeriod}">
@@ -856,6 +857,10 @@ const FinancialBilling = {
                         <div id="fb-rep-daily-wrap" class="${defaultPeriod === 'daily' ? '' : 'hidden'} flex items-center gap-2">
                             <label class="font-bold">اختر اليوم:</label>
                             <input type="date" id="fb-rep-day" value="${latestDate}" onchange="FinancialBilling._refreshCustomReportPreview()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold">
+                        </div>
+                        <div id="fb-rep-weekly-wrap" class="${defaultPeriod === 'weekly' ? '' : 'hidden'} flex items-center gap-2">
+                            <label class="font-bold">اختر أي يوم داخل الأسبوع (سبت ← جمعة):</label>
+                            <input type="date" id="fb-rep-week-day" value="${latestDate}" onchange="FinancialBilling._refreshCustomReportPreview()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold">
                         </div>
                         <div id="fb-rep-monthly-wrap" class="${defaultPeriod === 'monthly' ? '' : 'hidden'} flex items-center gap-2">
                             <label class="font-bold">اختر الشهر:</label>
@@ -929,7 +934,7 @@ const FinancialBilling = {
     _switchReportPeriod(mode) {
         const modeEl = document.getElementById('fb-rep-period-mode');
         if (modeEl) modeEl.value = mode;
-        ['daily', 'monthly', 'range', 'all'].forEach(m => {
+        ['daily', 'weekly', 'monthly', 'range', 'all'].forEach(m => {
             const btn = document.getElementById(`fb-rep-tab-${m}`);
             if (btn) {
                 btn.className = m === mode
@@ -961,14 +966,27 @@ const FinancialBilling = {
         const mode = document.getElementById('fb-rep-period-mode')?.value || 'monthly';
         const scope = document.getElementById('fb-rep-scope-mode')?.value || 'confirmed_only';
         const day = document.getElementById('fb-rep-day')?.value || '';
+        const weekDay = document.getElementById('fb-rep-week-day')?.value || day;
         const month = document.getElementById('fb-rep-month')?.value || '';
         const from = document.getElementById('fb-rep-from')?.value || '';
         const to = document.getElementById('fb-rep-to')?.value || '';
+
+        let weekStartStr = '', weekEndStr = '';
+        if (mode === 'weekly' && weekDay) {
+            const wp = weekDay.split('-').map(Number);
+            const dt = new Date(wp[0], wp[1] - 1, wp[2]);
+            const diffToSat = (dt.getDay() + 1) % 7;
+            const sat = new Date(dt); sat.setDate(dt.getDate() - diffToSat);
+            const fri = new Date(sat); fri.setDate(sat.getDate() + 6);
+            const fmt = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+            weekStartStr = fmt(sat); weekEndStr = fmt(fri);
+        }
 
         const matchDate = (d) => {
             const s = String(d || '').slice(0, 10);
             if (mode === 'all') return true;
             if (mode === 'daily') return s === day;
+            if (mode === 'weekly') return (!weekStartStr || s >= weekStartStr) && (!weekEndStr || s <= weekEndStr);
             if (mode === 'monthly') return s.startsWith(month);
             if (mode === 'range') return (!from || s >= from) && (!to || s <= to);
             return true;
@@ -1069,7 +1087,7 @@ const FinancialBilling = {
 
         const periodLabel = (mode === 'daily'
             ? `التقرير اليومي ليوم ${day}`
-            : (mode === 'monthly' ? `التقرير الشهري لشهر ${month}` : (mode === 'range' ? `تقرير الفترة من ${from} إلى ${to}` : 'التقرير المالي والتشغيلي الشامل'))) + scopeTag;
+            : (mode === 'weekly' ? `التقرير الأسبوعي (${weekStartStr} ← ${weekEndStr})` : (mode === 'monthly' ? `التقرير الشهري لشهر ${month}` : (mode === 'range' ? `تقرير الفترة من ${from} إلى ${to}` : 'التقرير المالي والتشغيلي الشامل')))) + scopeTag;
 
         return {
             mode, periodLabel, cases, expenses, counts,
